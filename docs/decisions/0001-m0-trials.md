@@ -1,7 +1,7 @@
 # 0001: Results of the M0 trials
 
 - **Date:** 2026-12-24
-- **Status:** proposed, waiting for review
+- **Status:** accepted
 
 M0 tried the risky parts of the plan before building on them. Each trial had a time limit and a fallback.
 
@@ -80,7 +80,7 @@ Earlier wrong-data runs were discarded, because Chatwoot had refused the sign-in
 
 ## Known limits
 
-- **Bot permissions:** nothing on GitHub yet stops the bot from pushing to `main` or merging. It may also be able to approve a person's pull request. Neither was tried.
+- **Owner bypass:** the owner can merge their own pull request without a review, because GitHub does not let authors approve their own. The bot has no bypass.
 - **Allowed sites:** the proxy filters by site, not content. An agent could still send data to an allowed site such as GitHub.
 - **Redirects:** the guard hides the other site's content, but the request is still sent. Only the proxy stops requests to the internet.
 - **Azure DevOps token:** it is wider than work items only. The owner accepted this while it stays in the ignored `.env`.
@@ -88,8 +88,15 @@ Earlier wrong-data runs were discarded, because Chatwoot had refused the sign-in
 - **One harness case:** a single small case does not show how the harness copes with larger ones.
 - **M0 itself:** the main AI session ran directly on the owner's computer, outside the container.
 
-## Before M1a
+## Branch rules on `main`
 
-1. The owner makes the repository public.
-2. Turn on branch rules for `main`: no direct push, human review required, old approvals dismissed.
-3. Prove that the bot cannot push to `main`, merge, or satisfy the review requirement by approving a person's pull request.
+Turned on after the repository became public. They require a pull request and one approval, ask for a code owner review, cancel approvals when new commits arrive, and block deletion and force pushes.
+
+| Tried as the bot | Result |
+|---|---|
+| Push to `main` | Refused |
+| Merge its own pull request without a review | Refused |
+| Change the rules | Refused |
+| Push to its own branch | Allowed, as intended |
+
+**Still to check before M1a:** the bot's approval of a person's pull request must not be enough to merge it.
