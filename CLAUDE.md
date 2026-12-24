@@ -31,6 +31,7 @@ ai-test-flow is a spec-driven, human-in-the-loop AI quality workflow, tested aga
 
 ## Git
 
+- Never commit, push or open a pull request yourself. When a commit or PR is needed, suggest the commit message (and the PR title and description), then ask the person to commit and/or create the PR.
 - Stage named files; never use `git add -A` or `git add .`.
-- Before each commit, run `npm run test:scripts` and `npm run check:local-files`, after staging.
+- Before suggesting a commit, run `npm run test:scripts` and `npm run check:local-files`, after staging.
 - Never commit, link to or quote ignored local planning files.
