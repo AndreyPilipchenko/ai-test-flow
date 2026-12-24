@@ -22,3 +22,5 @@ For another Chatwoot version, set `CHATWOOT_NETWORK`, for example `chatwoot-v4-2
 - The proxy filters by site name, not by content. An agent could still send data to an allowed site such as GitHub.
 - System packages in the image are not pinned.
 - Browsers are part of the image, because their download site is not allowed. A new Playwright version needs a rebuild.
+
+_Test line from the M0 bot access trial. Do not merge._
