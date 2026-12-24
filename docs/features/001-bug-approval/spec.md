@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-24
 
-**Status**: Draft. Approved when the owner merges the pull request that contains it.
+**Status**: Approved by the owner in #9
 
 **Input**: "A person approves the exact text of every bug before it is filed in or closed in Azure DevOps. The owner starts it from main with a finding, an action (file or close) and a test run. It first shows a preview, waits for the owner's approval in GitHub, then writes exactly one item and records a receipt."
 

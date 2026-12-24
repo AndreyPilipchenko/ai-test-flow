@@ -1,0 +1,105 @@
+# Checks for pull requests. Started by hand on main, it produces the test evidence
+# that findings and bug retests refer to. Uses no repository secrets.
+name: PR checks
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Chatwoot version to test
+        type: choice
+        options: [v4.20.3, v4.20.0]
+        default: v4.20.3
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: change
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: change
+          fetch-depth: 0
+          persist-credentials: false
+      # Guards and policy come from main, so a pull request cannot weaken its own checks.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: trusted
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+      - name: Risk tier
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node ../trusted/scripts/risk-tier.ts ../trusted/policy/risk-tiers.json "$BASE" "$HEAD" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: No local-only files
+        if: '!cancelled()'
+        run: node ../trusted/scripts/check-local-files.mjs
+      - name: Traceability
+        if: '!cancelled()'
+        run: node ../trusted/scripts/traceability.ts
+      - name: Findings
+        if: '!cancelled()'
+        run: node ../trusted/scripts/check-finding.ts
+      - name: Core does not import application code
+        if: '!cancelled()'
+        run: |
+          if grep -rnE "(from|import)[ (]*['\"][^'\"]*chatwoot" src/core; then exit 1; fi
+      - name: Install
+        if: '!cancelled()'
+        run: npm ci --ignore-scripts
+      - name: Types
+        if: '!cancelled()'
+        run: npm run typecheck
+      - name: Script tests
+        if: '!cancelled()'
+        run: npm run test:scripts
+
+  chatwoot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      AUT_VERSION: ${{ inputs.version || 'v4.20.3' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+      - run: npm ci --ignore-scripts
+      - name: Create random secrets for this run only
+        run: node aut/chatwoot/init-env.ts
+      - name: Start Chatwoot
+        run: node aut/chatwoot/start.ts "$AUT_VERSION"
+      - name: Test
+        run: node --env-file=.env node_modules/@playwright/test/cli.js test
+      - name: Every automated case has a result
+        if: '!cancelled()'
+        run: node scripts/traceability.ts test-results/outcomes.json
+      - name: Collect redacted evidence
+        id: evidence
+        if: always()
+        run: node --env-file=.env scripts/collect-evidence.ts evidence chatwoot-
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.evidence.outcome == 'success'
+        with:
+          name: evidence
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 90

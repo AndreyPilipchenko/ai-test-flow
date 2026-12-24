@@ -35,14 +35,26 @@ export function checkFinding(folder: string, finding: any): string[] {
       if (!cause.proof?.check || !cause.proof.evidence?.length) problems.push(`${label}: "confirmed" needs a proving check`);
     }
     if (cause.route === 'product-defect') {
-      const tests = existsSync(join(evidence, 'outcomes.json')) ? JSON.parse(read('outcomes.json')).tests : [];
-      const result = tests.find((test: any) => test.id === finding.case);
+      const run = existsSync(join(evidence, 'outcomes.json')) ? JSON.parse(read('outcomes.json')) : { tests: [] };
+      const result = run.tests.find((test: any) => test.id === finding.case);
       if (!result || result.outcome === 'passed') {
         problems.push(`${label}: a product defect is claimed, but ${finding.case} did not fail in the evidence`);
       } else if ((result.outcome !== 'failed' || result.diagnostics?.healthy !== true) && cause.confidence !== 'confirmed') {
         // Other outcomes, or an app that was down, usually mean an environment or test problem.
         problems.push(`${label}: a product defect must be proven when the outcome is ${result.outcome} or the app was not healthy`);
       }
+    }
+  }
+  const defects = (finding.causes ?? []).filter(({ route }: any) => route === 'product-defect');
+  if (defects.length > 0) {
+    const tested = existsSync(join(evidence, 'outcomes.json')) ? JSON.parse(read('outcomes.json')).version : undefined;
+    if (!finding.affectedVersion || finding.affectedVersion !== tested) problems.push('affectedVersion must be the version in outcomes.json');
+    if (finding.fixedVersion && finding.fixedVersion === finding.affectedVersion) problems.push('fixedVersion must differ from affectedVersion');
+    const bugPath = join(folder, 'bug.md');
+    const bug = existsSync(bugPath) ? readFileSync(bugPath, 'utf8').replaceAll('\r\n', '\n') : '';
+    if (!/^# \S.*\n+\S/.test(bug)) problems.push('bug.md must start with "# <title>", followed by the bug text');
+    else if (!defects.some(({ confidence }: any) => confidence === 'confirmed') && !/probable/i.test(bug)) {
+      problems.push('bug.md must say that the cause is probable');
     }
   }
   const { model, durationSeconds, costUsd, result } = finding.ai ?? {};

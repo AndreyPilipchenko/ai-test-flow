@@ -15,7 +15,8 @@ RUN npx --yes playwright@1.64.0-alpha-1790635538000 install --with-deps chromium
  && chown -R node:node /opt/browsers
 RUN mkdir -p /work /home/node/.claude && chown node:node /work /home/node/.claude
 COPY check-isolation.sh /usr/local/bin/check-isolation
-RUN chmod 755 /usr/local/bin/check-isolation
+COPY open-pr.sh /usr/local/bin/open-pr
+RUN chmod 755 /usr/local/bin/check-isolation /usr/local/bin/open-pr
 USER node
 WORKDIR /work
 CMD ["sleep", "infinity"]

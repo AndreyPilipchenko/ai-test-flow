@@ -14,6 +14,7 @@ can 'GitHub through the proxy' https://github.com/
 can 'Chatwoot through the proxy' -f "$APP_URL/api"
 can 'Chatwoot through the forwarder' --noproxy '*' -f "$APP_URL/api"
 can 'captured email through the proxy' -f "$MAIL_URL/api/v1/info"
+can 'captured email through the forwarder' --noproxy '*' -f "$MAIL_URL/api/v1/info"
 
 cannot 'example.com through the proxy' https://example.com/
 cannot 'plain HTTP to example.com' -f http://example.com/
@@ -22,7 +23,7 @@ cannot 'example.com without the proxy' --noproxy '*' https://example.com/
 cannot 'GitHub without the proxy' --noproxy '*' https://github.com/
 cannot 'direct IP address without the proxy' --noproxy '*' -k https://1.1.1.1/
 cannot 'Chatwoot on another port' -f http://rails:3001/
-cannot 'captured email without the proxy' --noproxy '*' -f "$MAIL_URL/"
+cannot 'mail server port through the proxy' -f http://mailpit:1025/
 cannot 'Postgres through the proxy' -p http://postgres:5432/
 cannot 'cloud metadata address' -f http://169.254.169.254/
 

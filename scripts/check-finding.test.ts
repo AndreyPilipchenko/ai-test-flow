@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { after, test } from 'node:test';
+import { after, beforeEach, test } from 'node:test';
 import { checkFinding } from './check-finding.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'finding-'));
@@ -12,7 +12,7 @@ writeFileSync(join(folder, 'secret.txt'), 'outside the evidence folder');
 writeFileSync(join(folder, 'evidence', 'app.log'), 'line one\nFrom: agent.private@example.test\n');
 const healthy = { healthy: true, status: 200 };
 const outcome = (value: string, diagnostics: object | null = healthy) =>
-  writeFileSync(join(folder, 'evidence', 'outcomes.json'), JSON.stringify({ tests: [{ id: 'TC-001', outcome: value, diagnostics }] }));
+  writeFileSync(join(folder, 'evidence', 'outcomes.json'), JSON.stringify({ version: 'v1', tests: [{ id: 'TC-001', outcome: value, diagnostics }] }));
 
 const cite = { file: 'app.log', quote: 'From: agent.private@example.test' };
 const cause = {
@@ -23,8 +23,10 @@ const cause = {
   proof: { check: 'Same test on the fixed version', evidence: [cite] },
 };
 const ai = { model: 'm', durationSeconds: 1, costUsd: 0.1, result: 'passed' };
-const check = (change: object = {}, causes: object[] = [{ ...cause, ...change }]) =>
-  checkFinding(folder, { id: 'F-001', case: 'TC-001', causes, ai }).join('\n');
+const bug = (text: string) => writeFileSync(join(folder, 'bug.md'), text);
+const check = (change: object = {}, causes: object[] = [{ ...cause, ...change }], fields: object = {}) =>
+  checkFinding(folder, { id: 'F-001', case: 'TC-001', affectedVersion: 'v1', causes, ai, ...fields }).join('\n');
+beforeEach(() => bug('# Title\n\nThe probable cause is known.\n'));
 
 test('accepts a proven cause with real quotes', () => {
   outcome('failed');
@@ -78,8 +80,34 @@ for (const [name, value, diagnostics] of [
 test('rejects a product defect when the case passed or has no result', () => {
   outcome('passed');
   assert.match(check(), /did not fail/);
-  writeFileSync(join(folder, 'evidence', 'outcomes.json'), '{"tests":[]}');
+  writeFileSync(join(folder, 'evidence', 'outcomes.json'), '{"version":"v1","tests":[]}');
   assert.match(check(), /did not fail/);
+});
+
+test('a product defect needs a bug text with a title', () => {
+  outcome('failed');
+  for (const text of ['Title without heading\n\ntext', '# Title only\n']) {
+    bug(text);
+    assert.match(check(), /bug\.md/);
+  }
+  rmSync(join(folder, 'bug.md'));
+  assert.match(check(), /bug\.md/);
+  assert.equal(check({ route: 'environment' }), '');
+});
+
+test('the bug text must say that an unproven cause is probable', () => {
+  outcome('failed');
+  bug('# Title\n\nThis is the cause.\n');
+  assert.match(check(unproven), /probable/);
+  assert.equal(check(), '');
+});
+
+test('the affected version must match the evidence, and the fixed version must differ', () => {
+  outcome('failed');
+  assert.match(check({}, undefined, { affectedVersion: 'v2' }), /affectedVersion/);
+  assert.match(check({}, undefined, { affectedVersion: undefined }), /affectedVersion/);
+  assert.match(check({}, undefined, { fixedVersion: 'v1' }), /fixedVersion/);
+  assert.equal(check({}, undefined, { fixedVersion: 'v2' }), '');
 });
 
 test('rejects a finding without causes or AI run record', () => {
