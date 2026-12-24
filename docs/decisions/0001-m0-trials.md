@@ -99,4 +99,10 @@ Turned on after the repository became public. They require a pull request and on
 | Change the rules | Refused |
 | Push to its own branch | Allowed, as intended |
 
-**Still to check before M1a:** the bot's approval of a person's pull request must not be enough to merge it.
+### A person must do every merge
+
+With only the rules above, the bot approved a pull request opened by the owner and then merged it ([#4](https://github.com/AndreyPilipchenko/ai-test-flow/pull/4)). The code owner review did not prevent this. The probable reason is that the owner was both the author and the only code owner. The merged change was a wanted one.
+
+A second rule now restricts updates of `main` to the owner, and only through a pull request. The bot can still push its own branches and open pull requests.
+
+The trade-off is that the owner's merges bypass the rules, so the owner must check the review and the test results before merging.
