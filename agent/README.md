@@ -9,11 +9,12 @@ docker compose -f agent/compose.yaml exec agent check-isolation     # must repor
 docker compose -f agent/compose.yaml exec agent claude              # the person signs in here
 ```
 
-For another Chatwoot version, set `CHATWOOT_NETWORK`, for example `chatwoot-v4-20-0_published`.
+For another Chatwoot version, set `CHATWOOT_NETWORK` and `CHATWOOT_CONTAINER`, for example `chatwoot-v4-20-0_published` and `chatwoot-v4-20-0-rails-1`.
 
 | Boundary | How |
 |---|---|
 | Network | The only way out is a proxy that allows the sites in `squid.conf`, plus Chatwoot and its captured email |
+| Browser | `browser-guard.mjs` limits the AI's browser tools, steps and sites, and catches redirects |
 | Files | Own clone on its own volume. Local notes are mounted read-only |
 | Not inside | Home folder, Git sign-in, `.env`, Docker socket |
 | Privileges | Not root, no Linux capabilities |
