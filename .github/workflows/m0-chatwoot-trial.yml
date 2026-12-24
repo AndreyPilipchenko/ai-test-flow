@@ -1,0 +1,57 @@
+# M0 trial: measures Chatwoot on a GitHub runner and repeats the #10824 check
+# on the affected and the fixed version. Uses no repository secrets.
+name: M0 Chatwoot trial
+
+on:
+  push:
+    branches: [feature/m0-trials]
+    paths:
+      - .github/workflows/m0-chatwoot-trial.yml
+      - aut/chatwoot/**
+      - tests/chatwoot/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    name: ${{ matrix.version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: v4.20.0
+            address_shown: 1
+          - version: v4.20.3
+            address_shown: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+      - name: Create random secrets for this run only
+        run: node aut/chatwoot/init-env.ts
+      - name: Start, seed and measure
+        run: |
+          set -o pipefail
+          echo "Runner: $(nproc) CPUs, $(free -h | awk '/^Mem/ {print $2}') memory" | tee result.txt
+          node aut/chatwoot/start.ts ${{ matrix.version }} | tee -a result.txt
+      - name: Check whether the transcript shows the agent address
+        run: |
+          code=0
+          node --env-file=.env tests/chatwoot/trial-10824-transcript.ts > check.txt || code=$?
+          cat check.txt | tee -a result.txt
+          echo "Exit code $code, expected ${{ matrix.address_shown }}" | tee -a result.txt
+          test "$code" -eq ${{ matrix.address_shown }}
+      - name: Publish the result
+        if: always()
+        run: |
+          { echo '```'; cat result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Show container logs on failure
+        if: failure()
+        run: docker ps --all --format '{{.Names}}' | xargs -I{} sh -c 'echo "== {}"; docker logs --tail 40 {} 2>&1'

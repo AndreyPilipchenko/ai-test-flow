@@ -27,13 +27,37 @@ services:
     security_opt: ['no-new-privileges:true']
     pids_limit: 512
     mem_limit: 4g
-    depends_on: [proxy]
+    depends_on: [proxy, app]
 
   proxy:
     image: ubuntu/squid:7.2-26.04_stable@sha256:ce85cbfd7261f87b3679b2972e65e275cbf32676219b3bd01ba4039f1fb6fd44
     volumes:
       - ./squid.conf:/etc/squid/squid.conf:ro
     networks: [isolated, egress, chatwoot]
+
+  app:
+    # Forwards only Chatwoot's web port, because the harness browser ignores proxies.
+    image: node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+    init: true
+    user: node
+    environment:
+      TARGET: ${CHATWOOT_CONTAINER:-chatwoot-v4-20-3-rails-1}
+    command:
+      - node
+      - -e
+      - |
+        const net = require('node:net');
+        net.createServer((from) => {
+          const to = net.connect(3000, process.env.TARGET);
+          from.on('error', () => to.destroy());
+          to.on('error', () => from.destroy());
+          from.pipe(to).pipe(from);
+        }).listen(3000);
+    networks:
+      isolated: { aliases: [rails] }
+      chatwoot:
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
 
 networks:
   isolated:
