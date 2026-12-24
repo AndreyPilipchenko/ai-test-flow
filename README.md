@@ -2,7 +2,7 @@
 
 A portfolio project showing how a B2B SaaS team could use AI in quality work while people keep the decisions that matter.
 
-> **Status: early work (M0).** The structure exists. The workflow, tests and results do not exist yet.
+> **Status: early work.** The M0 trials are done; see the [results](docs/decisions/0001-m0-trials.md). The workflow itself does not exist yet.
 
 ## Goal
 
