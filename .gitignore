@@ -16,6 +16,7 @@ test-results/
 playwright-report/
 blob-report/
 .auth/
+/evidence/
 *.log
 
 # OS and editor files

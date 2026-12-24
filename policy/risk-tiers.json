@@ -1,0 +1,16 @@
+{
+  "default": "T2",
+  "rules": [
+    { "tier": "T0", "paths": ["README.md", "LICENSE", "NOTICE.md", "docs/**", "specs/**", "*/README.md", "src/*/README.md", "tests/*/README.md", "aut/*/README.md"] },
+    { "tier": "T1", "paths": ["tests/**", "findings/**"] },
+    { "tier": "T2", "paths": ["src/**", "aut/**", ".claude/skills/**"] },
+    {
+      "tier": "T3",
+      "paths": [
+        "policy/**", "scripts/**", "agent/**", ".github/**", "src/core/redact*", "src/core/outcome-reporter*",
+        "playwright.config.ts", "package.json", "package-lock.json", "tsconfig.json",
+        "CLAUDE.md", ".claude/*", ".claude/hooks/**", ".git*", ".env.example"
+      ]
+    }
+  ]
+}

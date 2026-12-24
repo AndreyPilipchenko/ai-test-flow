@@ -1,0 +1,60 @@
+// Checks root cause findings: every conclusion quotes evidence that exists, and "confirmed" has a proving check.
+// It cannot judge whether the reasoning is right; a person does that in review.
+// Usage: node scripts/check-finding.ts [findings/F-001 ...]   (default: all findings)
+import { existsSync, globSync, readFileSync } from 'node:fs';
+import { join, relative, resolve, isAbsolute } from 'node:path';
+
+const routes = ['product-defect', 'test-defect', 'flaky', 'environment', 'requirement-changed', 'unknown'];
+const minQuote = 10;
+
+type Cite = { file: string; quote: string; supports?: boolean };
+
+export function checkFinding(folder: string, finding: any): string[] {
+  const problems: string[] = [];
+  const evidence = resolve(folder, 'evidence');
+  const read = (file: string) => readFileSync(join(evidence, file), 'utf8').replaceAll('\r\n', '\n');
+
+  const checkCite = (label: string, { file, quote }: Cite) => {
+    const inside = relative(evidence, resolve(evidence, String(file)));
+    if (inside.startsWith('..') || isAbsolute(inside)) problems.push(`${label}: ${file} is outside the evidence folder`);
+    else if (!existsSync(join(evidence, inside))) problems.push(`${label}: evidence file ${file} does not exist`);
+    else if (String(quote ?? '').trim().length < minQuote) problems.push(`${label}: quote from ${file} is too short`);
+    else if (!read(inside).includes(quote)) problems.push(`${label}: quote not found in ${file}`);
+  };
+
+  if (!finding.causes?.length) problems.push('The finding has no causes');
+  for (const [index, cause] of (finding.causes ?? []).entries()) {
+    const label = `cause ${index + 1}`;
+    if (!routes.includes(cause.route)) problems.push(`${label}: route must be one of ${routes.join(', ')}`);
+    if (!cause.summary) problems.push(`${label}: summary is missing`);
+    if (!['confirmed', 'probable'].includes(cause.confidence)) problems.push(`${label}: confidence must be confirmed or probable`);
+    if (!cause.evidence?.some(({ supports }: Cite) => supports === true)) problems.push(`${label} has no supporting evidence`);
+    for (const cite of [...(cause.evidence ?? []), ...(cause.proof?.evidence ?? [])]) checkCite(label, cite);
+    if (cause.confidence === 'confirmed') {
+      if (cause.route === 'unknown') problems.push(`${label}: an unknown cause cannot be confirmed`);
+      if (!cause.proof?.check || !cause.proof.evidence?.length) problems.push(`${label}: "confirmed" needs a proving check`);
+    }
+    if (cause.route === 'product-defect') {
+      const tests = existsSync(join(evidence, 'outcomes.json')) ? JSON.parse(read('outcomes.json')).tests : [];
+      if (!tests.some((test: any) => test.id === finding.case && test.outcome === 'failed')) {
+        problems.push(`${label}: a product defect needs a failed outcome for ${finding.case}`);
+      }
+    }
+  }
+  const { model, durationSeconds, costUsd, result } = finding.ai ?? {};
+  if (!model || !result || typeof durationSeconds !== 'number' || typeof costUsd !== 'number') {
+    problems.push('The AI run record needs model, durationSeconds, costUsd and result');
+  }
+  return problems;
+}
+
+if (import.meta.main) {
+  const folders = process.argv.length > 2 ? process.argv.slice(2) : globSync('findings/F-*');
+  for (const folder of folders) {
+    for (const problem of checkFinding(folder, JSON.parse(readFileSync(join(folder, 'finding.json'), 'utf8')))) {
+      console.error(`${folder}: ${problem}`);
+      process.exitCode = 1;
+    }
+  }
+  console.log(`Checked ${folders.length} findings.`);
+}

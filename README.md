@@ -2,7 +2,7 @@
 
 A portfolio project showing how a B2B SaaS team could use AI in quality work while people keep the decisions that matter.
 
-> **Status: early work.** The M0 trials are done; see the [results](docs/decisions/0001-m0-trials.md). The workflow itself does not exist yet.
+> **Status: early work.** The M0 trials are done; see the [results](docs/decisions/0001-m0-trials.md). M1a, one bug through the full loop, is in progress: the checks exist, the loop does not yet.
 
 ## Goal
 
@@ -54,8 +54,11 @@ The company in the scenario is fictional. The application under test is real: [C
 Requires Node.js 24.
 
 ```sh
-npm run test:scripts
-npm run check:local-files
+npm ci
+npm run test:scripts         # tests of our own checks
+npm run typecheck
+npm run check:local-files    # no local-only file is tracked
+npm run check:traceability   # criterion, case, test, finding and bug are linked
 ```
 
 ## Licence

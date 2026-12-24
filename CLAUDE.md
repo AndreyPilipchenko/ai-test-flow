@@ -32,6 +32,8 @@ ai-test-flow is a spec-driven, human-in-the-loop AI quality workflow, tested aga
 ## Git
 
 - Never commit, push or open a pull request yourself. When a commit or PR is needed, suggest the commit message (and the PR title and description), then ask the person to commit and/or create the PR.
+- Exception: the agent bot may commit, push a `bot/*` branch and open a pull request, but only through a command the person starts.
+- In pull requests and commits, write only plain `AB#<id>`. `Fixes AB#<id>` would close the bug without approval.
 - Stage named files; never use `git add -A` or `git add .`.
 - Before suggesting a commit, run `npm run test:scripts` and `npm run check:local-files`, after staging.
 - Never commit, link to or quote ignored local planning files.

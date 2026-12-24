@@ -1,3 +1,12 @@
 # Findings
 
-Redacted root cause analysis records. Possible Chatwoot vulnerabilities are reported privately and are not recorded here until resolved.
+Redacted root cause analysis records, one folder per finding:
+
+| File | Content |
+|---|---|
+| `F-001/finding.json` | Causes, with a quote for each piece of evidence |
+| `F-001/evidence/` | Redacted evidence from the test run |
+| `F-001/receipts/` | Record of each approved bug write |
+
+`node scripts/check-finding.ts` rejects quotes that are not in the evidence, and a "confirmed" cause without a proving check. A person still judges the reasoning.
+ Possible Chatwoot vulnerabilities are reported privately and are not recorded here until resolved.
