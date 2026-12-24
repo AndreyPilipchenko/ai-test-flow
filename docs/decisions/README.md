@@ -2,3 +2,4 @@
 
 Short records of decisions with the measured results behind them. - [0001](0001-m0-trials.md): M0 trials
 - [0002](0002-m1a-choices.md): choices for the first full loop
+- [0003](0003-spec-kit.md): Spec Kit for building the framework

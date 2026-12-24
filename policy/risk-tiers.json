@@ -9,7 +9,7 @@
       "paths": [
         "policy/**", "scripts/**", "agent/**", ".github/**", "src/core/redact*", "src/core/outcome-reporter*",
         "playwright.config.ts", "package.json", "package-lock.json", "tsconfig.json",
-        "CLAUDE.md", ".claude/*", ".claude/hooks/**", ".git*", ".env.example"
+        "CLAUDE.md", ".claude/*", ".claude/hooks/**", ".specify/**", ".git*", ".env.example"
       ]
     }
   ]

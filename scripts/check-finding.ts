@@ -36,8 +36,12 @@ export function checkFinding(folder: string, finding: any): string[] {
     }
     if (cause.route === 'product-defect') {
       const tests = existsSync(join(evidence, 'outcomes.json')) ? JSON.parse(read('outcomes.json')).tests : [];
-      if (!tests.some((test: any) => test.id === finding.case && test.outcome === 'failed')) {
-        problems.push(`${label}: a product defect needs a failed outcome for ${finding.case}`);
+      const result = tests.find((test: any) => test.id === finding.case);
+      if (!result || result.outcome === 'passed') {
+        problems.push(`${label}: a product defect is claimed, but ${finding.case} did not fail in the evidence`);
+      } else if ((result.outcome !== 'failed' || result.diagnostics?.healthy !== true) && cause.confidence !== 'confirmed') {
+        // Other outcomes, or an app that was down, usually mean an environment or test problem.
+        problems.push(`${label}: a product defect must be proven when the outcome is ${result.outcome} or the app was not healthy`);
       }
     }
   }

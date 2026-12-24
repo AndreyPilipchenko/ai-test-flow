@@ -10,8 +10,9 @@ after(() => rmSync(folder, { recursive: true, force: true }));
 mkdirSync(join(folder, 'evidence'));
 writeFileSync(join(folder, 'secret.txt'), 'outside the evidence folder');
 writeFileSync(join(folder, 'evidence', 'app.log'), 'line one\nFrom: agent.private@example.test\n');
-const outcome = (value: string) =>
-  writeFileSync(join(folder, 'evidence', 'outcomes.json'), JSON.stringify({ tests: [{ id: 'TC-001', outcome: value }] }));
+const healthy = { healthy: true, status: 200 };
+const outcome = (value: string, diagnostics: object | null = healthy) =>
+  writeFileSync(join(folder, 'evidence', 'outcomes.json'), JSON.stringify({ tests: [{ id: 'TC-001', outcome: value, diagnostics }] }));
 
 const cite = { file: 'app.log', quote: 'From: agent.private@example.test' };
 const cause = {
@@ -54,11 +55,31 @@ for (const [name, change, expected] of [
   });
 }
 
-test('rejects a product defect when the test did not fail an assertion', () => {
-  for (const value of ['error', 'timeout', 'blocked', 'passed']) {
-    outcome(value);
-    assert.match(check(), /product defect needs a failed outcome/);
-  }
+const unproven = { confidence: 'probable', proof: undefined };
+
+test('accepts a probable product defect after a failed assertion on a healthy app', () => {
+  outcome('failed');
+  assert.equal(check(unproven), '');
+});
+
+for (const [name, value, diagnostics] of [
+  ['a timeout', 'timeout', healthy],
+  ['an error', 'error', healthy],
+  ['a failed assertion while the app was unhealthy', 'failed', { healthy: false, status: 200 }],
+  ['a failed assertion without diagnostics', 'failed', null],
+] as [string, string, object | null][]) {
+  test(`${name} is a product defect only with a proving check`, () => {
+    outcome(value, diagnostics);
+    assert.match(check(unproven), /must be proven/);
+    assert.equal(check(), '');
+  });
+}
+
+test('rejects a product defect when the case passed or has no result', () => {
+  outcome('passed');
+  assert.match(check(), /did not fail/);
+  writeFileSync(join(folder, 'evidence', 'outcomes.json'), '{"tests":[]}');
+  assert.match(check(), /did not fail/);
 });
 
 test('rejects a finding without causes or AI run record', () => {

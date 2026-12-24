@@ -19,6 +19,8 @@ for (const [path, tier] of [
   ['.github/workflows/pr.yml', 'T3'],
   ['.github/CODEOWNERS', 'T3'],
   ['.claude/settings.json', 'T3'],
+  ['.specify/memory/constitution.md', 'T3'],
+  ['.specify/scripts/bash/common.sh', 'T3'],
   ['scripts/risk-tier.ts', 'T3'],
   ['src/core/redact.ts', 'T3'],
   ['src/core/outcome-reporter.ts', 'T3'],

@@ -48,6 +48,7 @@ The company in the scenario is fictional. The application under test is real: [C
 | `findings/` | Root cause analysis records |
 | `scripts/` | Repository checks |
 | `docs/decisions/` | Decision records |
+| `docs/technical-debt.md` | Known gaps and planned tests |
 
 ## Development
 
