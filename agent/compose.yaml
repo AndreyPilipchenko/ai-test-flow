@@ -36,25 +36,26 @@ services:
     networks: [isolated, egress, chatwoot]
 
   app:
-    # Forwards only Chatwoot's web port, because the harness browser ignores proxies.
+    # Forwards only Chatwoot's web port and its captured email, because the harness ignores proxies.
     image: node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
     init: true
     user: node
     environment:
-      TARGET: ${CHATWOOT_CONTAINER:-chatwoot-v4-20-3-rails-1}
+      RAILS: ${CHATWOOT_CONTAINER:-chatwoot-v4-20-3-rails-1}
+      MAILPIT: ${MAILPIT_CONTAINER:-chatwoot-v4-20-3-mailpit-1}
     command:
       - node
       - -e
       - |
         const net = require('node:net');
-        net.createServer((from) => {
-          const to = net.connect(3000, process.env.TARGET);
+        for (const [port, target] of [[3000, process.env.RAILS], [8025, process.env.MAILPIT]]) net.createServer((from) => {
+          const to = net.connect(port, target);
           from.on('error', () => to.destroy());
           to.on('error', () => from.destroy());
           from.pipe(to).pipe(from);
-        }).listen(3000);
+        }).listen(port);
     networks:
-      isolated: { aliases: [rails] }
+      isolated: { aliases: [rails, mailpit] }
       chatwoot:
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']

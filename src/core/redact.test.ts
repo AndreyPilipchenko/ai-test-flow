@@ -51,6 +51,10 @@ test('takes secret values from environment variables with secret names', () => {
   assert.deepEqual(knownSecrets(env), [secret, 'k'.repeat(64)]);
 });
 
+test('also recognizes secret names with a suffix, but not plain settings', () => {
+  assert.deepEqual(knownSecrets({ AZURE_DEVOPS_TOKEN_RESTRICTED: secret, MAX_OUTPUT_TOKENS: '8000' }), [secret]);
+});
+
 test('refuses a secret too short to redact safely', () => {
   assert.throws(() => knownSecrets({ APP_PASSWORD: 'abc' }), /APP_PASSWORD/);
 });

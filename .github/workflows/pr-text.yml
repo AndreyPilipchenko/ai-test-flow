@@ -1,0 +1,35 @@
+# Rejects text such as "Fixes AB#12", which would close a bug without approval.
+# Separate from pr.yml, so that editing a description does not repeat the tests.
+name: PR text
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  work-item-links:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+      - name: Check title, description and commit messages
+        # False only in the pull request that adds the script to main.
+        if: hashFiles('scripts/check-work-item-links.ts') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -o pipefail
+          gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json title,body,commits \
+            --jq '.title, .body, (.commits[] | .messageHeadline, .messageBody)' > text.txt
+          node scripts/check-work-item-links.ts < text.txt

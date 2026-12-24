@@ -30,7 +30,7 @@ function forms(secret: string): string[] {
 
 export function knownSecrets(env: Record<string, string | undefined> = process.env): string[] {
   return Object.entries(env).flatMap(([name, value]) => {
-    if (!value || !/(PASSWORD|TOKEN|SECRET|SECRET_KEY_BASE|PRIVATE_KEY|API_KEY)$/i.test(name)) return [];
+    if (!value || !/(PASSWORD|TOKEN|SECRET|PRIVATE_KEY|API_KEY)(?![A-Z])/i.test(name)) return [];
     if (value.length < minLength) throw new Error(`${name} is too short to redact safely; use at least ${minLength} characters`);
     return [value];
   });

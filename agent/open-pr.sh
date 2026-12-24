@@ -1,0 +1,37 @@
+#!/bin/bash
+# Commits named files of the agent's clone and opens a pull request as the bot.
+# A person starts it: node --env-file=.env agent/as-bot.ts open-pr <bot/branch> <title> <body file> <file>...
+set -euo pipefail
+stop() { echo "Stopped: $1" >&2; exit 2; }
+[ $# -ge 4 ] || stop 'usage: open-pr <bot/branch> <title> <body file> <file>...'
+branch=$1 title=$2 body=$3
+shift 3
+[[ $branch =~ ^bot/[a-z0-9-]+$ ]] || stop 'the branch must look like bot/some-name'
+[ -n "${GH_TOKEN:-}" ] || stop 'start this through agent/as-bot.ts'
+cd "${REPO_DIR:-/work/repo}"
+for file in "$@"; do [ -f "$file" ] || stop "$file is not a file"; done
+git diff --cached --quiet || stop 'files are already staged; only the named files may be committed'
+
+repo=${REPO:-AndreyPilipchenko/ai-test-flow}
+export GIT_TERMINAL_PROMPT=0
+remote() { git -c credential.helper='!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f' "$@"; }
+
+remote fetch -q "https://github.com/$repo.git" main
+# Starts from the current main and carries the uncommitted files over.
+git switch -q -c "$branch" FETCH_HEAD
+git add -- "$@"
+node scripts/check-local-files.mjs
+printf '%s\n%s\n' "$title" "$(cat "$body")" | node scripts/check-work-item-links.ts
+npm run --silent test:scripts > /tmp/tests.txt 2>&1 || { tail -40 /tmp/tests.txt; stop 'script tests failed'; }
+git -c user.name='ai-test-flow bot' -c user.email='bot@example.test' commit -q -m "$title"
+git show --stat --format='%h %s' HEAD
+remote push -q "https://github.com/$repo.git" "$branch"
+
+node -e '
+  const [head, title, file] = process.argv.slice(1);
+  const body = require("node:fs").readFileSync(file, "utf8");
+  console.log(JSON.stringify({ title, body, head, base: "main" }));
+' "$branch" "$title" "$body" |
+  curl -sS --fail-with-body -X POST "https://api.github.com/repos/$repo/pulls" \
+    -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' --data @- |
+  node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).html_url'

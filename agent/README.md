@@ -9,7 +9,13 @@ docker compose -f agent/compose.yaml exec agent check-isolation     # must repor
 docker compose -f agent/compose.yaml exec agent claude              # the person signs in here
 ```
 
-For another Chatwoot version, set `CHATWOOT_NETWORK` and `CHATWOOT_CONTAINER`, for example `chatwoot-v4-20-0_published` and `chatwoot-v4-20-0-rails-1`.
+For another Chatwoot version, set `CHATWOOT_NETWORK`, `CHATWOOT_CONTAINER` and `MAILPIT_CONTAINER`, for example `chatwoot-v4-20-0_published`, `chatwoot-v4-20-0-rails-1` and `chatwoot-v4-20-0-mailpit-1`.
+
+A person opens a pull request as the bot, from the agent's clone in `/work/repo`:
+
+```sh
+node --env-file=.env agent/as-bot.ts open-pr bot/<name> "<title>" <body file> <changed files...>
+```
 
 | Boundary | How |
 |---|---|

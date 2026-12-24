@@ -1,6 +1,6 @@
 # Chatwoot setup
 
-Runs pinned Chatwoot Community Edition images in local Docker with synthetic data. M0 trial code.
+Runs pinned Chatwoot Community Edition images in local Docker with synthetic data.
 
 ```sh
 node aut/chatwoot/init-env.ts               # once: creates .env with random local secrets
