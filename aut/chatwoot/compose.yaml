@@ -1,0 +1,107 @@
+# Chatwoot Community Edition for local trials. Synthetic data only.
+# Start it with: node aut/chatwoot/start.ts <version>
+# No passwords here: Postgres and Redis publish no ports and sit on a network
+# without internet access. Secrets come from the ignored .env file.
+
+x-chatwoot: &chatwoot
+  image: chatwoot/chatwoot:${CHATWOOT_IMAGE:?use start.ts, which pins the image}
+  environment: &chatwoot-env
+    RAILS_ENV: production
+    NODE_ENV: production
+    INSTALLATION_ENV: docker
+    RAILS_LOG_TO_STDOUT: 'true'
+    SECRET_KEY_BASE: ${SECRET_KEY_BASE:?set it in .env}
+    FRONTEND_URL: http://localhost:3000
+    ENABLE_ACCOUNT_SIGNUP: 'false'
+    DISABLE_TELEMETRY: 'true'
+    ACTIVE_STORAGE_SERVICE: local
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: '5432'
+    POSTGRES_USERNAME: postgres
+    POSTGRES_PASSWORD: ''
+    REDIS_URL: redis://redis:6379
+    MAILER_SENDER_EMAIL: Chatwoot Trial <noreply@chatwoot.example.test>
+    SMTP_DOMAIN: chatwoot.example.test
+    SMTP_ADDRESS: mailpit
+    SMTP_PORT: '1025'
+  volumes:
+    - storage:/app/storage
+  networks: [internal]
+
+services:
+  prepare:
+    <<: *chatwoot
+    command: ['bundle', 'exec', 'rails', 'db:chatwoot_prepare']
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  rails:
+    <<: *chatwoot
+    entrypoint: docker/entrypoints/rails.sh
+    command: ['bundle', 'exec', 'rails', 's', '-p', '3000', '-b', '0.0.0.0']
+    ports: ['127.0.0.1:3000:3000']
+    networks: [internal, published]
+    depends_on:
+      prepare: { condition: service_completed_successfully }
+    healthcheck:
+      # /api also reports the state of Postgres and Redis; /health does not.
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/api | grep -q ''"queue_services":"ok","data_services":"ok"''']
+      interval: 3s
+      timeout: 5s
+      retries: 100
+
+  worker:
+    <<: *chatwoot
+    command: ['bundle', 'exec', 'sidekiq', '-C', 'config/sidekiq.yml']
+    depends_on:
+      prepare: { condition: service_completed_successfully }
+
+  seed:
+    <<: *chatwoot
+    profiles: [seed]
+    command: ['bundle', 'exec', 'rails', 'runner', '/seed/seed.rb']
+    environment:
+      <<: *chatwoot-env
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:?set it in .env}
+      # Rails logs include session tokens; print only the seed summary.
+      RAILS_LOG_TO_STDOUT: ''
+    volumes:
+      - storage:/app/storage
+      - ./seed.rb:/seed/seed.rb:ro
+
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg16-bookworm@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      # Over TCP: the first-run setup server listens on the socket only.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres']
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:7.4.12-alpine3.22@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    networks: [internal]
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      retries: 30
+
+  mailpit:
+    # Catches all outgoing email. Inbox: http://localhost:8025
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    ports: ['127.0.0.1:8025:8025']
+    networks: [internal, published]
+
+networks:
+  internal:
+    internal: true
+  published:
+
+volumes:
+  postgres:
+  storage:
