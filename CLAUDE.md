@@ -8,6 +8,13 @@ ai-test-flow is a spec-driven, human-in-the-loop AI quality workflow, tested aga
 - Ask before any push, pull request, visibility change, deployment, Azure DevOps write, or creation of an account, app or access key.
 - The person enters all passwords, tokens and keys. Never print them or write them outside `.env`.
 
+## Spec-driven development
+
+- New framework parts start with an approved spec, written with Spec Kit (`/speckit-specify`, then plan, tasks, implement, converge). Always set `SPECIFY_FEATURE_DIRECTORY` to `docs/features/<NNN>-<name>`.
+- Stop after the spec and ask the person to approve it before writing code.
+- Chatwoot requirements stay in `specs/`, in the format of `specs/README.md`, not Spec Kit's.
+- Do not add Spec Kit extensions. This file wins over `.specify/memory/constitution.md`.
+
 ## Evidence
 
 - Report only what was run and seen. Do not call something reproduced, fixed or working without evidence.

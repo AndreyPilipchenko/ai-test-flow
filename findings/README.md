@@ -8,5 +8,5 @@ Redacted root cause analysis records, one folder per finding:
 | `F-001/evidence/` | Redacted evidence from the test run |
 | `F-001/receipts/` | Record of each approved bug write |
 
-`node scripts/check-finding.ts` rejects quotes that are not in the evidence, and a "confirmed" cause without a proving check. A person still judges the reasoning.
+`node scripts/check-finding.ts` rejects quotes that are not in the evidence, and a "confirmed" cause without a proving check. It also rejects a product defect without proof when the test did not fail an assertion or the app was not healthy. A person still judges the reasoning.
  Possible Chatwoot vulnerabilities are reported privately and are not recorded here until resolved.

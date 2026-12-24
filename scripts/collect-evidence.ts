@@ -26,15 +26,19 @@ if (import.meta.main) {
 
   // A crashed run may have no outcomes; the logs then matter most.
   const outcomes = 'test-results/outcomes.json';
-  if (existsSync(outcomes)) files['outcomes.json'] = readFileSync(outcomes, 'utf8');
-  else console.error(`${outcomes} is missing; collecting logs only`);
+  let range = ['--tail', '500'];
+  if (existsSync(outcomes)) {
+    files['outcomes.json'] = readFileSync(outcomes, 'utf8');
+    // The whole run plus a minute, so that no failure falls outside the logs.
+    range = ['--since', new Date(Date.parse(JSON.parse(files['outcomes.json']).startedAt) - 60_000).toISOString()];
+  } else console.error(`${outcomes} is missing; collecting logs only`);
 
   const containers = run('docker', ['ps', '--all', '--filter', `name=^${prefix}`, '--format', '{{.Names}}\t{{.Image}}\t{{.Status}}'])
     .split('\n')
     .filter(Boolean)
     .map((line) => line.split('\t'));
   for (const [name] of containers) {
-    const { stdout, stderr } = spawnSync('docker', ['logs', '--tail', '500', name!], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    const { stdout, stderr } = spawnSync('docker', ['logs', '--timestamps', ...range, name!], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     files[`logs/${name}.log`] = `${stdout}${stderr}`;
   }
   files['run.json'] = `${JSON.stringify(

@@ -26,7 +26,7 @@ const good: Record<string, string> = {
   'findings/F-001/receipts/file.json': JSON.stringify(receipt('file')),
   'findings/F-001/receipts/close.json': JSON.stringify(receipt('close')),
 };
-const outcomes = { version: 'v1', startedAt: '', errors: [], tests: [{ id: 'TC-001', title: 'x', outcome: 'passed' as const, durationMs: 1, errors: [], attachments: [] }] };
+const outcomes = { version: 'v1', startedAt: '', errors: [], tests: [{ id: 'TC-001', title: 'x', outcome: 'passed' as const, startedAt: null, diagnostics: null, durationMs: 1, errors: [], attachments: [] }] };
 
 const roots: string[] = [];
 after(() => roots.forEach((root) => rmSync(root, { recursive: true, force: true })));
