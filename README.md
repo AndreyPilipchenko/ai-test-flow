@@ -1,0 +1,63 @@
+# ai-test-flow
+
+A portfolio project showing how a B2B SaaS team could use AI in quality work while people keep the decisions that matter.
+
+> **Status: early work (M0).** The structure exists. The workflow, tests and results do not exist yet.
+
+## Goal
+
+```text
+spec → cases → tests → finding → root cause → bug or test repair → verified → closed → prevention
+```
+
+Every step should be traceable, and a person decides three things: the spec, the merge, and any action in an outside system.
+
+The company in the scenario is fictional. The application under test is real: [Chatwoot](https://github.com/chatwoot/chatwoot) Community Edition.
+
+## Planned tools
+
+| Area | Tool |
+|---|---|
+| UI and API tests | Playwright, TypeScript |
+| CI/CD | GitHub Actions |
+| Bugs and run status | Azure DevOps |
+| Performance | k6, sitespeed.io |
+| Stability | Chaos Toolkit |
+
+## Milestones
+
+| Milestone | Result |
+|---|---|
+| **M0** | Trials of the risky parts |
+| **M1** | One bug through the full loop, then account isolation, then a service boundary and production checks |
+| **M2** | Measured root cause analysis and guarded test repair |
+| **M3** | Performance checks |
+| **M4** | Stability checks |
+
+## Structure
+
+| Folder | Purpose |
+|---|---|
+| `agent/` | Isolated container for AI agents |
+| `aut/chatwoot/` | Setup of the application under test |
+| `specs/` | Approved requirements and test cases |
+| `src/core/` | Code that works for any application |
+| `src/chatwoot/` | Chatwoot page objects and API services |
+| `tests/chatwoot/` | Chatwoot tests |
+| `policy/` | Risk tiers and agent limits |
+| `findings/` | Root cause analysis records |
+| `scripts/` | Repository checks |
+| `docs/decisions/` | Decision records |
+
+## Development
+
+Requires Node.js 24.
+
+```sh
+npm run test:scripts
+npm run check:local-files
+```
+
+## Licence
+
+[MIT](LICENSE). See [NOTICE.md](NOTICE.md) for credits.

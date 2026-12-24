@@ -1,0 +1,23 @@
+# Local planning, memory and notes: never committed
+/.local/
+/CLAUDE.local.md
+/.claude/settings.local.json
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies and raw run output
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+blob-report/
+.auth/
+*.log
+
+# OS and editor files
+.DS_Store
+Thumbs.db
