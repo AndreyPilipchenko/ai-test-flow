@@ -24,7 +24,8 @@ ai-test-flow is a spec-driven, human-in-the-loop AI quality workflow, tested aga
 
 ## Code
 
-- TypeScript on Node 24.
+- Python 3.12 with LangGraph for agents, in `agents/`, and for new checks. TypeScript on Node 24 for Playwright tests and what Playwright loads. Existing TypeScript scripts move to Python only when they need a change.
+- In `agents/`, the model gets no tools: code reads, searches and writes.
 - `src/core` must not import from `src/chatwoot`.
 - Pin versions of images, tools and dependencies. Use only Chatwoot `-ce` images.
 - Create a folder only when the current milestone needs it.
