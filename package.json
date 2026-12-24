@@ -10,6 +10,14 @@
   },
   "scripts": {
     "check:local-files": "node scripts/check-local-files.mjs",
-    "test:scripts": "node --test \"scripts/**/*.test.mjs\""
+    "check:traceability": "node scripts/traceability.ts",
+    "test": "playwright test",
+    "test:scripts": "node --test \"scripts/**/*.test.{mjs,ts}\" \"src/core/**/*.test.ts\"",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2"
   }
 }
