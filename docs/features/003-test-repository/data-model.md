@@ -1,17 +1,21 @@
 # Data model: Test repository
 
-## Link
-The submodule entry `ai-test-flow-tests`: one commit of the test repository. Only a merged pull request changes it.
-
-## Link update
-| Part | Rule |
+## Where things live
+| Test repository | Main repository |
 |---|---|
-| Branch | Always `bot/update-tests-link`, rebuilt from the newest `main` |
-| Change | Only the entry `ai-test-flow-tests` |
-| Commit | The newest commit of the test repository's `main` at the time of the run |
-| Number open | At most one |
+| `specs/`, `tests/`, `src/`, `resources/`, `harness/` | `scripts/`, `policy/`, `src/core/`, `findings/`, `agents/`, `aut/` |
 
-States: none → open → moved to a newer commit (any number of times) → merged, or closed by the owner. After closing, the next merge or a start by hand opens a new one.
+In the main repository, `ai-test-flow-tests/` is an ignored folder that holds a clone of the test repository.
+
+## Case change
+A pull request in the test repository that touches `specs/SPEC-*/`.
+
+| Other files in it | Result |
+|---|---|
+| None, or only deleted | Accepted. The changed case files and the tests that name their cases are listed |
+| Added or changed, anywhere outside `specs/` | Rejected, with the names of those files |
+
+A renamed file counts as one deleted and one added.
 
 ## Evidence (`run.json`)
 `commit` stays the commit of this repository, because bug approval compares it. New: `testsCommit`, the commit of the test repository.
@@ -25,7 +29,7 @@ States: none → open → moved to a newer commit (any number of times) → merg
 States: raw → masked → report → searched → published. Any failure leads to: all deleted, nothing published.
 
 ## Case status
-| Has a linked test | Has a result in this run | Status |
+| Has a test | Has a result in this run | Status |
 |---|---|---|
 | no | – | planned |
 | yes | yes | automated |

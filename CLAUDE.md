@@ -12,7 +12,7 @@ ai-test-flow is a spec-driven, human-in-the-loop AI quality workflow, tested aga
 
 - New framework parts start with an approved spec, written with Spec Kit (`/speckit-specify`, then plan, tasks, implement, converge). Always set `SPECIFY_FEATURE_DIRECTORY` to `docs/features/<NNN>-<name>`.
 - Stop after the spec and ask the person to approve it before writing code.
-- Chatwoot requirements stay in `specs/`, in the format of `specs/README.md`, not Spec Kit's.
+- Chatwoot specs and test cases live in `ai-test-flow-tests`, in the format of its `specs/README.md`, not Spec Kit's. A pull request that changes them changes no other file, except to delete it.
 - Do not add Spec Kit extensions. This file wins over `.specify/memory/constitution.md`.
 
 ## Evidence
@@ -41,7 +41,6 @@ ai-test-flow is a spec-driven, human-in-the-loop AI quality workflow, tested aga
 
 - Never commit, push or open a pull request yourself. When a commit or PR is needed, suggest the commit message (and the PR title and description), then ask the person to commit and/or create the PR.
 - Exception: the agent bot may commit, push a `bot/*` branch and open a pull request, but only through a command the person starts.
-- Exception: after a merge in `ai-test-flow-tests`, the bot may by itself open or update the one pull request that moves the link to it.
 - In pull requests and commits, write only plain `AB#<id>`. `Fixes AB#<id>` would close the bug without approval.
 - Stage named files; never use `git add -A` or `git add .`.
 - Before suggesting a commit, run `npm run test:scripts` and `npm run check:local-files`, after staging.
