@@ -52,6 +52,18 @@ Task T006, 2026-12-25, in the new container, with 56,945 characters of evidence 
 - The limit of the command is not exact. Our code therefore doesn't start a call when less is left than the dearest call so far. A much dearer call could still go slightly over.
 - The model used the search texts like a web search. The instructions must say that they are looked up word for word in the logs.
 
+## First complete runs
+
+2026-12-25, with the finished agent in its container. One run each, on bug #10824, which is public, so the model may know it.
+
+| Evidence | Result | Calls | Time | Cost |
+|---|---|---|---|---|
+| **Failed run (v4.20.0)** | Product defect, probable | 2 | 11 s | $0.54 |
+| **The same, with the passed run (v4.20.3)** | Product defect, confirmed | 2 | 11 s | $0.54 |
+
+Both drafts passed the finding check. The agent found the wrong sender, but not the line of Chatwoot that causes it, as expected.
+
 ## Not tried yet
 
-- A complete run with rounds, and LangGraph inside the container
+- More than one round with the real model
+- The five example cases and the comparison with a plain request (T018, T019)

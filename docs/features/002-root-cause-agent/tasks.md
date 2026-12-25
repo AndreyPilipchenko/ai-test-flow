@@ -28,13 +28,13 @@
 
 **Independent test**: quickstart rows 1 to 5 and 7 to 9.
 
-- [ ] T007 [US1] (PR 2) Test in `agents/root_cause/tests/test_evidence.py`, then write `agents/root_cause/evidence.py`: refuse a passed or absent case, select in the order of `data-model.md` "Selected evidence", search, count what was not read, find quotes also in their escaped form (FR-002, 004, 007, 014)
-- [ ] T008 [US1] (PR 2) Test in `agents/root_cause/tests/test_rules.py`, then write the rules of `data-model.md` "Rules checked by code" in `agents/root_cause/rules.py`, including `Cause.route`, `Cause.evidence` and `Review.disproved` as defined there (FR-005, 006, 007, 011)
-- [ ] T009 [US1] (PR 2) Write the instructions `agents/root_cause/prompts/propose.md` and `disprove.md`. Evidence stands between marks with a random number, as in `contracts/model-call.md`
-- [ ] T010 [US1] (PR 2) Test in `agents/root_cause/tests/test_graph.py`, then write `agents/root_cause/graph.py`: at most three rounds, the review doesn't see the first answer's reasoning, "unknown" and "cancelled" as in `data-model.md` "Steps and results" (FR-008, 009, 019)
-- [ ] T011 [US1] (PR 2) Test in `agents/root_cause/tests/test_draft.py`, then write `finding.json` and the run record in `agents/root_cause/draft.py`. The record is written after each step, so it survives a failure (FR-014, 020)
+- [x] T007 [US1] (PR 2) Test in `agents/root_cause/tests/test_evidence.py`, then write `agents/root_cause/evidence.py`: refuse a passed or absent case, select in the order of `data-model.md` "Selected evidence", search, count what was not read, find quotes also in their escaped form (FR-002, 004, 007, 014)
+- [x] T008 [US1] (PR 2) Test in `agents/root_cause/tests/test_rules.py`, then write the rules of `data-model.md` "Rules checked by code" in `agents/root_cause/rules.py`, including `Cause.route`, `Cause.evidence` and `Review.disproved` as defined there (FR-005, 006, 007, 011)
+- [x] T009 [US1] (PR 2) Write the instructions `agents/root_cause/prompts/propose.md` and `disprove.md`. Evidence stands between marks with a random number, as in `contracts/model-call.md`
+- [x] T010 [US1] (PR 2) Test in `agents/root_cause/tests/test_graph.py`, then write `agents/root_cause/graph.py`: at most three rounds, the review doesn't see the first answer's reasoning, "unknown" and "cancelled" as in `data-model.md` "Steps and results" (FR-008, 009, 019)
+- [x] T011 [US1] (PR 2) Test in `agents/root_cause/tests/test_draft.py`, then write `finding.json` and the run record in `agents/root_cause/draft.py`. The record is written after each step, so it survives a failure (FR-014, 020)
 - [x] T012 [US1] (PR 2) Create `agents/Dockerfile`, `agents/compose.yaml` and `agents/squid.conf` after `contracts/command.md` "The container", and see from inside that GitHub, Azure DevOps and `.env` can't be reached (FR-021)
-- [ ] T013 [US1] (PR 2) Test in `agents/root_cause/tests/test_start.py`, then write `agents/root_cause/start.py` after `contracts/command.md`: order, exit codes, `--plain`, no overwriting, copies only a draft that passes `scripts/check-finding.ts` (FR-001, 012, 015, 016, 017)
+- [x] T013 [US1] (PR 2) Test in `agents/root_cause/tests/test_start.py`, then write `agents/root_cause/start.py` after `contracts/command.md`: order, exit codes, `--plain`, no overwriting, copies only a draft that passes `scripts/check-finding.ts` (FR-001, 012, 015, 016, 017)
 
 **Checkpoint**: the failed run of TC-001 alone gives a draft with a probable cause.
 
@@ -44,8 +44,8 @@
 
 **Independent test**: quickstart rows 6 and 11.
 
-- [ ] T014 [US2] (PR 2) Test in `agents/root_cause/tests/test_rules.py` each row of `data-model.md` "What a second run proves", and each with one condition broken. Then write it in `agents/root_cause/rules.py` (FR-010)
-- [ ] T015 [US2] (PR 2) Test in `agents/root_cause/tests/test_draft.py`, then add the proof quote, or the reason for "probable", and `evidence/second/` in `agents/root_cause/draft.py`
+- [x] T014 [US2] (PR 2) Test in `agents/root_cause/tests/test_rules.py` each row of `data-model.md` "What a second run proves", and each with one condition broken. Then write it in `agents/root_cause/rules.py` (FR-010)
+- [x] T015 [US2] (PR 2) Test in `agents/root_cause/tests/test_draft.py`, then add the proof quote, or the reason for "probable", and `evidence/second/` in `agents/root_cause/draft.py`
 
 **Checkpoint**: both runs of TC-001 together give a confirmed cause.
 
@@ -55,13 +55,13 @@
 
 **Independent test**: quickstart row 13.
 
-- [ ] T016 [US3] (PR 2) Test in `agents/root_cause/tests/test_draft.py`, then write `bug.md` from checked fields in `agents/root_cause/draft.py`: only for a product defect, with "probable" or "confirmed" (FR-013)
+- [x] T016 [US3] (PR 2) Test in `agents/root_cause/tests/test_draft.py`, then write `bug.md` from checked fields in `agents/root_cause/draft.py`: only for a product defect, with "probable" or "confirmed" (FR-013)
 
 **Checkpoint**: `scripts/check-finding.ts` accepts the draft.
 
 ## Phase 6: Results and finish
 
-- [ ] T017 (PR 2) Describe use and limits in `agents/README.md`, with the risk and rollback note in the pull request
+- [x] T017 (PR 2) Describe use and limits in `agents/README.md`, with the risk and rollback note in the pull request
 - [ ] T018 (PR 3) Prepare the five example cases of SC-001. Write down the expected answers outside this repository before the first run, where the agent can't read them
 - [ ] T019 (PR 3) Run the five cases, and each with `--plain` (quickstart row 10). Publish both results with cost, time and the expected answers in `docs/features/002-root-cause-agent/results.md`, whichever is better (SC-001 to SC-005, SC-007)
 - [ ] T020 (PR 4) The owner starts the agent with both runs of TC-001, reviews `findings/F-001/` and measures the time from a cause to its line (SC-006). Then the owner starts the bot command that opens the pull request
