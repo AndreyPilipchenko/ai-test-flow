@@ -24,7 +24,7 @@ class StartTest(unittest.TestCase):
         self.root = Path(temporary.name)
         for folder in ("scripts", "src/core", "findings"):
             (self.root / folder).mkdir(parents=True)
-        for file in ("package.json", "scripts/check-evidence.ts", "scripts/check-finding.ts", "src/core/redact.ts"):
+        for file in ("package.json", "scripts/check-evidence.ts", "scripts/check-finding.ts", "scripts/traceability.ts", "src/core/redact.ts"):
             shutil.copyfile(REPOSITORY / file, self.root / file)
         (self.root / ".env").write_text(f"APP_PASSWORD={SECRET}\n")
         self.commit = self.make_tests()
@@ -79,6 +79,12 @@ class StartTest(unittest.TestCase):
             self.assertIn(text, bug)
         self.assertNotIn("Do something else", bug)
         self.assertTrue((draft / "evidence" / "logs" / "app.log").is_file())
+
+    def test_the_draft_passes_the_traceability_check(self):
+        (self.root / "ai-test-flow-tests" / "package.json").write_text("{}")
+        self.assertEqual(self.go(), 0)
+        done = subprocess.run(["node", "scripts/traceability.ts"], cwd=self.root, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
 
     def test_a_confirmed_product_defect(self):
         self.assertEqual(self.go(second={"outcome": "passed", "version": "v2"}), 0)
