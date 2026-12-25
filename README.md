@@ -2,7 +2,7 @@
 
 A portfolio project showing how a B2B SaaS team could use AI in quality work while people keep the decisions that matter.
 
-> **Status: early work.** The M0 trials are done; see the [results](docs/decisions/0001-m0-trials.md). M1a, one bug through the full loop, is in progress: the checks and the bug approval exist, the first finding does not yet.
+> **Status: early work.** The M0 trials are done; see the [results](docs/decisions/0001-m0-trials.md). M1a, one bug through the full loop, is in progress: the first test, the checks and the bug approval exist, the first finding does not yet.
 
 ## Goal
 

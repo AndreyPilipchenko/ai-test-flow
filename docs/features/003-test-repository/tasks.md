@@ -77,7 +77,7 @@
 - [x] T033 [US3] (PR 7) Remove the submodule, `.gitmodules` and `specs/`; ignore the folder; download the test repository in `.github/workflows/pr.yml` and `agent/open-pr.sh`; make a crash of the risk tier step visible
 - [x] T034 [US3] (PR 7) Test, then set the risk tiers: `specs/**` T1 and `harness/**` T3 in `policy/risk-tiers-tests.json`; remove both old entries from `policy/risk-tiers.json`
 - [x] T035 [US3] (PR 8) Use the new check and the base branch's own specs in `ai-test-flow-tests/.github/workflows/checks.yml`. Let the owner start it by hand on `main` for v4.20.3 or v4.20.0, as `.github/workflows/pr.yml` allows today, and remove that start from `pr.yml` in PR 13
-- [ ] T036 [US3] (PR 8) After its merge, run quickstart rows 7 to 9, including a trial pull request that must be blocked
+- [x] T036 [US3] (PR 8) After its merge, run quickstart rows 7 to 9, including a trial pull request that must be blocked. Not tried on GitHub: a case removed with its test, because it needs a second spec
 
 **Checkpoint**: a case and a test cannot change together, and no key is left in the test repository.
 
@@ -98,9 +98,9 @@
 
 ## Phase 7: Our own harness
 
-- [ ] T037 (PR 9) Put the unpacked release in `ai-test-flow-tests/harness/` as `file:harness`, with the first two changes of "Changes in the harness copy" in plan.md. Its own tests, `setup` and `check` must give the same result as the archive. Stop and report if it needs more than small fixes
-- [ ] T046 (PR 9) Make the other two changes of that table, with the tests they concern. Search the copy for commands that still write to Azure DevOps or Jira. Run quickstart row 13
-- [ ] T038 (PR 9) Replace the archive in `ai-test-flow-tests/package.json`, keep the licence, note the release and its checksum, and update `CLAUDE.md`, `AGENTS.md` and `README.md` there
+- [x] T037 (PR 9) Put the unpacked release in `ai-test-flow-tests/harness/` as `file:harness`, with the first two changes of "Changes in the harness copy" in plan.md. Its own tests, `setup` and `check` must give the same result as the archive. Stop and report if it needs more than small fixes
+- [x] T046 (PR 9) Make the other two changes of that table, with the tests they concern. Search the copy for commands that still write to Azure DevOps or Jira. Run quickstart row 13
+- [x] T038 (PR 9) Replace the archive in `ai-test-flow-tests/package.json`, keep the licence, note the release and its checksum, and update `CLAUDE.md`, `AGENTS.md` and `README.md` there
 
 **Checkpoint**: the harness runs from our copy, and the archive is gone.
 
@@ -110,10 +110,10 @@
 
 **Independent test**: quickstart rows 1 to 4.
 
-- [ ] T021 [US1] (PR 10) Move the test, its page files and data to `ai-test-flow-tests/tests/`, `src/` and `resources/`. Add `@TC-001` and its case fingerprint, keep every check, keep only the helpers in use
-- [ ] T022 [US1] (PR 10) Run quickstart rows 1 to 4 on the moved test and save the results for the pull request text
-- [ ] T023 [US1] (PR 10) Let the bot work in the test repository in `agent/as-bot.ts` and `agent/open-pr.sh`; add a case to `agent/open-pr.test.ts` if it exists, otherwise to the script tests. The script change itself belongs to PR 2
-- [ ] T024 [US1] (PR 10) The owner starts the bot pull request and merges it
+- [x] T021 [US1] (PR 10) Move the test, its page files and data to `ai-test-flow-tests/tests/`, `src/` and `resources/`. Add `@TC-001` and its case fingerprint, keep every check, keep only the helpers in use
+- [x] T022 [US1] (PR 10) Run quickstart rows 1 to 4 on the moved test and save the results for the pull request text
+- [x] T023 [US1] (PR 10) Let the bot work in the test repository in `agent/as-bot.ts` and `agent/open-pr.sh`; add a case to `agent/open-pr.test.ts` if it exists, otherwise to the script tests. The script change itself belongs to PR 2
+- [x] T024 [US1] (PR 10) The owner starts the bot pull request and merges it
 
 **Checkpoint**: TC-001 is automated on `main`, with a report.
 
