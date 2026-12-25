@@ -43,7 +43,7 @@ The company in the scenario is fictional. The application under test is real: [C
 | `specs/` | Approved requirements and test cases |
 | `src/core/` | Code that works for any application |
 | `src/chatwoot/` | Chatwoot page objects and API services |
-| `tests/chatwoot/` | Chatwoot tests |
+| `ai-test-flow-tests/` | Link to one commit of the [test repository](https://github.com/AndreyPilipchenko/ai-test-flow-tests) |
 | `policy/` | Risk tiers and agent limits |
 | `findings/` | Root cause analysis records |
 | `scripts/` | Repository checks |
@@ -55,7 +55,9 @@ The company in the scenario is fictional. The application under test is real: [C
 Requires Node.js 24.
 
 ```sh
+git submodule update --init
 npm ci
+npm ci --ignore-scripts --prefix ai-test-flow-tests
 npm run test:scripts         # tests of our own checks
 npm run typecheck
 npm run check:local-files    # no local-only file is tracked

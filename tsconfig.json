@@ -11,5 +11,5 @@
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["agent", "aut", "scripts", "src", "tests", "playwright.config.ts"]
+  "include": ["agent", "aut", "scripts", "src", "playwright.config.ts"]
 }

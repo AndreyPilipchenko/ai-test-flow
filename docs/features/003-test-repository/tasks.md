@@ -18,11 +18,11 @@
 
 **Purpose**: a run controlled by this repository. Needed by every story.
 
-- [ ] T006 (PR 2) Test in `scripts/run-config.test.ts`: the configuration overrules retries, reporters, trace, picture and video settings of the tests, and stops when their settings are missing
-- [ ] T007 (PR 2) Add the submodule in `.gitmodules`, rewrite `playwright.config.ts`, and remove `tests/chatwoot/`
-- [ ] T008 (PR 2) Test, then add Evidence.testsCommit (`data-model.md`, "Evidence") in `scripts/collect-evidence.ts`
-- [ ] T009 (PR 2) Move start, test and evidence steps to `.github/actions/test-chatwoot/action.yml` and use them in `.github/workflows/pr.yml`, with the job names unchanged
-- [ ] T010 (PR 2) Test, then set the risk tiers in `policy/risk-tiers.json` and `policy/risk-tiers-tests.json`
+- [x] T006 (PR 2) Test in `scripts/run-config.test.ts`: the configuration overrules retries, reporters, trace, picture and video settings of the tests, and stops when their settings are missing
+- [x] T007 (PR 2) Add the submodule in `.gitmodules`, rewrite `playwright.config.ts`, and remove `tests/chatwoot/`
+- [x] T008 (PR 2) Test, then add Evidence.testsCommit (`data-model.md`, "Evidence") in `scripts/collect-evidence.ts`
+- [x] T009 (PR 2) Move start, test and evidence steps to `.github/actions/test-chatwoot/action.yml` and use them in `.github/workflows/pr.yml`, with the job names unchanged
+- [x] T010 (PR 2) Test, then set the risk tiers in `policy/risk-tiers.json` and `policy/risk-tiers-tests.json`
 
 **Checkpoint**: the health check runs from the submodule against Chatwoot.
 
@@ -32,9 +32,9 @@
 
 **Independent test**: quickstart rows 5 and 6.
 
-- [ ] T011 [US2] (PR 2) Write one failing test for each row of `contracts/build-report.md` in `scripts/build-report.test.ts`, with planted secrets in step names, errors, parameters, attachments and encoded blocks. The same search must find them in unmasked data
-- [ ] T012 [US2] (PR 2) Write `scripts/build-report.ts`: mask, build, remove analytics, search decoded, compare with the outcomes, delete raw data always
-- [ ] T013 [US2] (PR 2) Build the report in `.github/actions/test-chatwoot/action.yml`, also after a failed test
+- [x] T011 [US2] (PR 2) Write one failing test for each row of `contracts/build-report.md` in `scripts/build-report.test.ts`, with planted secrets in step names, errors, parameters, attachments and encoded blocks. The same search must find them in unmasked data
+- [x] T012 [US2] (PR 2) Write `scripts/build-report.ts`: mask, build, remove analytics, search decoded, compare with the outcomes, delete raw data always
+- [x] T013 [US2] (PR 2) Build the report in `.github/actions/test-chatwoot/action.yml`, also after a failed test
 
 **Checkpoint**: a run with a planted secret gives a clean report; a forced error gives none.
 
@@ -44,9 +44,9 @@
 
 **Independent test**: quickstart row 9.
 
-- [ ] T014 [US4] (PR 2) Write failing tests for the table "Case status" of `data-model.md` in `scripts/traceability.test.ts`, including a lost test and a case removed with its test
-- [ ] T015 [US4] (PR 2) Calculate the status in `scripts/traceability.ts`, read tests from the submodule, and compare with a second folder given as `--base`
-- [ ] T016 [US4] (PR 2) Give `main` as the base in `.github/workflows/pr.yml`
+- [x] T014 [US4] (PR 2) Write failing tests for the table "Case status" of `data-model.md` in `scripts/traceability.test.ts`, including a lost test and a case removed with its test
+- [x] T015 [US4] (PR 2) Calculate the status in `scripts/traceability.ts`, read tests from the submodule, and compare with a second folder given as `--base`
+- [x] T016 [US4] (PR 2) Give `main` as the base in `.github/workflows/pr.yml`
 
 **Checkpoint**: each row of quickstart 9 is rejected.
 

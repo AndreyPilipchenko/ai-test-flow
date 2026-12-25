@@ -18,6 +18,14 @@ export function writeEvidence(folder: string, files: Record<string, string>, sec
   }
 }
 
+export function commits(cwd = process.cwd()): { commit: string; testsCommit: string } {
+  const git = (folder: string, what: string) => execFileSync('git', ['-C', folder, 'rev-parse', what], { encoding: 'utf8' }).trim();
+  const tests = join(cwd, 'ai-test-flow-tests');
+  // In an empty folder Git answers for the main repository, which would name the wrong tests.
+  if (git(tests, '--show-prefix')) throw new Error('ai-test-flow-tests is empty; run git submodule update --init');
+  return { commit: git(cwd, 'HEAD'), testsCommit: git(tests, 'HEAD') };
+}
+
 if (import.meta.main) {
   const [folder, prefix] = process.argv.slice(2);
   if (!folder || !prefix) throw new Error('Usage: collect-evidence.ts <output folder> <container name prefix>');
@@ -43,7 +51,7 @@ if (import.meta.main) {
   }
   files['run.json'] = `${JSON.stringify(
     {
-      commit: run('git', ['rev-parse', 'HEAD']),
+      ...commits(),
       githubRun: process.env['GITHUB_RUN_ID'] ?? null,
       collectedAt: new Date().toISOString(),
       containers: containers.map(([name, image, status]) => ({ name, image, status })),

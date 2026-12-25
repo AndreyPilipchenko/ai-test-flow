@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { containsSecret, knownSecrets, redact } from './redact.ts';
+import { containsSecret, isSecretName, knownSecrets, redact } from './redact.ts';
 
 const secret = 'Pl4nted/Secret+Value!';
 
@@ -63,4 +63,28 @@ test('finds a secret that redaction does not remove, such as a line-wrapped one'
   const wrapped = `${secret.slice(0, 9)}\n  ${secret.slice(9)}`;
   assert.equal(containsSecret(redact(wrapped, [secret]), [secret]), true);
   assert.equal(containsSecret(redact(secret, [secret]), [secret]), false);
+});
+
+// Texts as Playwright 1.63.0 writes them. The value is not a known secret, so only its place gives it away.
+for (const [name, text] of Object.entries({
+  'call log of fill': `  - waiting for getByLabel('Password')\n    - fill("Typed-Value")\n  - keep`,
+  'page snapshot': '    - textbox "Password" [ref=e3]: Typed-Value\n    - textbox "User" [ref=e5]: keep',
+  'quoted page snapshot': '    - textbox "New password" [ref=e3]: "Typed-Value: \\" #1"\n    - textbox "User": keep',
+  'value check': `Locator:  getByLabel('Password')\nExpected: "Typed-Value"\nReceived: "Typed-Value"\n - unexpected value "Typed-Value"\nkeep`,
+  'value check on a css locator': `Locator:  locator('#pw')\nReceived: "Typed-Value"\n locator resolved to <input type="password"/>\nkeep`,
+})) {
+  test(`removes a value typed into a password field: ${name}`, () => {
+    const result = redact(text, []);
+    assert.ok(!result.includes('Typed-Value') && !result.includes('#1'), result);
+    assert.ok(result.includes('keep'), result);
+  });
+}
+
+test('keeps expected and received values of other fields, even next to a password field', () => {
+  const text = 'Locator:  getByTestId(\'sender\')\nExpected: "support"\nReceived: "agent.a.private"\n- textbox "Password"';
+  assert.equal(redact(text, []), text);
+});
+
+test('recognizes secret names', () => {
+  assert.deepEqual(['access-token', 'Password', 'api_key', 'tag', 'Project'].map(isSecretName), [true, true, true, false, false]);
 });

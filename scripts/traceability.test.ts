@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
-import { checkTraceability } from './traceability.ts';
+import { caseStatus, checkTraceability } from './traceability.ts';
 
 const spec = '# SPEC-001: Transcript privacy\n\n- **AC-1:** First rule\n- **AC-2:** Second rule\n';
 const cases = `# Test cases
@@ -12,16 +12,14 @@ const cases = `# Test cases
 |---|---|---|---|---|
 | **ID** | **Title** | **Coverage reference** | **Test type** | **Scenario type** |
 | TC-001 | Address is private | AC-1, AC-2 | Functional | Negative |
-
-- **Automated:** TC-001
-- **Planned:** none
 `;
 const finding = { id: 'F-001', spec: 'SPEC-001', case: 'TC-001', criteria: ['AC-1'], status: 'closed' };
 const receipt = (action: string) => ({ finding: 'F-001', action, result: 'written', workItem: 7 });
 const good: Record<string, string> = {
   'specs/SPEC-001-transcript-privacy/spec.md': spec,
   'specs/SPEC-001-transcript-privacy/test-cases.md': cases,
-  'tests/chatwoot/a.spec.ts': "test('x', { tag: '@TC-001' }, () => {});",
+  'ai-test-flow-tests/package.json': '{}',
+  'ai-test-flow-tests/tests/a.spec.ts': "test('x', { tag: '@TC-001' }, () => {});",
   'findings/F-001/finding.json': JSON.stringify(finding),
   'findings/F-001/receipts/file.json': JSON.stringify(receipt('file')),
   'findings/F-001/receipts/close.json': JSON.stringify(receipt('close')),
@@ -31,7 +29,7 @@ const outcomes = { version: 'v1', startedAt: '', errors: [], tests: [{ id: 'TC-0
 const roots: string[] = [];
 after(() => roots.forEach((root) => rmSync(root, { recursive: true, force: true })));
 
-function check(changes: Record<string, string | null> = {}, results = outcomes): string[] {
+function project(changes: Record<string, string | null> = {}): string {
   const root = mkdtempSync(join(tmpdir(), 'trace-'));
   roots.push(root);
   for (const [path, text] of Object.entries({ ...good, ...changes })) {
@@ -39,8 +37,9 @@ function check(changes: Record<string, string | null> = {}, results = outcomes):
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   }
-  return checkTraceability(root, results);
+  return root;
 }
+const check = (changes = {}, results = outcomes) => checkTraceability(project(changes), results);
 const s = 'specs/SPEC-001-transcript-privacy/spec.md';
 const c = 'specs/SPEC-001-transcript-privacy/test-cases.md';
 const f = 'findings/F-001/finding.json';
@@ -57,11 +56,9 @@ for (const [name, changes, expected] of [
   ['criterion has no case', { [c]: cases.replace('AC-1, AC-2', 'AC-1') }, /AC-2 has no test case/],
   ['case covers an unknown criterion', { [c]: cases.replace('AC-2', 'AC-9') }, /unknown AC-9/],
   ['case covers nothing', { [c]: cases.replace('AC-1, AC-2', '') }, /TC-001 covers no criterion/],
-  ['case has no automation status', { [c]: cases.replace('Automated:** TC-001', 'Automated:** none') }, /TC-001 must be listed/],
-  ['automated case has no test', { 'tests/chatwoot/a.spec.ts': null }, /TC-001 is automated but has no test/],
-  ['planned case already has a test', { [c]: cases.replace('Automated:** TC-001', 'Automated:** none').replace('Planned:** none', 'Planned:** TC-001') }, /TC-001 is planned but/],
-  ['test has an unknown case', { 'tests/chatwoot/b.spec.ts': "tag: '@TC-009'" }, /unknown case TC-009/],
-  ['test has no case', { 'tests/chatwoot/b.spec.ts': "test('x', () => {});" }, /b\.spec\.ts has no case tag/],
+  ['test repository was not downloaded', { 'ai-test-flow-tests/package.json': null }, /ai-test-flow-tests is empty/],
+  ['test has an unknown case', { 'ai-test-flow-tests/tests/b.spec.ts': "tag: '@TC-009'" }, /unknown case TC-009/],
+  ['test has no case', { 'ai-test-flow-tests/tests/b.spec.ts': "test('x', () => {});" }, /b\.spec\.ts has no case tag/],
   ['finding names an unknown case', { [f]: JSON.stringify({ ...finding, case: 'TC-009' }) }, /unknown case TC-009/],
   ['finding names the wrong spec', { [f]: JSON.stringify({ ...finding, spec: 'SPEC-009' }) }, /SPEC-009/],
   ['finding names an uncovered criterion', { [f]: JSON.stringify({ ...finding, criteria: ['AC-9'] }) }, /AC-9/],
@@ -81,4 +78,28 @@ for (const [name, changes, expected] of [
 
 test('reports an automated case without a result', () => {
   assert.match(check({}, { ...outcomes, tests: [] }).join(), /TC-001 has no result/);
+});
+
+const noTest = { 'ai-test-flow-tests/tests/a.spec.ts': null };
+const noCase = Object.fromEntries([s, c, ...Object.keys(good).filter((path) => path.startsWith('findings/'))].map((path) => [path, null]));
+
+test('the status is calculated, and old status lines are ignored', () => {
+  const lines = { [c]: `${cases}\n- **Automated:** none\n- **Planned:** TC-001\n` };
+  assert.deepEqual([...caseStatus(project(lines))], [['TC-001', 'automated']]);
+  assert.deepEqual([...caseStatus(project(noTest))], [['TC-001', 'planned']]);
+});
+
+test('a planned case alone is not a problem', () => assert.deepEqual(check(noTest, { ...outcomes, tests: [] }), []));
+
+test('a case that lost its test is a problem, unless the case is gone too', () => {
+  const base = project();
+  assert.deepEqual(checkTraceability(project(), undefined, base), []);
+  assert.deepEqual(checkTraceability(project(noTest), undefined, base), ['TC-001 has lost its only test']);
+  assert.deepEqual(checkTraceability(project({ ...noTest, ...noCase }), undefined, base), []);
+  assert.deepEqual(checkTraceability(project(), undefined, project(noTest)), []);
+});
+
+test('a base without its test repository is a problem, not an empty comparison', () => {
+  const base = project({ 'ai-test-flow-tests/package.json': null });
+  assert.match(checkTraceability(project(), undefined, base).join(), /base.*ai-test-flow-tests is empty/);
 });

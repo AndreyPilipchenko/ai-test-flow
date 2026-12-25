@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { writeEvidence } from './collect-evidence.ts';
+import { commits, writeEvidence } from './collect-evidence.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'evidence-'));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -30,4 +31,22 @@ test('refuses to mix with evidence from an earlier run', () => {
   const out = join(root, 'twice');
   writeEvidence(out, { 'a.txt': 'first' }, []);
   assert.throws(() => writeEvidence(out, { 'b.txt': 'second' }, []), /already exists/);
+});
+
+test('names the commits of both repositories, and stops if the tests are not downloaded', () => {
+  const main = join(root, 'main');
+  const tests = join(main, 'ai-test-flow-tests');
+  mkdirSync(tests, { recursive: true });
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.test', ...args], { cwd, encoding: 'utf8' }).trim();
+  const create = (cwd: string) => {
+    git(cwd, 'init', '-q');
+    git(cwd, 'commit', '-q', '--allow-empty', '-m', cwd);
+    return git(cwd, 'rev-parse', 'HEAD');
+  };
+  const commit = create(main);
+  // Git would otherwise answer with the commit of the main repository.
+  assert.throws(() => commits(main), /ai-test-flow-tests/);
+  const testsCommit = create(tests);
+  assert.deepEqual(commits(main), { commit, testsCommit });
 });
