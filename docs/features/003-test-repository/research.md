@@ -1,0 +1,36 @@
+# Research: Test repository
+
+Tried on 2026-12-25 in a container without real secrets, with Playwright 1.63.0, `allure-playwright` 3.13.0 and `allure` 3.19.1.
+
+| Question | Decision | Why | Rejected |
+|---|---|---|---|
+| **How are the repositories connected?** | Git submodule in `ai-test-flow-tests/` | Git itself stores one exact commit. A public submodule needs no key | A package: needs publishing. Downloading in a script: our own link format |
+| **Who controls the settings of a run?** | This repository's configuration takes the tests' settings, then sets retries, reporters, traces, pictures and videos itself | Tried: retries and video set in the test project were overruled | Only the test project's file: a test change could switch retries on |
+| **Which Playwright runs?** | The one installed in the submodule | Two copies of Playwright in one run stop with an error. The configuration here imports only types | Installing it twice |
+| **What if the settings are not loaded?** | The configuration stops if it finds no projects | Seen in the first try: the settings arrived wrapped, were lost without a message, and Playwright searched the wrong folder | Trusting the import |
+| **Where does Allure keep secrets?** | Everywhere: step names, error text, parameters, attachments and the error description Playwright adds | Seen with planted values | Masking only attachments |
+| **When is masked?** | On the raw files, before the report is built | A report built after masking held none of the planted password, session and token | Masking the finished file |
+| **How is the finished report searched?** | As text and with every encoded block decoded | **A plain search found nothing, although the password was there 9 times**, inside Base64 blocks | Plain search |
+| **Name and value pairs** | A value is masked if its neighbouring name is secret | Allure stores parameters as `name` and `value`; our masking by field name does not see that | Known secrets only |
+| **Data that is not text** | The report is refused | Pictures, videos, traces and packed files are all switched off, so any such file is unexpected | Unpacking: nothing to unpack today |
+| **Pictures after a failure** | None for now | The spec allows them, but never of a page with a password field. Playwright's own setting cannot make that difference | A picture for every failure |
+| **Google Analytics** | The block is removed. If it is not found exactly once, the report is refused | Allure 3.19.1 adds it to every report, without a setting to switch it off | Leaving it: opening a report would contact Google |
+| **How does a merge reach this repository?** | A workflow on the test repository's `main` | Starts at once, no server | A webhook: needs a hosted server. Dependabot: works on a schedule |
+| **How does it get access?** | GitHub's own `create-github-app-token` action, limited to this repository, branches and pull requests | The token ends with the job. The key sits in an environment that only `main` can use | A personal token of the owner: could do much more |
+| **How is the link commit made?** | Through GitHub's API, always from the newest `main` of both repositories | No code of either repository is downloaded or run next to the key | Cloning and committing |
+| **How do both repositories run the same test steps?** | One shared action here, used by both | Job names stay `checks` and `chatwoot`, which the rules on `main` require | A reusable workflow: changes the names of the checks |
+| **Harness archive** | The 19 MB release file is committed in the test repository, checksum recorded | Its setup expects it there, and it stays available if the project disappears | Download address in the lock file |
+
+## Harness
+
+- Version 5.1.0, SHA-256 `a60596e64b738e6c829f443578c0f6aa23c41b18fcff41366ea4bb63ebfc0da0`
+- Its own Allure reporter is not used. It builds the report straight from unmasked data.
+- It reads our test case file once the status lines are gone. With them it stops at line 17.
+- Its tag rule gives a warning for `@TC-001`, not an error.
+
+## Known limits
+
+- Masking finds known secrets and typical secret fields (TD-001).
+- The tests run in the same process group as the reporter. A hostile test could still try to disturb it. The owner's review of each test change is the protection.
+- The bot's key can act in every repository where the bot is installed, although the token made from it is limited. It cannot merge into `main`.
+- **Not tried yet:** the link workflow, the harness's own verification with this project layout, and Allure with more than two tests.
