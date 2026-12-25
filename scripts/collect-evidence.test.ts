@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { commits, writeEvidence } from './collect-evidence.ts';
+import { caseList, commits, writeEvidence } from './collect-evidence.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'evidence-'));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -49,4 +49,23 @@ test('names the commits of both repositories, and stops if the tests are not dow
   assert.throws(() => commits(main), /clone ai-test-flow-tests/);
   const testsCommit = create(tests);
   assert.deepEqual(commits(main), { commit, testsCommit });
+});
+
+test('the evidence says for each case whether its test was up to date', () => {
+  const project = join(root, 'cases');
+  const save = (path: string, text: string) => {
+    mkdirSync(join(project, 'ai-test-flow-tests', path, '..'), { recursive: true });
+    writeFileSync(join(project, 'ai-test-flow-tests', path), text);
+  };
+  save('specs/SPEC-001-x/spec.md', '# SPEC-001: X\n\n- **AC-1:** Rule\n');
+  save('specs/SPEC-001-x/test-cases.md', '| TC-001 | A | AC-1 | x |\n| TC-002 | B | AC-1 | x |\n| TC-003 | C | AC-1 | x |\n');
+  const record = (id: string, value: string) =>
+    save(`tests/${id}.spec.ts`, `test('x', { tag: '@${id}', annotation: { type: 'case', description: '${id} ${value}' } }, () => {});`);
+  const outcomes = { version: 'v1', startedAt: '', errors: [], tests: ['TC-001', 'TC-002'].map((id) => ({ id })) } as any;
+  const [first] = caseList(project, outcomes);
+  record('TC-001', first!.fingerprint);
+  record('TC-002', '00000000');
+  const list = caseList(project, outcomes);
+  assert.deepEqual(list.map(({ id, status }) => [id, status]), [['TC-001', 'automated'], ['TC-002', 'outdated'], ['TC-003', 'planned']]);
+  assert.deepEqual(list[0], { id: 'TC-001', status: 'automated', fingerprint: first!.fingerprint });
 });

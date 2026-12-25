@@ -1,22 +1,15 @@
-# Checks for pull requests. Started by hand on main, it produces the test evidence
-# that findings and bug retests refer to. Uses no repository secrets.
+# Checks for pull requests. The Chatwoot run here only tries changes to the code that judges a run.
+# Proof comes from the workflow Checks in ai-test-flow-tests. Uses no repository secrets.
 name: PR checks
 
 on:
   pull_request:
-  workflow_dispatch:
-    inputs:
-      version:
-        description: Chatwoot version to test
-        type: choice
-        options: [v4.20.3, v4.20.0]
-        default: v4.20.3
 
 permissions:
   contents: read
 
 concurrency:
-  group: pr-${{ github.event.pull_request.number || github.run_id }}
+  group: pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
@@ -49,7 +42,6 @@ jobs:
         with:
           node-version: 24.24.0
       - name: Risk tier
-        if: github.event_name == 'pull_request'
         # Names the shell to get pipefail; without it, tee would hide a crash.
         shell: bash
         env:
@@ -99,4 +91,4 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/test-chatwoot
         with:
-          version: ${{ inputs.version || 'v4.20.3' }}
+          version: v4.20.3

@@ -1,9 +1,11 @@
-// Builds the only folder that may leave a test run: redacted outcomes, versions and container logs.
+// Builds the only folder that may leave a test run: redacted outcomes, case statuses, versions and container logs.
 // Usage: node --env-file=.env scripts/collect-evidence.ts <output folder> <container name prefix>
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import type { RunOutcomes } from '../src/core/outcome-reporter.ts';
 import { containsSecret, knownSecrets, redact } from '../src/core/redact.ts';
+import { caseStatus } from './traceability.ts';
 
 export function writeEvidence(folder: string, files: Record<string, string>, secrets: string[]): void {
   if (existsSync(folder)) throw new Error(`${folder} already exists; use a new folder for each run`);
@@ -26,6 +28,10 @@ export function commits(cwd = process.cwd()): { commit: string; testsCommit: str
   return { commit: git(cwd, 'HEAD'), testsCommit: git(tests, 'HEAD') };
 }
 
+/** Closing a bug needs to know whether its test matched the approved case in this run. */
+export const caseList = (root: string, outcomes: RunOutcomes) =>
+  [...caseStatus(root, outcomes)].map(([id, { status, fingerprint }]) => ({ id, status, fingerprint }));
+
 if (import.meta.main) {
   const [folder, prefix] = process.argv.slice(2);
   if (!folder || !prefix) throw new Error('Usage: collect-evidence.ts <output folder> <container name prefix>');
@@ -37,6 +43,7 @@ if (import.meta.main) {
   let range = ['--tail', '500'];
   if (existsSync(outcomes)) {
     files['outcomes.json'] = readFileSync(outcomes, 'utf8');
+    files['cases.json'] = `${JSON.stringify(caseList(process.cwd(), JSON.parse(files['outcomes.json'])), null, 2)}\n`;
     // The whole run plus a minute, so that no failure falls outside the logs.
     range = ['--since', new Date(Date.parse(JSON.parse(files['outcomes.json']).startedAt) - 60_000).toISOString()];
   } else console.error(`${outcomes} is missing; collecting logs only`);

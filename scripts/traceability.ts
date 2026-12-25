@@ -1,12 +1,15 @@
 // Checks every link: criterion -> case -> test -> result, and finding -> case -> bug receipts.
-// Specs, cases and tests are read from the test repository in ai-test-flow-tests/. A case is automated if a test names it. With a base folder, no case may lose its only test.
+// Specs, cases and tests are read from the test repository in ai-test-flow-tests/. A case is automated if a test
+// names it, and outdated if the test records the fingerprint of an earlier text. With a base folder, no case may lose its only test.
 // Usage: node scripts/traceability.ts [outcomes.json] [--base <folder with the main branch>]
+import { createHash } from 'node:crypto';
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { RunOutcomes } from '../src/core/outcome-reporter.ts';
 
 type Case = { spec: string; criteria: string[] };
+export type CaseStatus = { status: 'planned' | 'automated' | 'outdated' | 'error'; fingerprint: string; outdatedTests: string[] };
 
 const matches = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].map((match) => match[1]!);
 const reader = (root: string) => ({
@@ -15,17 +18,50 @@ const reader = (root: string) => ({
 });
 const caseRow = /^\| *(TC-\d+) *\|[^|]*\|([^|]*)\|/gm;
 
-/** The case numbers named in each test file. */
-function taggedTests(root: string): Map<string, string[]> {
-  const { find, read } = reader(root);
-  return new Map(find('ai-test-flow-tests/tests/**/*.spec.ts').map((path) => [path, matches(read(path), /@(TC-\d+)/g)]));
+/** Changes with the text of the case or of a criterion it covers, but not with spacing or other cases. */
+export function caseFingerprint(casesText: string, specText: string, id: string): string {
+  const tidy = (text: string) => text.trim().replace(/\s+/g, ' ');
+  const rows = casesText.split('\n').filter((line) => line.startsWith('|')).map((line) => line.trim().split('|').map(tidy));
+  const start = rows.findIndex((row) => row[1] === id);
+  // The next case may share the table or bring its own table heading.
+  const end = rows.findIndex((row, index) => index > start && /^(TC-\d+|\*\*1\. CASE DETAILS\*\*|\*\*ID\*\*)$/.test(row[1]!));
+  const own = rows.slice(start, end === -1 ? undefined : end);
+  const covered = matches(own[0]![3] ?? '', /(AC-\d+)/g);
+  const criteria = specText.split('\n').filter((line) => covered.includes(/^- \*\*(AC-\d+):/.exec(line)?.[1] ?? ''));
+  return createHash('sha256').update([...own.map((row) => row.join('|')), ...criteria.map(tidy)].join('\n')).digest('hex').slice(0, 8);
 }
 
-export function caseStatus(root: string): Map<string, 'automated' | 'planned'> {
+/** The case numbers and recorded case fingerprints in each test file. */
+function taggedTests(root: string): Map<string, { ids: string[]; recorded: string[][] }> {
   const { find, read } = reader(root);
-  const tested = new Set([...taggedTests(root).values()].flat());
-  const ids = find('ai-test-flow-tests/specs/SPEC-*/test-cases.md').flatMap((path) => matches(read(path), caseRow));
-  return new Map(ids.map((id) => [id, tested.has(id) ? 'automated' : 'planned']));
+  return new Map(find('ai-test-flow-tests/tests/**/*.spec.ts').map((path) => {
+    const text = read(path);
+    const recorded = [...text.matchAll(/type: *['"]case['"], *description: *['"](TC-\d+) ([0-9a-f]{8})['"]/g)].map((match) => match.slice(1));
+    return [path, { ids: matches(text, /@(TC-\d+)/g), recorded }];
+  }));
+}
+
+/** Every tag needs its own recorded fingerprint, so that no test in a file stays unreviewed. */
+const lacksFingerprint = ({ ids, recorded }: { ids: string[]; recorded: string[][] }, id: string) =>
+  recorded.filter(([name]) => name === id).length < ids.filter((name) => name === id).length;
+
+export function caseStatus(root: string, outcomes?: RunOutcomes): Map<string, CaseStatus> {
+  const { find, read } = reader(root);
+  const tests = [...taggedTests(root)];
+  const result = new Map<string, CaseStatus>();
+  for (const path of find('ai-test-flow-tests/specs/SPEC-*/test-cases.md')) {
+    const specPath = `${dirname(path)}/spec.md`;
+    const casesText = read(path);
+    for (const id of matches(casesText, caseRow)) {
+      const fingerprint = caseFingerprint(casesText, existsSync(join(root, specPath)) ? read(specPath) : '', id);
+      const own = tests.filter(([, { ids }]) => ids.includes(id));
+      const outdatedTests = own.filter(([, { recorded }]) => recorded.some(([name, value]) => name === id && value !== fingerprint)).map(([file]) => file);
+      const broken = own.some(([, test]) => lacksFingerprint(test, id)) || (outcomes && !outcomes.tests.some((test) => test.id === id));
+      const status = !own.length ? 'planned' : broken ? 'error' : outdatedTests.length ? 'outdated' : 'automated';
+      result.set(id, { status, fingerprint, outdatedTests });
+    }
+  }
+  return result;
 }
 
 export function checkTraceability(root: string, outcomes?: RunOutcomes, base?: string): string[] {
@@ -79,7 +115,7 @@ export function checkTraceability(root: string, outcomes?: RunOutcomes, base?: s
         covered.add(criterion);
         if (!criteria.includes(criterion)) problems.push(`${casesPath}: ${id} covers unknown ${criterion}`);
       }
-      if (outcomes && status.get(id) === 'automated' && !outcomes.tests.some((result) => result.id === id)) {
+      if (outcomes && status.get(id)?.status !== 'planned' && !outcomes.tests.some((result) => result.id === id)) {
         problems.push(`${id} has no result in this run`);
       }
     }
@@ -87,15 +123,21 @@ export function checkTraceability(root: string, outcomes?: RunOutcomes, base?: s
   }
 
   for (const [id, before] of base ? caseStatus(base) : []) {
-    if (before === 'automated' && status.get(id) === 'planned') problems.push(`${id} has lost its only test`);
+    if (before.status !== 'planned' && status.get(id)?.status === 'planned') problems.push(`${id} has lost its only test`);
   }
 
   // shortcut: one tag per file is enough; check each test once a file holds several.
-  for (const [path, ids] of tests) {
+  for (const [path, test] of tests) {
+    const { ids } = test;
     if (ids.length === 0) problems.push(`${path} has no case tag`);
     // A case and its test are deleted together, which needs a file that belongs to one case.
     if (new Set(ids).size > 1) problems.push(`${path} names more than one case`);
-    for (const id of ids) if (!cases.has(id)) problems.push(`${path} names unknown case ${id}`);
+    for (const id of new Set(ids)) {
+      if (!cases.has(id)) problems.push(`${path} names unknown case ${id}`);
+      else if (lacksFingerprint(test, id)) {
+        problems.push(`${path}: each test of ${id} needs annotation: { type: 'case', description: '${id} ${status.get(id)!.fingerprint}' }`);
+      }
+    }
   }
 
   for (const folder of find('findings/F-*')) {
@@ -128,8 +170,12 @@ export function checkTraceability(root: string, outcomes?: RunOutcomes, base?: s
 if (import.meta.main) {
   const { positionals, values } = parseArgs({ allowPositionals: true, options: { base: { type: 'string' } } });
   const file = positionals[0];
-  const problems = checkTraceability(process.cwd(), file ? JSON.parse(readFileSync(file, 'utf8')) : undefined, values.base);
-  for (const [id, status] of caseStatus(process.cwd())) console.log(`${id} ${status}`);
+  const outcomes = file ? JSON.parse(readFileSync(file, 'utf8')) : undefined;
+  const problems = checkTraceability(process.cwd(), outcomes, values.base);
+  for (const [id, { status, fingerprint, outdatedTests }] of caseStatus(process.cwd(), outcomes)) {
+    console.log(`${id} ${status}`);
+    for (const path of outdatedTests) console.log(`- ${path} was written for an earlier text of ${id}. After reviewing it, record '${id} ${fingerprint}'`);
+  }
   for (const problem of problems) console.error(problem);
   console.log(problems.length ? `${problems.length} traceability problems.` : 'Every link is complete.');
   process.exitCode = problems.length ? 1 : 0;

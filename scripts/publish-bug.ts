@@ -10,7 +10,7 @@ import { knownSecrets, redact } from '../src/core/redact.ts';
 import { checkFinding } from './check-finding.ts';
 
 const gate = 'azure-devops';
-const testWorkflow = '.github/workflows/pr.yml';
+const testWorkflow = '.github/workflows/checks.yml';
 const closedState = 'Done';
 
 export type Context = {
@@ -56,10 +56,12 @@ class AzureError extends Error {
 }
 
 const readText = (path: string) => readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
-const runLink = ({ env }: Context, id: string) => `${env['GITHUB_SERVER_URL']}/${env['GITHUB_REPOSITORY']}/actions/runs/${id}`;
+// Only runs of the test repository are proof.
+const testRepository = (env: Context['env']) => `${env['GITHUB_REPOSITORY_OWNER']}/ai-test-flow-tests`;
+const runLink = ({ env }: Context, id: string, repository = env['GITHUB_REPOSITORY']) => `${env['GITHUB_SERVER_URL']}/${repository}/actions/runs/${id}`;
 
-async function github(context: Context, path: string): Promise<any> {
-  const response = await fetch(`${context.githubApi}/repos/${context.env['GITHUB_REPOSITORY']}${path}`, {
+async function github(context: Context, path: string, repository = context.env['GITHUB_REPOSITORY']): Promise<any> {
+  const response = await fetch(`${context.githubApi}/repos/${repository}${path}`, {
     headers: { authorization: `Bearer ${context.env['GH_TOKEN']}`, accept: 'application/vnd.github+json' },
     signal: AbortSignal.timeout(30_000),
   });
@@ -93,24 +95,26 @@ async function checkGate(context: Context): Promise<void> {
   if (!strict) throw new Stop(`The approval gate "${gate}" must have the owner as only reviewer, allow only main, and not let admins skip it`);
 }
 
-/** Returns the evidence of a manual test run on main, straight from GitHub. */
-async function fetchEvidence(context: Context, id: string): Promise<{ text: string; outcomes: RunOutcomes }> {
-  const run = await github(context, `/actions/runs/${id}`);
+/** Returns the evidence of a manual run on main of the test repository, straight from GitHub. */
+async function fetchEvidence(context: Context, id: string): Promise<{ text: string; outcomes: RunOutcomes; cases: { id: string; status: string }[] }> {
+  const repository = testRepository(context.env);
+  const run = await github(context, `/actions/runs/${id}`, repository);
   const trusted =
     run.event === 'workflow_dispatch' &&
     run.status === 'completed' &&
     run.head_branch === 'main' &&
-    run.head_repository?.full_name === context.env['GITHUB_REPOSITORY'] &&
+    run.head_repository?.full_name === repository &&
     run.path === testWorkflow;
-  if (!trusted) throw new Stop(`Run ${id} is not a finished manual run of ${testWorkflow} on main`);
+  if (!trusted) throw new Stop(`Run ${id} is not a finished manual run of ${testWorkflow} on main of ${repository}`);
 
   const folder = mkdtempSync(join(tmpdir(), 'evidence-'));
   try {
     context.downloadEvidence(id, folder);
     const text = readText(join(folder, 'outcomes.json'));
-    const { githubRun, commit } = JSON.parse(readText(join(folder, 'run.json')));
-    if (String(githubRun) !== id || commit !== run.head_sha) throw new Stop(`The evidence of run ${id} names another run or commit`);
-    return { text, outcomes: JSON.parse(text) };
+    const { githubRun, testsCommit } = JSON.parse(readText(join(folder, 'run.json')));
+    if (String(githubRun) !== id || testsCommit !== run.head_sha) throw new Stop(`The evidence of run ${id} names another run or commit`);
+    const casesFile = join(folder, 'cases.json');
+    return { text, outcomes: JSON.parse(text), cases: existsSync(casesFile) ? JSON.parse(readText(casesFile)) : [] };
   } catch (error) {
     if (error instanceof Stop) throw error;
     throw new Stop(`Run ${id} has no usable evidence; it may have expired`);
@@ -143,6 +147,7 @@ export async function preview(context: Context): Promise<Preview> {
     return value?.result === 'written' && Number.isInteger(value.workItem) ? value : undefined;
   };
   const filed = receipt('file');
+  const testRunLink = (run: string) => runLink(context, run, testRepository(env));
   const lines = [`Finding: ${id}`, `Test case: ${finding.case}`];
   let title: string;
   let text: string;
@@ -162,7 +167,7 @@ export async function preview(context: Context): Promise<Preview> {
     version = finding.affectedVersion;
     const [heading, ...body] = readText(join(folder, 'bug.md')).split('\n');
     title = heading!.replace(/^# /, '').trim();
-    text = [body.join('\n').trim(), '', ...lines, `Affected version: ${version}`, `Test run: ${runLink(context, testRun)}`].join('\n');
+    text = [body.join('\n').trim(), '', ...lines, `Affected version: ${version}`, `Test run: ${testRunLink(testRun)}`].join('\n');
   } else {
     if (!/^\d+$/.test(retestRun)) throw new Stop('RETEST_RUN must be the number of the passing run');
     if (!filed) throw new Stop(`${id} has no receipt for a filed bug on main`);
@@ -170,20 +175,24 @@ export async function preview(context: Context): Promise<Preview> {
     if (!finding.fixedVersion) throw new Stop(`${id} names no fixedVersion`);
     testRun = retestRun;
     version = finding.fixedVersion;
-    const { outcomes } = await fetchEvidence(context, testRun);
+    const { outcomes, cases } = await fetchEvidence(context, testRun);
     if (outcomes.version !== version) throw new Stop(`Run ${testRun} tested ${outcomes.version}, but the fixed version is ${version}`);
     const results = outcomes.tests.filter((test) => test.id === finding.case);
     if (!results.length || results.some(({ outcome }) => outcome !== 'passed')) {
       throw new Stop(`${finding.case} did not pass in run ${testRun}`);
     }
+    // A test of an earlier text of the case may pass although the approved case would fail.
+    const status = cases.find(({ id }) => id === finding.case)?.status;
+    if (!status) throw new Stop(`The evidence of run ${testRun} does not say whether the test of ${finding.case} was up to date`);
+    if (status !== 'automated') throw new Stop(`${finding.case} was ${status} in run ${testRun}`);
     title = `Close bug ${filed.workItem}`;
-    text = ['Retest passed.', '', ...lines, `Fixed version: ${version}`, `Test run: ${runLink(context, testRun)}`].join('\n');
+    text = ['Retest passed.', '', ...lines, `Fixed version: ${version}`, `Test run: ${testRunLink(testRun)}`].join('\n');
   }
 
   if (redact(`${title}\n${text}`, knownSecrets(env)) !== `${title}\n${text}`) throw new Stop('The text seems to contain a secret');
   const workItem = action === 'close' ? filed.workItem : null;
   const fingerprint = createHash('sha256').update(JSON.stringify([action, id, workItem, title, text])).digest('hex');
-  return { finding: id, action, workItem, title, text, testRun: runLink(context, testRun), version, fingerprint };
+  return { finding: id, action, workItem, title, text, testRun: testRunLink(testRun), version, fingerprint };
 }
 
 // Azure DevOps stores HTML; plain text with line breaks can be compared exactly after reading it back.
@@ -347,7 +356,7 @@ if (import.meta.main) {
     azureApi: 'https://dev.azure.com',
     env,
     downloadEvidence: (run, folder) =>
-      void execFileSync('gh', ['run', 'download', run, '--repo', env['GITHUB_REPOSITORY']!, '--name', 'evidence', '--dir', folder], { stdio: 'pipe' }),
+      void execFileSync('gh', ['run', 'download', run, '--repo', testRepository(env), '--name', 'evidence', '--dir', folder], { stdio: 'pipe' }),
   };
   const report = (text: string) => {
     console.log(text);

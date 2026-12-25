@@ -14,7 +14,7 @@ on:
         options: [file, close]
         required: true
       retest_run:
-        description: Only for close, the number of the passing test run on main
+        description: Only for close, the number of the passing run of Checks in ai-test-flow-tests
 
 permissions:
   contents: read

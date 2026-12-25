@@ -49,7 +49,7 @@ If several test files name a case and one of them records another fingerprint, t
 
 ## Case fingerprint
 The first 8 characters of a SHA-256, calculated from:
-1. the rows of the case in `test-cases.md`, from its own row to the next case or the end of the file
+1. the rows of the case in `test-cases.md`, from its own row to the next case, the heading of the next case's table, or the end of the file
 2. the lines of the criteria it covers in `spec.md`
 
 Before that, line endings and repeated spaces are made equal, and spaces around table cells are removed.

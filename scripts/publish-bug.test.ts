@@ -86,15 +86,17 @@ after(() => {
 });
 
 const repo = '/repos/owner/repo';
+const testRepo = '/repos/owner/ai-test-flow-tests';
 const outcomes = (version: string, outcome: string) =>
   JSON.stringify({ version, tests: [{ id: 'TC-001', outcome, diagnostics: { healthy: true } }], note: 'From: agent.private@example.test' });
 const evidence = (run: string, version: string, outcome: string) => ({
   'outcomes.json': outcomes(version, outcome),
-  'run.json': JSON.stringify({ githubRun: run, commit: `sha-${run}` }),
+  'run.json': JSON.stringify({ githubRun: run, commit: 'main-repository', testsCommit: `sha-${run}` }),
+  'cases.json': JSON.stringify([{ id: 'TC-001', status: 'automated', fingerprint: '1a2b3c4d' }]),
 });
 const run = (id: string) => ({
   id: Number(id), status: 'completed', event: 'workflow_dispatch', head_branch: 'main', head_sha: `sha-${id}`,
-  path: '.github/workflows/pr.yml', head_repository: { full_name: 'owner/repo' },
+  path: '.github/workflows/checks.yml', head_repository: { full_name: 'owner/ai-test-flow-tests' },
 });
 
 let count = 0;
@@ -129,8 +131,8 @@ beforeEach(() => {
   artifacts = { '100': evidence('100', 'v1.0.0', 'failed'), '200': evidence('200', 'v1.0.1', 'passed') };
   for (const [name, text] of Object.entries(artifacts['100']!)) save(`evidence/${name}`, text);
   github = {
-    [`${repo}/actions/runs/100`]: run('100'),
-    [`${repo}/actions/runs/200`]: run('200'),
+    [`${testRepo}/actions/runs/100`]: run('100'),
+    [`${testRepo}/actions/runs/200`]: run('200'),
     [`${repo}/actions/runs/900/approvals`]: [{ state: 'approved', user: { login: 'owner' }, environments: [{ name: 'azure-devops' }] }],
     [`${repo}/environments/azure-devops`]: {
       can_admins_bypass: false,
@@ -173,7 +175,7 @@ test('file: the preview shows the exact text and writes nothing', async () => {
   assert.equal(shown.title, 'Transcript shows <private> address');
   assert.equal(
     shown.text,
-    'Steps & result:\n1. Send a "transcript"\n\nFinding: F-001\nTest case: TC-001\nAffected version: v1.0.0\nTest run: https://github.com/owner/repo/actions/runs/100',
+    'Steps & result:\n1. Send a "transcript"\n\nFinding: F-001\nTest case: TC-001\nAffected version: v1.0.0\nTest run: https://github.com/owner/ai-test-flow-tests/actions/runs/100',
   );
   assert.deepEqual(changes, []);
 });
@@ -282,12 +284,16 @@ for (const [name, change, reason] of [
   ['a finding that already has a receipt', () => save('receipts/file.json', { result: 'written', workItem: 40 }), /bug 40/],
   ['evidence that differs from the real run', () => (artifacts['100'] = evidence('100', 'v1.0.0', 'error')), /differs/],
   ['evidence that no longer exists', () => delete artifacts['100'], /evidence/],
-  ['a run of a branch', () => edit(`${repo}/actions/runs/100`, { head_branch: 'bot/x' }), /main/],
-  ['a run of a fork', () => edit(`${repo}/actions/runs/100`, { head_repository: { full_name: 'other/repo' } }), /main/],
-  ['a run of a pull request', () => edit(`${repo}/actions/runs/100`, { event: 'pull_request' }), /main/],
-  ['a run of another workflow', () => edit(`${repo}/actions/runs/100`, { path: '.github/workflows/x.yml' }), /main/],
-  ['an unfinished run', () => edit(`${repo}/actions/runs/100`, { status: 'in_progress' }), /main/],
-  ['evidence from another commit', () => edit(`${repo}/actions/runs/100`, { head_sha: 'other' }), /commit/],
+  ['a run of a branch', () => edit(`${testRepo}/actions/runs/100`, { head_branch: 'bot/x' }), /main/],
+  ['a run of the main repository', () => {
+    github[`${repo}/actions/runs/100`] = github[`${testRepo}/actions/runs/100`];
+    delete github[`${testRepo}/actions/runs/100`];
+  }, /404/],
+  ['a run of a fork', () => edit(`${testRepo}/actions/runs/100`, { head_repository: { full_name: 'other/repo' } }), /main/],
+  ['a run of a pull request', () => edit(`${testRepo}/actions/runs/100`, { event: 'pull_request' }), /main/],
+  ['a run of another workflow', () => edit(`${testRepo}/actions/runs/100`, { path: '.github/workflows/x.yml' }), /main/],
+  ['an unfinished run', () => edit(`${testRepo}/actions/runs/100`, { status: 'in_progress' }), /main/],
+  ['evidence from another commit', () => edit(`${testRepo}/actions/runs/100`, { head_sha: 'other' }), /commit/],
   ['a token in the bug text', () => save('bug.md', '# Title\n\naccess-token: abcdef123456\n'), /secret/],
   ['a gate that admins can skip', () => edit(`${repo}/environments/azure-devops`, { can_admins_bypass: true }), /gate/],
   ['a gate with another reviewer', () => (github[`${repo}/environments/azure-devops`].protection_rules[0].reviewers.push({ reviewer: { login: 'x' } })), /gate/],
@@ -304,6 +310,9 @@ for (const [name, change, reason] of [
 for (const [name, change, reason] of [
   ['no retest run', () => setEnv({ RETEST_RUN: '' }), /RETEST_RUN/],
   ['a failed retest', () => (artifacts['200'] = evidence('200', 'v1.0.1', 'failed')), /did not pass/],
+  ['a retest in which the case was outdated', () => (artifacts['200']!['cases.json'] = '[{"id":"TC-001","status":"outdated","fingerprint":"1a2b3c4d"}]'), /TC-001 was outdated/],
+  ['a retest whose evidence lists other cases', () => (artifacts['200']!['cases.json'] = '[]'), /does not say/],
+  ['a retest without case statuses', () => delete artifacts['200']!['cases.json'], /does not say/],
   ['a retest without the case', () => (artifacts['200']!['outcomes.json'] = '{"version":"v1.0.1","tests":[]}'), /did not pass/],
   ['a retest on the affected version', () => (artifacts['200'] = evidence('200', 'v1.0.0', 'passed')), /v1\.0\.1/],
   ['a finding without a fixed version', () => saveFinding({ status: 'filed', fixedVersion: undefined }), /fixedVersion/],
@@ -348,7 +357,7 @@ test('receipt: names approver, runs, commit and fingerprint', async () => {
   assert.deepEqual(receipt, {
     finding: 'F-001', action: 'file', result: 'written', reason: null, workItem: 40, alreadyExisted: false,
     fingerprint: context.env['FINGERPRINT'], approvedBy: 'owner', approvalRun: 'https://github.com/owner/repo/actions/runs/900',
-    testRun: 'https://github.com/owner/repo/actions/runs/100', commit: 'abc',
+    testRun: 'https://github.com/owner/ai-test-flow-tests/actions/runs/100', commit: 'abc',
   });
 });
 

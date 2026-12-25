@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
-import { caseStatus, checkTraceability } from './traceability.ts';
+import { caseFingerprint, caseStatus, checkTraceability } from './traceability.ts';
 
 const spec = '# SPEC-001: Transcript privacy\n\n- **AC-1:** First rule\n- **AC-2:** Second rule\n';
 const cases = `# Test cases
@@ -12,14 +12,18 @@ const cases = `# Test cases
 |---|---|---|---|---|
 | **ID** | **Title** | **Coverage reference** | **Test type** | **Scenario type** |
 | TC-001 | Address is private | AC-1, AC-2 | Functional | Negative |
+| **3. STEPS** | **Step action** | **Step expected result** |  |  |
+| **1** | Send it | It arrives |  |  |
 `;
+const current = caseFingerprint(cases, spec, 'TC-001');
+const tagged = (id: string, fingerprint = current) => `test('x', { tag: '@${id}', annotation: { type: 'case', description: '${id} ${fingerprint}' } }, () => {});\n`;
 const finding = { id: 'F-001', spec: 'SPEC-001', case: 'TC-001', criteria: ['AC-1'], status: 'closed' };
 const receipt = (action: string) => ({ finding: 'F-001', action, result: 'written', workItem: 7 });
 const good: Record<string, string> = {
   'ai-test-flow-tests/specs/SPEC-001-transcript-privacy/spec.md': spec,
   'ai-test-flow-tests/specs/SPEC-001-transcript-privacy/test-cases.md': cases,
   'ai-test-flow-tests/package.json': '{}',
-  'ai-test-flow-tests/tests/a.spec.ts': "test('x', { tag: '@TC-001' }, () => {});",
+  'ai-test-flow-tests/tests/a.spec.ts': tagged('TC-001'),
   'findings/F-001/finding.json': JSON.stringify(finding),
   'findings/F-001/receipts/file.json': JSON.stringify(receipt('file')),
   'findings/F-001/receipts/close.json': JSON.stringify(receipt('close')),
@@ -43,6 +47,7 @@ const check = (changes = {}, results = outcomes) => checkTraceability(project(ch
 const s = 'ai-test-flow-tests/specs/SPEC-001-transcript-privacy/spec.md';
 const c = 'ai-test-flow-tests/specs/SPEC-001-transcript-privacy/test-cases.md';
 const f = 'findings/F-001/finding.json';
+const t = 'ai-test-flow-tests/tests/a.spec.ts';
 
 test('a complete chain has no problems', () => assert.deepEqual(check(), []));
 test('Windows line endings are accepted', () =>
@@ -58,6 +63,10 @@ for (const [name, changes, expected] of [
   ['case covers nothing', { [c]: cases.replace('AC-1, AC-2', '') }, /TC-001 covers no criterion/],
   ['test repository was not downloaded', { 'ai-test-flow-tests/package.json': null }, /ai-test-flow-tests is empty/],
   ['test repository has no specs', { [s]: null, [c]: null }, /ai-test-flow-tests has no specs/],
+  ['test has no fingerprint', { [t]: "test('x', { tag: '@TC-001' }, () => {});" }, new RegExp(`a\\.spec\\.ts.*'TC-001 ${current}'`)],
+  ['test has an unreadable fingerprint', { [t]: tagged('TC-001', 'later') }, new RegExp(`'TC-001 ${current}'`)],
+  ['test has the fingerprint of another case', { [t]: tagged('TC-001').replace("'TC-001", "'TC-002") }, new RegExp(`'TC-001 ${current}'`)],
+  ['only one of two tests has a fingerprint', { [t]: `${tagged('TC-001')}test('y', { tag: '@TC-001' }, () => {});` }, new RegExp(`'TC-001 ${current}'`)],
   ['test has an unknown case', { 'ai-test-flow-tests/tests/b.spec.ts': "tag: '@TC-009'" }, /unknown case TC-009/],
   ['test has no case', { 'ai-test-flow-tests/tests/b.spec.ts': "test('x', () => {});" }, /b\.spec\.ts has no case tag/],
   ['test file names two cases', { [c]: `${cases}| TC-002 | Other | AC-1 | x |\n`, 'ai-test-flow-tests/tests/a.spec.ts': "tag: '@TC-001'\ntag: '@TC-002'" }, /a\.spec\.ts names more than one case/],
@@ -86,14 +95,57 @@ const noTest = { 'ai-test-flow-tests/tests/a.spec.ts': null };
 const other = { 'ai-test-flow-tests/specs/SPEC-002-other/spec.md': '# SPEC-002: Other\n\n- **AC-1:** Rule\n', 'ai-test-flow-tests/specs/SPEC-002-other/test-cases.md': '| TC-002 | Other | AC-1 | x |\n' };
 const noCase = Object.fromEntries([s, c, ...Object.keys(good).filter((path) => path.startsWith('findings/'))].map((path) => [path, null]));
 
+const statusOf = (changes = {}, results?: typeof outcomes) => caseStatus(project(changes), results).get('TC-001')!.status;
+
 test('the status is calculated, and old status lines are ignored', () => {
-  const lines = { [c]: `${cases}\n- **Automated:** none\n- **Planned:** TC-001\n` };
-  assert.deepEqual([...caseStatus(project(lines))], [['TC-001', 'automated']]);
-  assert.deepEqual([...caseStatus(project(noTest))], [['TC-001', 'planned']]);
+  assert.equal(statusOf({ [c]: `${cases}\n- **Automated:** none\n- **Planned:** TC-001\n` }), 'automated');
+  assert.equal(statusOf(noTest), 'planned');
+  assert.equal(statusOf({}, outcomes), 'automated');
+  assert.equal(statusOf({}, { ...outcomes, tests: [] }), 'error');
+  assert.equal(statusOf({ [t]: "tag: '@TC-001'" }), 'error');
 });
 
+for (const [name, changes] of [
+  ['a step', { [c]: cases.replace('Send it', 'Send it twice') }],
+  ['an expected result', { [c]: cases.replace('It arrives', 'It arrives once') }],
+  ['a covered criterion', { [s]: spec.replace('Second rule', 'Stricter rule') }],
+] as [string, Record<string, string>][]) {
+  test(`a changed case is outdated, but not a problem: ${name}`, () => {
+    assert.equal(statusOf(changes, outcomes), 'outdated');
+    assert.deepEqual(check(changes), []);
+    assert.deepEqual(caseStatus(project(changes)).get('TC-001')!.outdatedTests, [t]);
+  });
+}
+
+test('one outdated test file makes the case outdated', () =>
+  assert.equal(statusOf({ 'ai-test-flow-tests/tests/b.spec.ts': tagged('TC-001', '00000000') }), 'outdated'));
+
+test('an outdated case still needs a result and must not lose its test', () => {
+  const changed = { [c]: cases.replace('Send it', 'Send it twice') };
+  assert.match(check(changed, { ...outcomes, tests: [] }).join(), /TC-001 has no result/);
+  assert.deepEqual(checkTraceability(project(noTest), undefined, project(changed)), ['TC-001 has lost its only test']);
+});
+
+const nextTable = `
+# Another case
+
+| **1. CASE DETAILS** |  |  |  |  |
+|---|---|---|---|---|
+| **ID** | **Title** | **Coverage reference** | **Test type** | **Scenario type** |
+| TC-002 | Other | AC-3 | Functional | Positive |
+| **1** | Other step | Other result |  |  |
+`;
+for (const [name, casesText, specText] of [
+  ['spaces and line endings', cases.replaceAll(' | ', '   |  ').replaceAll('\n', '\r\n'), spec.replace('First rule', 'First   rule ').replaceAll('\n', '\r\n')],
+  ['a new case in its own table', cases + nextTable, spec],
+  ['a new case in the same table', `${cases}| TC-002 | Other | AC-3 | x |\n| **1** | Other step | x |\n`, spec],
+  ['another criterion', cases, `${spec}- **AC-3:** Third rule\n`],
+] as const) {
+  test(`the fingerprint stays the same with: ${name}`, () => assert.equal(caseFingerprint(casesText, specText, 'TC-001'), current));
+}
+
 test('several tests of one case may share a file', () =>
-  assert.deepEqual(check({ 'ai-test-flow-tests/tests/a.spec.ts': "tag: '@TC-001'\ntag: '@TC-001'" }), []));
+  assert.deepEqual(check({ [t]: tagged('TC-001').repeat(2) }), []));
 
 test('a planned case alone is not a problem', () => assert.deepEqual(check(noTest, { ...outcomes, tests: [] }), []));
 
