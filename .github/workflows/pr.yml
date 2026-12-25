@@ -31,20 +31,27 @@ jobs:
         with:
           path: change
           fetch-depth: 0
-          submodules: true
+          persist-credentials: false
+      # The newest specs and tests. The evidence of a run names their commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/ai-test-flow-tests
+          ref: main
+          path: change/ai-test-flow-tests
           persist-credentials: false
       # Guards and policy come from main, so a pull request cannot weaken its own checks.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: trusted
           ref: main
-          submodules: true
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.24.0
       - name: Risk tier
         if: github.event_name == 'pull_request'
+        # Names the shell to get pipefail; without it, tee would hide a crash.
+        shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
@@ -54,8 +61,8 @@ jobs:
         run: node ../trusted/scripts/check-local-files.mjs
       - name: Traceability
         if: '!cancelled()'
-        # The empty argument is the outcomes file: this job runs no Chatwoot tests.
-        run: node ../trusted/scripts/traceability.ts '' --base ../trusted
+        # Lost tests are caught in the test repository, before they reach its main branch.
+        run: node ../trusted/scripts/traceability.ts
       - name: Findings
         if: '!cancelled()'
         run: node ../trusted/scripts/check-finding.ts
@@ -73,7 +80,9 @@ jobs:
         run: npm run typecheck
       - name: Script tests
         if: '!cancelled()'
-        run: npm run test:scripts
+        run: |
+          npm run test:scripts
+          python3 -m unittest discover -s scripts
 
   chatwoot:
     runs-on: ubuntu-24.04
@@ -81,7 +90,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          submodules: true
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/ai-test-flow-tests
+          ref: main
+          path: ai-test-flow-tests
           persist-credentials: false
       - uses: ./.github/actions/test-chatwoot
         with:

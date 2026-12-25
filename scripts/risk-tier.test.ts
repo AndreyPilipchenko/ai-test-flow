@@ -9,11 +9,9 @@ const tierOf = (...paths: string[]) => riskTier(policy, paths).tier;
 for (const [path, tier] of [
   ['README.md', 'T0'],
   ['docs/decisions/0002-m1a-choices.md', 'T0'],
-  ['specs/SPEC-001-transcript-privacy/spec.md', 'T0'],
   ['findings/F-001/finding.json', 'T1'],
   ['src/chatwoot/api.ts', 'T2'],
   ['.claude/skills/root-cause-analysis/SKILL.md', 'T2'],
-  ['ai-test-flow-tests', 'T2'],
   ['something/new.bin', 'T2'],
   ['policy/README.md', 'T3'],
   ['.github/workflows/pr.yml', 'T3'],
@@ -46,14 +44,18 @@ test('no changed files is an error, not a low tier', () => {
 const testsPolicy = JSON.parse(readFileSync(new URL('../policy/risk-tiers-tests.json', import.meta.url), 'utf8'));
 for (const [path, tier] of [
   ['README.md', 'T0'],
+  ['specs/SPEC-001-transcript-privacy/test-cases.md', 'T1'],
   ['tests/transcript.spec.ts', 'T1'],
   ['resources/testData/transcript.json', 'T1'],
   ['src/apps/ConversationPage.ts', 'T2'],
   ['new-folder/file.ts', 'T2'],
   // It decides whether a run counts as blocked.
   ['tests/app.setup.ts', 'T3'],
-  ['.github/workflows/update-link.yml', 'T3'],
-  ['.harness/vendor/playwright-pom-harness-5.1.0.tgz', 'T3'],
+  ['.github/workflows/checks.yml', 'T3'],
+  ['.harness/project.json', 'T3'],
+  ['harness/scripts/cli.mjs', 'T3'],
+  // Harness files named like harmless ones elsewhere.
+  ['harness/README.md', 'T3'],
   ['playwright.config.ts', 'T3'],
   ['package-lock.json', 'T3'],
   ['CLAUDE.md', 'T3'],

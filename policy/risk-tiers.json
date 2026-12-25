@@ -1,9 +1,9 @@
 {
   "default": "T2",
   "rules": [
-    { "tier": "T0", "paths": ["README.md", "LICENSE", "NOTICE.md", "docs/**", "specs/**", "*/README.md", "src/*/README.md", "aut/*/README.md"] },
+    { "tier": "T0", "paths": ["README.md", "LICENSE", "NOTICE.md", "docs/**", "*/README.md", "src/*/README.md", "aut/*/README.md"] },
     { "tier": "T1", "paths": ["findings/**"] },
-    { "tier": "T2", "paths": ["src/**", "aut/**", ".claude/skills/**", "ai-test-flow-tests"] },
+    { "tier": "T2", "paths": ["src/**", "aut/**", ".claude/skills/**"] },
     {
       "tier": "T3",
       "paths": [

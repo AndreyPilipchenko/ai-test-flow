@@ -46,7 +46,7 @@ test('names the commits of both repositories, and stops if the tests are not dow
   };
   const commit = create(main);
   // Git would otherwise answer with the commit of the main repository.
-  assert.throws(() => commits(main), /ai-test-flow-tests/);
+  assert.throws(() => commits(main), /clone ai-test-flow-tests/);
   const testsCommit = create(tests);
   assert.deepEqual(commits(main), { commit, testsCommit });
 });

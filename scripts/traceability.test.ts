@@ -16,8 +16,8 @@ const cases = `# Test cases
 const finding = { id: 'F-001', spec: 'SPEC-001', case: 'TC-001', criteria: ['AC-1'], status: 'closed' };
 const receipt = (action: string) => ({ finding: 'F-001', action, result: 'written', workItem: 7 });
 const good: Record<string, string> = {
-  'specs/SPEC-001-transcript-privacy/spec.md': spec,
-  'specs/SPEC-001-transcript-privacy/test-cases.md': cases,
+  'ai-test-flow-tests/specs/SPEC-001-transcript-privacy/spec.md': spec,
+  'ai-test-flow-tests/specs/SPEC-001-transcript-privacy/test-cases.md': cases,
   'ai-test-flow-tests/package.json': '{}',
   'ai-test-flow-tests/tests/a.spec.ts': "test('x', { tag: '@TC-001' }, () => {});",
   'findings/F-001/finding.json': JSON.stringify(finding),
@@ -40,8 +40,8 @@ function project(changes: Record<string, string | null> = {}): string {
   return root;
 }
 const check = (changes = {}, results = outcomes) => checkTraceability(project(changes), results);
-const s = 'specs/SPEC-001-transcript-privacy/spec.md';
-const c = 'specs/SPEC-001-transcript-privacy/test-cases.md';
+const s = 'ai-test-flow-tests/specs/SPEC-001-transcript-privacy/spec.md';
+const c = 'ai-test-flow-tests/specs/SPEC-001-transcript-privacy/test-cases.md';
 const f = 'findings/F-001/finding.json';
 
 test('a complete chain has no problems', () => assert.deepEqual(check(), []));
@@ -57,8 +57,10 @@ for (const [name, changes, expected] of [
   ['case covers an unknown criterion', { [c]: cases.replace('AC-2', 'AC-9') }, /unknown AC-9/],
   ['case covers nothing', { [c]: cases.replace('AC-1, AC-2', '') }, /TC-001 covers no criterion/],
   ['test repository was not downloaded', { 'ai-test-flow-tests/package.json': null }, /ai-test-flow-tests is empty/],
+  ['test repository has no specs', { [s]: null, [c]: null }, /ai-test-flow-tests has no specs/],
   ['test has an unknown case', { 'ai-test-flow-tests/tests/b.spec.ts': "tag: '@TC-009'" }, /unknown case TC-009/],
   ['test has no case', { 'ai-test-flow-tests/tests/b.spec.ts': "test('x', () => {});" }, /b\.spec\.ts has no case tag/],
+  ['test file names two cases', { [c]: `${cases}| TC-002 | Other | AC-1 | x |\n`, 'ai-test-flow-tests/tests/a.spec.ts': "tag: '@TC-001'\ntag: '@TC-002'" }, /a\.spec\.ts names more than one case/],
   ['finding names an unknown case', { [f]: JSON.stringify({ ...finding, case: 'TC-009' }) }, /unknown case TC-009/],
   ['finding names the wrong spec', { [f]: JSON.stringify({ ...finding, spec: 'SPEC-009' }) }, /SPEC-009/],
   ['finding names an uncovered criterion', { [f]: JSON.stringify({ ...finding, criteria: ['AC-9'] }) }, /AC-9/],
@@ -81,6 +83,7 @@ test('reports an automated case without a result', () => {
 });
 
 const noTest = { 'ai-test-flow-tests/tests/a.spec.ts': null };
+const other = { 'ai-test-flow-tests/specs/SPEC-002-other/spec.md': '# SPEC-002: Other\n\n- **AC-1:** Rule\n', 'ai-test-flow-tests/specs/SPEC-002-other/test-cases.md': '| TC-002 | Other | AC-1 | x |\n' };
 const noCase = Object.fromEntries([s, c, ...Object.keys(good).filter((path) => path.startsWith('findings/'))].map((path) => [path, null]));
 
 test('the status is calculated, and old status lines are ignored', () => {
@@ -89,13 +92,18 @@ test('the status is calculated, and old status lines are ignored', () => {
   assert.deepEqual([...caseStatus(project(noTest))], [['TC-001', 'planned']]);
 });
 
+test('several tests of one case may share a file', () =>
+  assert.deepEqual(check({ 'ai-test-flow-tests/tests/a.spec.ts': "tag: '@TC-001'\ntag: '@TC-001'" }), []));
+
 test('a planned case alone is not a problem', () => assert.deepEqual(check(noTest, { ...outcomes, tests: [] }), []));
 
 test('a case that lost its test is a problem, unless the case is gone too', () => {
   const base = project();
   assert.deepEqual(checkTraceability(project(), undefined, base), []);
   assert.deepEqual(checkTraceability(project(noTest), undefined, base), ['TC-001 has lost its only test']);
-  assert.deepEqual(checkTraceability(project({ ...noTest, ...noCase }), undefined, base), []);
+  assert.deepEqual(checkTraceability(project({ ...noTest, ...noCase, ...other }), undefined, base), []);
+  // A finding still needs the case it names.
+  assert.match(checkTraceability(project({ ...noTest, [s]: null, [c]: null, ...other }), undefined, base).join(), /finding\.json names unknown case TC-001/);
   assert.deepEqual(checkTraceability(project(), undefined, project(noTest)), []);
 });
 

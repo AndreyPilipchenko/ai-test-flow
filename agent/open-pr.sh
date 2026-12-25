@@ -28,8 +28,10 @@ git add -- "$@"
 node "$main/scripts/check-local-files.mjs"
 printf '%s\n%s\n' "$title" "$(cat "$body")" | node "$main/scripts/check-work-item-links.ts"
 if [ "$REPO" = ai-test-flow ]; then
-  # The script tests build a report with the linked tools.
-  git submodule --quiet update --init
+  # The script tests build a report with the tools of the test repository.
+  [ -e ai-test-flow-tests/.git ] || git clone -q https://github.com/AndreyPilipchenko/ai-test-flow-tests.git ai-test-flow-tests
+  git -C ai-test-flow-tests fetch -q https://github.com/AndreyPilipchenko/ai-test-flow-tests.git main
+  git -C ai-test-flow-tests checkout -q --detach FETCH_HEAD
   npm ci --silent --ignore-scripts --prefix ai-test-flow-tests
   check=test:scripts
 else

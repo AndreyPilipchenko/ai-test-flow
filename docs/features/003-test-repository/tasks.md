@@ -70,12 +70,12 @@
 **Independent test**: quickstart rows 7 to 9.
 
 - [x] T029 [US3] (PR 5) Change this spec and its plan, write `docs/decisions/0005-test-repository.md`, update `CLAUDE.md` and the constitution. Merging approves it
-- [ ] T043 [US3] (PR 12) Correct this spec, its documents and `docs/features/001-bug-approval/spec.md`: where tests run, and what the harness may do with cases. Write `docs/decisions/0006-test-runs-and-case-changes.md`. Merging approves it
-- [ ] T030 [US3] (PR 6) Copy `specs/` to `ai-test-flow-tests/specs/`; remove the status lines from `test-cases.md` and their description from `README.md`. Delete `ai-test-flow-tests/.github/workflows/update-link.yml` in the same pull request. Then the owner deletes the environment `link-update`
-- [ ] T031 [US3] (PR 7) Write failing tests, then `scripts/check_case_changes.py` as in "Case change" of `data-model.md`; run its tests in `.github/workflows/pr.yml`
-- [ ] T032 [US3] (PR 7) Test, then read specs from `ai-test-flow-tests/specs/` in `scripts/traceability.ts`, and fail if there are none or if a test file names two cases; correct the messages about the submodule there and in `scripts/collect-evidence.ts`
-- [ ] T033 [US3] (PR 7) Remove the submodule, `.gitmodules` and `specs/`; ignore the folder; download the test repository in `.github/workflows/pr.yml` and `agent/open-pr.sh`; make a crash of the risk tier step visible
-- [ ] T034 [US3] (PR 7) Test, then set the risk tiers: `specs/**` T1 and `harness/**` T3 in `policy/risk-tiers-tests.json`; remove both old entries from `policy/risk-tiers.json`
+- [x] T043 [US3] (PR 12) Correct this spec, its documents and `docs/features/001-bug-approval/spec.md`: where tests run, and what the harness may do with cases. Write `docs/decisions/0006-test-runs-and-case-changes.md`. Merging approves it
+- [x] T030 [US3] (PR 6) Copy `specs/` to `ai-test-flow-tests/specs/`; remove the status lines from `test-cases.md` and their description from `README.md`. Delete `ai-test-flow-tests/.github/workflows/update-link.yml`, which needed a second pull request. Then the owner deletes the environment `link-update`
+- [x] T031 [US3] (PR 7) Write failing tests, then `scripts/check_case_changes.py` as in "Case change" of `data-model.md`; run its tests in `.github/workflows/pr.yml`
+- [x] T032 [US3] (PR 7) Test, then read specs from `ai-test-flow-tests/specs/` in `scripts/traceability.ts`, and fail if there are none or if a test file names two cases; correct the messages about the submodule there and in `scripts/collect-evidence.ts`
+- [x] T033 [US3] (PR 7) Remove the submodule, `.gitmodules` and `specs/`; ignore the folder; download the test repository in `.github/workflows/pr.yml` and `agent/open-pr.sh`; make a crash of the risk tier step visible
+- [x] T034 [US3] (PR 7) Test, then set the risk tiers: `specs/**` T1 and `harness/**` T3 in `policy/risk-tiers-tests.json`; remove both old entries from `policy/risk-tiers.json`
 - [ ] T035 [US3] (PR 8) Use the new check and the base branch's own specs in `ai-test-flow-tests/.github/workflows/checks.yml`. Let the owner start it by hand on `main` for v4.20.3 or v4.20.0, as `.github/workflows/pr.yml` allows today, and remove that start from `pr.yml` in PR 13
 - [ ] T036 [US3] (PR 8) After its merge, run quickstart rows 7 to 9, including a trial pull request that must be blocked
 
@@ -87,7 +87,7 @@
 
 **Independent test**: quickstart rows 10 and 11.
 
-- [ ] T039 [US4] (PR 12) Add the case fingerprint to this spec and its documents, together with T043
+- [x] T039 [US4] (PR 12) Add the case fingerprint to this spec and its documents, together with T043
 - [ ] T040 [US4] (PR 13) Write failing tests for the tables "Case status" and "Case fingerprint" of `data-model.md` in `scripts/traceability.test.ts`, then calculate both in `scripts/traceability.ts` and show the current fingerprint for each outdated or missing one
 - [ ] T041 [US4] (PR 13) Test, then write `cases.json` to the evidence in `scripts/collect-evidence.ts`
 - [ ] T042 [US4] (PR 13) Test, then refuse to close a bug unless `cases.json` says `automated` for its case, in `scripts/publish-bug.ts`; the rule is in `docs/features/001-bug-approval/spec.md`
