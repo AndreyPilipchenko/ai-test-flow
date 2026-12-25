@@ -1,7 +1,7 @@
 # 0005: Specs, tests and our own harness in the test repository
 
 - **Date:** 2026-12-25
-- **Status:** accepted when this pull request is merged
+- **Status:** accepted. Point 4 and where tests run are changed by [0006](0006-test-runs-and-case-changes.md)
 
 ## Decision
 
@@ -35,6 +35,6 @@
 - The workflow that starts the checks lives in the test repository, and GitHub runs the version of the pull request. A pull request could therefore leave a check out. It is risk tier T3, and only the owner's review stops it. The same is true for the workflow in this repository.
 - The release was tried on one test case only.
 - Whether the harness works from our copy is tested before the archive is removed.
-- After a case changes, nothing forces its test to follow. The case's pull request lists the tests to look at.
+- After a case changes, nothing forces its test to follow. The case is shown as outdated until its test is reviewed, and such a run cannot close a bug. This shows that someone looked again, not that the test is right.
 
 This replaces the first design of [spec 003](../features/003-test-repository/spec.md), a submodule whose link the bot updated. It was built and worked.

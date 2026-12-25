@@ -31,12 +31,47 @@ Tried on 2026-12-25 in a container without real secrets, with Playwright 1.63.0,
 - Its own Allure reporter is not used. It builds the report straight from unmasked data.
 - It reads our test case file once the status lines are gone. With them it stops at line 17.
 - Its tag rule gives a warning for `@TC-001`, not an error.
-
 - Its code without dependencies, images and archive is about 2 MB. Writing tests loads about 90 of its files, 24 of them for Azure DevOps and Jira and 9 for databases, so these parts cannot simply be deleted.
 - It had 10 releases between 2026-11-21 and 2026-12-22, one of them a new major version.
+
+### Can it change test cases?
+
+| Way | Finding | Answer |
+|---|---|---|
+| **Azure DevOps, directly** | `edit-cases` changes title, actions, expected results and step order of the original case | Removed from our copy |
+| **Azure DevOps or Jira, publishing** | `test-case-design` creates and updates cases after an approval code is given on the command line. Whoever runs the command can give it | Removed from our copy |
+| **Our files** | No code that writes `specs/` was found. The AI agent that uses the harness can still edit any file | Our check from `main`, and the owner's review |
+| **Its own protection** | It stops if the case changes while a test is written. A changed case needs a file as proof of acceptance, and its documentation says that the file proves nothing by itself | Useful, but not enough |
+| **Its hooks** | Optional, protect no cases, and allow everything if they fail | Not relied on |
+
+### Our own copy, tried
+
+| Question | Result |
+|---|---|
+| **As a linked folder** | Refused: "not installed in a project" |
+| **Installed as real files** | Works, but browser exploration was missing until `bundleDependencies` was removed. Then the same readiness result as the archive |
+| **Reading cases** | It reads TC-001 inside its own project, once the status lines are gone. It refuses files outside, so `specs/` must be in the test repository |
+| **Its own tests** | The groups for case files, conventions, test writing and case editing: 222 passed in the archive and 222 in our copy. The other groups were not run |
+| **Pinned versions** | Without the bundle, 13 indirect packages were slightly newer than in the archive. The lock file pins them |
+
+### Can it exchange cases with Azure DevOps?
+
+Read in its code, not run against Azure DevOps.
+
+| Needed | Found |
+|---|---|
+| **Read cases with their revision** | Yes. By suite it needs Test Plans, which are paid; by story it does not |
+| **Change a case without overwriting a newer edit** | Yes |
+| **Create a case from `specs/`** | No. Only from its own design records, linked to an Azure DevOps story |
+| **Compare both sides, notice deletions, open a pull request** | No |
+| **Run without a person** | No. Each write needs a new approval code, and its records are local files |
+
+### Can it write new cases?
+
+Read, not tried. It drafts cases without Azure DevOps, in the table format we use. It looks for duplicates, maps cases to requirements and requires a second review. It does not use our `TC-001` numbers or write to `specs/`. Its AI works with file access, and its documentation says that the independence of the review cannot be proven.
 
 ## Known limits
 
 - Masking finds known secrets and typical secret fields (TD-001).
 - The tests run in the same process group as the reporter. A hostile test could still try to disturb it. The owner's review of each test change is the protection.
-- **Not tried yet:** our own copy of the harness in a linked folder, the harness's own verification with this project layout, and Allure with more than two tests.
+- **Not tried yet:** the copy inside the test project, the copy after its write commands are removed, writing a complete new test with it, the harness's own verification with this project layout, and Allure with more than two tests.
