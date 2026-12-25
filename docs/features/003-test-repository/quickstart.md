@@ -2,12 +2,9 @@
 
 **Needs:** Docker, Node 24, `.env` from `aut/chatwoot/init-env.ts`.
 
-Run in the main repository:
-
 ```text
-git clone https://github.com/AndreyPilipchenko/ai-test-flow-tests.git
 npm ci --ignore-scripts
-npm ci --ignore-scripts --prefix ai-test-flow-tests
+npm ci --ignore-scripts --prefix automation
 ```
 
 | # | Do | Expect |
@@ -18,10 +15,11 @@ npm ci --ignore-scripts --prefix ai-test-flow-tests
 | **4** | Compare the moved test with the generated one | No check or expected value removed |
 | **5** | `npm run test:scripts` | Planted secrets are found in unmasked data and not in the report; a forced masking error leaves nothing |
 | **6** | Open the report with the network off, then on | It works; no request leaves the page |
-| **7** | Merge a change in the test repository, then start a run here | The evidence names the new commit |
-| **8** | Open pull requests in the test repository: case and test changed; only the case; case removed with its test | Rejected; accepted with a list of tests; accepted |
-| **9** | Remove a test, use an unknown case number, omit the number, drop a result, remove a case that a finding names, leave the clone out | Each is rejected |
+| **7** | In `automation/`: `npx --no pom-harness load-source` with `../specs/SPEC-001-transcript-privacy/test-cases.md`, then with a file in `../docs/` | One case loaded; refused |
+| **8** | Open pull requests: case and test changed; only the case; case removed with its test | Rejected; accepted with a list of tests; accepted |
+| **9** | Remove a test, use an unknown case number, omit the number, name two cases, drop a result, remove a case that a finding names, remove `automation/` | Each is rejected |
 | **10** | Change a step, an expected result or a criterion of TC-001; then only spaces; then another case | Outdated; still automated; still automated |
 | **11** | Try to close a bug with a run in which its case was outdated | Refused, with the reason |
+| **12** | Run the harness's own tests on our copy, and ask it to edit a case, publish a result, file a bug and open a pull request | Tests pass; each command is unknown |
 
 Rows 1 to 3 are run on the moved test. Results from before the move do not count.

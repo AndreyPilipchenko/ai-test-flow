@@ -1,10 +1,10 @@
-# Tasks: Test repository
+# Tasks: Tests and harness
 
 **Input**: [spec.md](./spec.md), [plan.md](./plan.md), [research.md](./research.md), [data-model.md](./data-model.md), [contracts/](./contracts/), [quickstart.md](./quickstart.md)
 
 **Tests**: required, and seen to fail first (constitution IV).
 
-**Format**: `[ID] [P?] [Story?] Description`. [P] means it can be done in parallel. "PR 1" to "PR 13" are the pull requests in plan.md. Paths that start with `ai-test-flow-tests/` are in the test repository.
+**Format**: `[ID] [P?] [Story?] Description`. [P] means it can be done in parallel. "PR 1" to "PR 11" are the pull requests in plan.md. In finished tasks, `ai-test-flow-tests/` means the former test repository.
 
 ## Phase 1: Setup
 
@@ -50,7 +50,7 @@
 
 **Checkpoint**: each row of quickstart 9 is rejected.
 
-## Phase 5: Automatic link update (replaced by Phase 6)
+## Phase 5: Automatic link update (replaced)
 
 > Built on 2026-12-25 and replaced the same day. It worked when started by hand (#15); an update started by a merge was not seen to succeed.
 
@@ -63,69 +63,76 @@
 
 **Checkpoint**: the bot opened PR 4, and its checks started by themselves.
 
-## Phase 6: User Story 3 - One repository for cases and tests (P1)
+## Phase 6: User Story 3 - One repository, cases apart from tests (P1)
 
 **Goal**: one pull request is enough for a test change, and a case never changes together with its test.
 
-**Independent test**: quickstart rows 7 to 9.
+**Independent test**: quickstart rows 8 and 9.
 
-- [ ] T029 [US3] (PR 5) Change this spec and its plan, write `docs/decisions/0005-test-repository.md`, update `CLAUDE.md` and the constitution. Merging approves it
-- [ ] T030 [US3] (PR 6) Copy `specs/` to `ai-test-flow-tests/specs/`; remove the status lines from `test-cases.md` and their description from `README.md`. Close the link pull request that follows
-- [ ] T031 [US3] (PR 7) Write failing tests, then `scripts/check_case_changes.py` as in "Case change" of `data-model.md`; run its tests in `.github/workflows/pr.yml`
-- [ ] T032 [US3] (PR 7) Test, then read specs from `ai-test-flow-tests/specs/` in `scripts/traceability.ts`, and fail if there are none; correct the messages about the submodule there and in `scripts/collect-evidence.ts`
-- [ ] T033 [US3] (PR 7) Remove the submodule, `.gitmodules` and `specs/`; ignore the folder; download the test repository in `.github/workflows/pr.yml` and `agent/open-pr.sh`; make a crash of the risk tier step visible
-- [ ] T034 [US3] (PR 7) Test, then set the risk tiers: `specs/**` T1 and `harness/**` T3 in `policy/risk-tiers-tests.json`; remove both old entries from `policy/risk-tiers.json`
-- [ ] T035 [US3] (PR 8) Use the new check and the base branch's own specs in `ai-test-flow-tests/.github/workflows/checks.yml`; delete `update-link.yml`. The owner deletes the environment `link-update` and the branch `bot/update-tests-link`
-- [ ] T036 [US3] (PR 8) Run quickstart rows 7 to 9, including a trial pull request that must be blocked
+- [x] T029 [US3] (PR 5) Change the spec for two repositories without a link. Merged in #16, replaced by T043
 
-**Checkpoint**: a case and a test cannot change together, and no key is left in the test repository.
+> T030 to T042 of the two-repository version were not merged and are replaced by the tasks below. Their numbers are not used again.
 
-## Phase 6b: User Story 4 - Outdated tests become visible (P2)
+- [ ] T043 [US3] (PR 6) Change this spec and its documents, write `docs/decisions/0006-one-repository.md`, update `CLAUDE.md` and the constitution. Merging approves it
+- [ ] T044 [US3] (PR 7) Move the test project to `automation/` without the harness archive; remove the submodule and `.gitmodules`; correct the paths in `playwright.config.ts`, `package.json`, `scripts/`, `agent/` and `.github/`; install it in `.github/actions/test-chatwoot/action.yml`
+- [ ] T045 [US3] (PR 7) Keep the old checks on `main` working for this one pull request: leave a file `ai-test-flow-tests/package.json` and the submodule option of the `main` checkout. Remove both in PR 8
+- [ ] T046 [US3] (PR 7) Write failing tests, then `scripts/check_case_changes.py` as in "Case change" of `data-model.md`; run its tests in `.github/workflows/pr.yml`, and make a crash of the risk tier step visible there
+- [ ] T047 [US3] (PR 7) Test, then reject a missing test project, missing specs and a test file with two cases in `scripts/traceability.ts`; remove `testsCommit` from `scripts/collect-evidence.ts`
+- [ ] T048 [US3] (PR 7) Test, then set one policy in `policy/risk-tiers.json`: `specs/**` and tests T1, page files T2, `harness/**` and the settings of `automation/` T3. Delete `policy/risk-tiers-tests.json`
+- [ ] T049 [US3] (PR 7) Remove the status lines from `specs/SPEC-001-transcript-privacy/test-cases.md` and their description from `specs/README.md`
+- [ ] T050 [US3] After PR 7, the owner deletes the environment `link-update` in `ai-test-flow-tests` and archives that repository
+- [ ] T051 [US3] (PR 8) Run the check for case changes from `main` in `.github/workflows/pr.yml`; before PR 7 is merged, `main` does not have it. Then run quickstart rows 8 and 9, including a trial pull request that must be blocked
+
+**Checkpoint**: a case and a test cannot change together, and the second repository is no longer used.
+
+## Phase 7: User Story 4 - Outdated tests become visible (P2)
 
 **Goal**: a changed case is shown as outdated until its test is reviewed.
 
 **Independent test**: quickstart rows 10 and 11.
 
-- [ ] T039 [US4] (PR 12) Add the case fingerprint to this spec and its documents. Merging approves it
-- [ ] T040 [US4] (PR 13) Write failing tests for the tables "Case status" and "Case fingerprint" of `data-model.md` in `scripts/traceability.test.ts`, then calculate both in `scripts/traceability.ts` and show the current fingerprint for each outdated or missing one
-- [ ] T041 [US4] (PR 13) Test, then write `cases.json` to the evidence in `scripts/collect-evidence.ts`
-- [ ] T042 [US4] (PR 13) Test, then refuse to close a bug unless `cases.json` says `automated` for its case, in `scripts/publish-bug.ts`; add the rule to `docs/features/001-bug-approval/spec.md`
+- [ ] T052 [US4] (PR 8) Write failing tests for the tables "Case status" and "Case fingerprint" of `data-model.md` in `scripts/traceability.test.ts`, then calculate both in `scripts/traceability.ts` and show the current fingerprint for each outdated or missing one
+- [ ] T053 [US4] (PR 8) Test, then write `cases.json` to the evidence in `scripts/collect-evidence.ts`
+- [ ] T054 [US4] (PR 8) Test, then refuse to close a bug unless `cases.json` says `automated` for its case, in `scripts/publish-bug.ts`; add the rule to `docs/features/001-bug-approval/spec.md`
 
 **Checkpoint**: quickstart rows 10 and 11 give the expected results.
 
-## Phase 7: Our own harness
+## Phase 8: Our own harness
 
-- [ ] T037 (PR 9) Try the unpacked release in `ai-test-flow-tests/harness/` as `file:harness`. Its own tests, `setup` and `check` must give the same result as the archive. Stop and report if it needs more than small fixes
-- [ ] T038 (PR 9) Replace the archive in `ai-test-flow-tests/package.json`, keep the licence, note the release and its checksum, and update `CLAUDE.md`, `AGENTS.md` and `README.md` there
+**Independent test**: quickstart rows 7 and 12.
 
-**Checkpoint**: the harness runs from our copy, and the archive is gone.
+- [ ] T055 (PR 9) Unpack release 5.1.0 into `harness/` after checking its SHA-256, without the parts listed in plan.md; keep the licences and note the origin in `harness/ORIGIN.md`
+- [ ] T056 (PR 9) Make the first three changes of "Changes in the harness copy" in plan.md. Add a test to the harness that `../specs` can be read, and that other folders and links cannot
+- [ ] T057 (PR 9) Remove the commands that write to Azure DevOps or Jira, their skill steps and their tests, and the advice about skips and retries. Stop and report if this needs more than small changes elsewhere
+- [ ] T058 (PR 9) Run its own tests and the readiness check on our copy, and compare them with the archive. Run its tests in `.github/workflows/pr.yml` when `harness/` changes
+- [ ] T059 (PR 9) Write the rules in `automation/CLAUDE.md`, `automation/AGENTS.md` and `automation/README.md`: cases are read-only here, and the harness is ours
 
-## Phase 8: User Story 1 - The first test, trusted (P1)
+**Checkpoint**: the harness runs from our copy, reads the approved case, and cannot write one elsewhere.
+
+## Phase 9: User Story 1 - The first test, trusted (P1)
 
 **Goal**: the #10824 test in its new home, proven.
 
 **Independent test**: quickstart rows 1 to 4.
 
-- [ ] T021 [US1] (PR 10) Move the test, its page files and data to `ai-test-flow-tests/tests/`, `src/` and `resources/`. Add `@TC-001` and its case fingerprint, keep every check, keep only the helpers in use
+- [ ] T021 [US1] (PR 10) Move the test, its page files and data to `automation/tests/`, `automation/src/` and `automation/resources/`. Add `@TC-001` and its case fingerprint, keep every check, keep only the helpers in use
 - [ ] T022 [US1] (PR 10) Run quickstart rows 1 to 4 on the moved test and save the results for the pull request text
-- [ ] T023 [US1] (PR 10) Let the bot work in the test repository in `agent/as-bot.ts` and `agent/open-pr.sh`; add a case to `agent/open-pr.test.ts` if it exists, otherwise to the script tests. The script change itself belongs to PR 2
 - [ ] T024 [US1] (PR 10) The owner starts the bot pull request and merges it
 
 **Checkpoint**: TC-001 is automated on `main`, with a report.
 
-## Phase 9: Finish
+## Phase 10: Finish
 
-- T025 is part of T030, and T026 of T029
+- T023 (bot in the test repository) is no longer needed; T044 removes its code. T025 is part of T049, and T026 of T043
 - [ ] T027 [P] (PR 11) Update `README.md` and `docs/technical-debt.md`
 - [ ] T028 (PR 11) Run the rest of quickstart.md, then `/speckit-converge`
 
 ## Dependencies
 
-- PR 1 to PR 11 in this order. PR 12 and PR 13 come after PR 8 and before PR 10, so that the first test already records its fingerprint. Each repository's checks use the other's `main`.
-- PR 7 comes before the first test, or the old guards would reject it.
-- US1 has the highest value but comes last: its proof needs the run (Phase 2), its report needs US2, and its case must be in its final place (US3).
+- PR 6 to PR 11 in this order.
+- PR 8 comes before the first test, so that it records its fingerprint from the start.
+- US1 has the highest value but comes last: its proof needs the run (Phase 2), its report needs US2, and the case check and fingerprint must exist first.
 
 ## Parallel work
 
-- Phases 3 and 4 touched different scripts. From Phase 6 on, the pull requests depend on each other.
-- Within PR 7, T031, T032 and T034 are independent.
+- Within PR 7, T046, T047 and T048 are independent. PR 8 and PR 9 touch different files and can be prepared at the same time.

@@ -45,10 +45,10 @@ Existing code, the standard library and installed dependencies come before new c
 3. `/speckit-implement`, then `/speckit-converge` until nothing is missing.
 4. The person reviews the risk tier, the evidence and the change, then merges.
 
-Specs about Chatwoot behavior are not framework parts. They live in the test repository, `ai-test-flow-tests`, in their own format.
+Specs about Chatwoot behavior are not framework parts. They live in `specs/`, in their own format.
 
 ## Governance
 
 Changes to this file are risk tier T3 and need a pull request merged by the owner. Versions follow semantic versioning: major for removing or redefining a rule, minor for a new rule, patch for wording. Every plan MUST check its design against these principles and explain any exception.
 
-**Version**: 1.1.1 | **Ratified**: 2026-12-24 | **Last Amended**: 2026-12-25
+**Version**: 1.1.2 | **Ratified**: 2026-12-24 | **Last Amended**: 2026-12-25

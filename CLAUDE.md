@@ -12,7 +12,7 @@ ai-test-flow is a spec-driven, human-in-the-loop AI quality workflow, tested aga
 
 - New framework parts start with an approved spec, written with Spec Kit (`/speckit-specify`, then plan, tasks, implement, converge). Always set `SPECIFY_FEATURE_DIRECTORY` to `docs/features/<NNN>-<name>`.
 - Stop after the spec and ask the person to approve it before writing code.
-- Chatwoot specs and test cases live in `ai-test-flow-tests`, in the format of its `specs/README.md`, not Spec Kit's. A pull request that changes them changes no other file, except to delete it.
+- Chatwoot specs and test cases live in `specs/`, in the format of `specs/README.md`, not Spec Kit's. A pull request that changes them changes no other file, except to delete it.
 - Do not add Spec Kit extensions. This file wins over `.specify/memory/constitution.md`.
 
 ## Evidence

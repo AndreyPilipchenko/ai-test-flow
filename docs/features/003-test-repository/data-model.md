@@ -1,24 +1,28 @@
-# Data model: Test repository
+# Data model: Tests and harness
 
 ## Where things live
-| Test repository | Main repository |
+| Folder | Content |
 |---|---|
-| `specs/`, `tests/`, `src/`, `resources/`, `harness/` | `scripts/`, `policy/`, `src/core/`, `findings/`, `agents/`, `aut/` |
+| `specs/` | Requirements and test cases |
+| `automation/` | Test project: `tests/`, `src/`, `resources/`, settings and instructions of the harness |
+| `harness/` | Our copy of the harness |
+| `scripts/`, `policy/`, `src/core/`, `.github/` | What judges a run or a pull request |
 
-In the main repository, `ai-test-flow-tests/` is an ignored folder that holds a clone of the test repository.
+`npm` installs `harness/` into `automation/node_modules/` as real files. The harness refuses to run from a link.
 
 ## Case change
-A pull request in the test repository that touches `specs/SPEC-*/`.
+A pull request that touches `specs/SPEC-*/`.
 
 | Other files in it | Result |
 |---|---|
 | None, or only deleted | Accepted. The changed case files and the tests that name their cases are listed |
-| Added or changed, anywhere outside `specs/` | Rejected, with the names of those files |
+| Other `.md` files in `specs/` | Accepted |
+| Added or changed, anywhere else | Rejected, with the names of those files |
 
 A renamed file counts as one deleted and one added.
 
 ## Evidence (`run.json`)
-`commit` stays the commit of this repository, because bug approval compares it. New: `testsCommit`, the commit of the test repository.
+`commit` is the commit of this repository. `testsCommit` is no longer written.
 
 ## Report data
 | File | Contains |
@@ -38,7 +42,7 @@ States: raw → masked → report → searched → published. Any failure leads 
 | yes | any | no | error |
 | had one on `main`, now none | – | – | error, unless the case is gone too |
 
-If several tests name a case and one of them records another fingerprint, the case is outdated.
+If several test files name a case and one of them records another fingerprint, the case is outdated. A test file that names no case, an unknown case or more than one case is an error.
 
 ## Case fingerprint
 The first 8 characters of a SHA-256, calculated from:

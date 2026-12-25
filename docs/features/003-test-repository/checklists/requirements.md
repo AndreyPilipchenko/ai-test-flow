@@ -1,4 +1,4 @@
-# Specification Quality Checklist: Test repository
+# Specification Quality Checklist: Tests and harness
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-25
@@ -32,5 +32,5 @@
 ## Notes
 
 - Checked by the AI agent that wrote the spec, so this is not an independent review. The owner's review decides.
-- "Meets measurable outcomes" means that the outcomes are covered by requirements. Nothing has been built or measured yet.
+- "Meets measurable outcomes" means that the outcomes are covered by requirements. What is built is ticked in [tasks.md](../tasks.md).
 - Allure, the bot, pull requests and commits are named on purpose. The owner chose them, and the readers of this spec work with them.
