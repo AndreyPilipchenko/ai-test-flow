@@ -5,7 +5,7 @@ Rules for building the framework itself. `CLAUDE.md` is the source for project r
 ## Core Principles
 
 ### I. A person decides
-A person MUST approve every spec, every merge and every action in an outside system. Agents MUST NOT merge, or commit, push or open a pull request, except for the bot exception in `CLAUDE.md`. Passwords, tokens and keys are entered by the person and MUST NOT be printed or stored outside `.env` or GitHub secrets.
+A person MUST approve every spec, every merge and every action in an outside system, on GitHub or, where a spec allows it, in Slack. A workflow may carry out a merge only after that approval, and only for exactly the approved commit. Agents MUST NOT approve or merge, or commit, push or open a pull request, except for the bot exception in `CLAUDE.md`. Passwords, tokens and keys are entered by the person and MUST NOT be printed or stored outside `.env` or GitHub secrets.
 
 **Why:** approval has no value if an agent can give it.
 
@@ -43,7 +43,7 @@ Existing code, the standard library and installed dependencies come before new c
 1. `/speckit-specify`, and `/speckit-clarify` if something is open. **A person approves the spec.**
 2. `/speckit-plan`, `/speckit-tasks` and `/speckit-analyze`.
 3. `/speckit-implement`, then `/speckit-converge` until nothing is missing.
-4. The person reviews the risk tier, the evidence and the change, then merges.
+4. The person reviews the risk tier, the evidence and the change, then merges. Results wait for the next pull request that is needed anyway.
 
 Specs about Chatwoot behavior are not framework parts. They live in the test repository, `ai-test-flow-tests`, in their own format.
 
@@ -51,4 +51,4 @@ Specs about Chatwoot behavior are not framework parts. They live in the test rep
 
 Changes to this file are risk tier T3 and need a pull request merged by the owner. Versions follow semantic versioning: major for removing or redefining a rule, minor for a new rule, patch for wording. Every plan MUST check its design against these principles and explain any exception.
 
-**Version**: 1.1.1 | **Ratified**: 2026-12-24 | **Last Amended**: 2026-12-25
+**Version**: 2.0.0 | **Ratified**: 2026-12-24 | **Last Amended**: 2026-12-26

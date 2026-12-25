@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-24
 
-**Status**: Approved by the owner in #9
+**Status**: Approved by the owner in #9. [Spec 004](../004-slack-approvals/spec.md) moves the approval to Slack; the notes below say what changes once it is built
 
 **Input**: "A person approves the exact text of every bug before it is filed in or closed in Azure DevOps. The owner starts it from main with a finding, an action (file or close) and a test run. It first shows a preview, waits for the owner's approval in GitHub, then writes exactly one item and records a receipt."
 
@@ -79,11 +79,11 @@ A reviewer who has no access to Azure DevOps wants to know whether a bug was rea
 
 **Before approval**
 
-- **FR-001**: Only the owner MUST be able to start a request, and only from approved content on `main`.
+- **FR-001**: Only the owner MUST be able to start a request, and only from approved content on `main`. Changes when [spec 004](../004-slack-approvals/spec.md) is built: the code still comes from `main`, but the finding may be a draft on a bot branch.
 - **FR-002**: Each request MUST cover one finding and one action: file or close.
-- **FR-003**: Filing MUST require a finding that passes the finding check, names a product defect as a cause, and has not been filed.
+- **FR-003**: Filing MUST require a finding that passes the finding check, names a product defect as a cause, and has not been filed. Changes when [spec 004](../004-slack-approvals/spec.md) is built: the approval to file also accepts the finding, so it needs no merge before.
 - **FR-004**: Filing MUST use the test run recorded in the finding's evidence. In that run the finding's test case MUST NOT have passed.
-- **FR-005**: Closing MUST require a receipt for the filed bug, and a test run named by the owner in which the same test case passed on the version that the finding names as fixed.
+- **FR-005**: Closing MUST require a receipt for the filed bug, and a test run named by the owner in which the same test case passed on the version that the finding names as fixed. Changes when [spec 004](../004-slack-approvals/spec.md) is built: the bug is found by its finding instead of by a merged receipt.
 - **FR-006**: Every test run used as proof MUST be a run of the test repository, `ai-test-flow-tests`, started by hand on its `main`. If its evidence does not name the same commit, the request MUST stop. Changed on 2026-12-25, see [decision 0006](../../decisions/0006-test-runs-and-case-changes.md).
 - **FR-019**: A bug MUST NOT be closed with a run in which its case was outdated, or whose evidence does not say.
 - **FR-007**: The preview MUST show the complete text that will be written, the action, the finding, the test run, the version and a fingerprint of the text.

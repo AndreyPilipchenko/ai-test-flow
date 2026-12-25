@@ -117,7 +117,7 @@ The owner adds or removes a test, or changes a case. The project works out by it
 - **FR-001**: Chatwoot specs, test cases, automated tests, their helper code and the harness MUST live in the test repository. Findings, agents, bug approval, the Chatwoot setup and the rules that judge a run MUST stay in the main repository.
 - **FR-002**: Each run MUST use the newest main branch of the other repository at its start. Nothing there needs to change for that.
 - **FR-003**: Every evidence record MUST name the commits of both repositories that produced it.
-- **FR-004**: Changes to the test repository MUST reach its main branch only through a pull request merged by the owner.
+- **FR-004**: Changes to the test repository MUST reach its main branch only through a pull request merged by the owner. Changes when [spec 004](../004-slack-approvals/spec.md) is built: after the owner's approval in Slack, a workflow may merge a pull request that only adds or changes specs and cases.
 - **FR-005**: A pull request in the test repository MUST show the result of its tests against Chatwoot before it is merged.
 - **FR-006**: Checks on pull requests in either repository MUST NOT need or receive stored secrets.
 - **FR-007**: The harness MUST be our own copy in the test repository. It MUST name the release it came from with its checksum, and keep the original licence. Nothing from outside may change it. Changes to it MUST come in their own pull request, at the highest risk level. The owner's review ensures this; no check does.
