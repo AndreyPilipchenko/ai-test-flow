@@ -17,7 +17,7 @@ Add `--second <folder>` with a run that separates the possible causes, for examp
 
 | Where | What |
 |---|---|
-| `findings/F-001/` | The draft. Nothing is committed |
+| `findings/F-001/` | The draft. Read `finding.md` first. Nothing is committed |
 | `agent-runs/<time>/` | Record, requests, answers and a copy of the evidence. Ignored by Git; delete it when you like |
 
 **Limits:** 3 rounds, 15 minutes and 2 US dollars per run. Claude Code checks its spending limit only after an answer, so an unusually expensive answer can go slightly over. A normal run cost about $0.54.

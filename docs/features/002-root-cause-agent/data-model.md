@@ -91,6 +91,8 @@ refused            "unknown", after 3 rounds
 
 `evidence/` holds the first run with `spec.md` and `test-cases.md` as they were tested, and `evidence/second/` the second. The HTML report is not copied. `bug.md` exists only for a product defect: title, version, steps, expected, actual, cause with "probable" or "confirmed", evidence.
 
+`finding.md` is the page for a person. Code makes it from `finding.json` and the test's error, with a link from each quote to its line. A test fails if a committed page is out of date.
+
 ## Run record (`agent-runs/<time>/run.jsonl`)
 
 One line per step: name, round, result, duration, cost, tokens. It is written after each step, so it also exists after a failure. Requests, answers and a copy of the evidence are stored next to it, on the owner's computer only. After a refusal nothing is kept, because refused evidence may hold a secret.

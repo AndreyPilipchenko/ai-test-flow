@@ -16,6 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "agents"))
+from root_cause import readable  # noqa: E402
 from root_cause.evidence import RUN_FILES, SPEC_FILES, Evidence, Refused  # noqa: E402
 
 # A little more than the agent's own limit, which normally ends the run first.
@@ -138,11 +139,12 @@ def start(arguments: list[str]) -> int:
 
     draft = output / "draft"
     shutil.copytree(evidence, draft / "evidence")
+    readable.write(draft)
     if not check_finding(draft):
         print(f"The draft did not pass the finding check, so it was not added to findings. It is in {draft}")
         return 1
     shutil.copytree(draft, findings)
-    print(f"Draft: {findings}. Review it; nothing was committed.")
+    print(f"Draft: {findings / 'finding.md'}. Review it; nothing was committed.")
     if any(cause["route"] == "product-defect" for cause in result["causes"]):
         print("If this could be a new, non-public vulnerability: do not commit it. Review and report it privately.")
     return 0

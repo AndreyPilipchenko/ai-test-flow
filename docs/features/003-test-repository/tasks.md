@@ -136,5 +136,5 @@
 
 ## Phase 10: Convergence
 
-- [ ] T047 The owner deletes the environment `link-update` in `ai-test-flow-tests`. It still holds the bot's key, which can change the main repository, although no workflow uses it per FR-021, SC-005 (contradicts)
+- [x] T047 The owner deletes the environment `link-update` in `ai-test-flow-tests`. It still holds the bot's key, which can change the main repository, although no workflow uses it per FR-021, SC-005 (contradicts). Done 2026-12-25: no environment and no repository secret is left there
 - [ ] T048 Try on GitHub that a pull request may remove a case together with its test, once a second spec exists per US3/AC4 (partial)

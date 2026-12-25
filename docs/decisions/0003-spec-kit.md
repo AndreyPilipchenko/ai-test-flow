@@ -36,3 +36,11 @@ New parts of the framework are built with [Spec Kit](https://github.com/github/s
 - **Work before this decision has no spec.** The core checks in pull request #6 came from a plan and were written test first. No spec is added afterwards, because that would suggest it came first.
 - The full Spec Kit flow has not been used here yet. The first use is the bug approval workflow. Its result, including the extra effort, will be recorded.
 - Its implement step may add lines to ignore files. Review those changes.
+
+## Result after three features, 2026-12-25
+
+**Keep it.** The owner's view after bug approval, the root cause agent and the test repository:
+- It helps to understand the design, and keeps it next to the code.
+- Changing a design is painful, because several documents must follow, but worth it.
+
+The extra time was not measured.

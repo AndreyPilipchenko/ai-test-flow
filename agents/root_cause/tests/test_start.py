@@ -78,6 +78,7 @@ class StartTest(unittest.TestCase):
                      "- The sender is the support address", 'Received: "agent.private@example.test"', "Cause (probable)", "logs/app.log, line 4"):
             self.assertIn(text, bug)
         self.assertNotIn("Do something else", bug)
+        self.assertIn("(evidence/logs/app.log#L4)", (draft / "finding.md").read_text(encoding="utf-8"))
         self.assertTrue((draft / "evidence" / "logs" / "app.log").is_file())
 
     def test_the_draft_passes_the_traceability_check(self):
