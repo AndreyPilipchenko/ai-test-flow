@@ -22,7 +22,7 @@ export function commits(cwd = process.cwd()): { commit: string; testsCommit: str
   const git = (folder: string, what: string) => execFileSync('git', ['-C', folder, 'rev-parse', what], { encoding: 'utf8' }).trim();
   const tests = join(cwd, 'ai-test-flow-tests');
   // In an empty folder Git answers for the main repository, which would name the wrong tests.
-  if (git(tests, '--show-prefix')) throw new Error('ai-test-flow-tests is empty; run git submodule update --init');
+  if (git(tests, '--show-prefix')) throw new Error('The tests are missing; clone ai-test-flow-tests into this folder');
   return { commit: git(cwd, 'HEAD'), testsCommit: git(tests, 'HEAD') };
 }
 

@@ -69,12 +69,12 @@
 
 **Independent test**: quickstart rows 7 to 9.
 
-- [ ] T029 [US3] (PR 5) Change this spec and its plan, write `docs/decisions/0005-test-repository.md`, update `CLAUDE.md` and the constitution. Merging approves it
-- [ ] T030 [US3] (PR 6) Copy `specs/` to `ai-test-flow-tests/specs/`; remove the status lines from `test-cases.md` and their description from `README.md`. Close the link pull request that follows
-- [ ] T031 [US3] (PR 7) Write failing tests, then `scripts/check_case_changes.py` as in "Case change" of `data-model.md`; run its tests in `.github/workflows/pr.yml`
-- [ ] T032 [US3] (PR 7) Test, then read specs from `ai-test-flow-tests/specs/` in `scripts/traceability.ts`, and fail if there are none; correct the messages about the submodule there and in `scripts/collect-evidence.ts`
-- [ ] T033 [US3] (PR 7) Remove the submodule, `.gitmodules` and `specs/`; ignore the folder; download the test repository in `.github/workflows/pr.yml` and `agent/open-pr.sh`; make a crash of the risk tier step visible
-- [ ] T034 [US3] (PR 7) Test, then set the risk tiers: `specs/**` T1 and `harness/**` T3 in `policy/risk-tiers-tests.json`; remove both old entries from `policy/risk-tiers.json`
+- [x] T029 [US3] (PR 5) Change this spec and its plan, write `docs/decisions/0005-test-repository.md`, update `CLAUDE.md` and the constitution. Merging approves it
+- [x] T030 [US3] (PR 6) Copy `specs/` to `ai-test-flow-tests/specs/`; remove the status lines from `test-cases.md` and their description from `README.md`. Close the link pull request that follows
+- [x] T031 [US3] (PR 7) Write failing tests, then `scripts/check_case_changes.py` as in "Case change" of `data-model.md`; run its tests in `.github/workflows/pr.yml`
+- [x] T032 [US3] (PR 7) Test, then read specs from `ai-test-flow-tests/specs/` in `scripts/traceability.ts`, and fail if there are none; correct the messages about the submodule there and in `scripts/collect-evidence.ts`
+- [x] T033 [US3] (PR 7) Remove the submodule, `.gitmodules` and `specs/`; ignore the folder; download the test repository in `.github/workflows/pr.yml` and `agent/open-pr.sh`; make a crash of the risk tier step visible
+- [x] T034 [US3] (PR 7) Test, then set the risk tiers: `specs/**` T1 and `harness/**` T3 in `policy/risk-tiers-tests.json`; remove both old entries from `policy/risk-tiers.json`
 - [ ] T035 [US3] (PR 8) Use the new check and the base branch's own specs in `ai-test-flow-tests/.github/workflows/checks.yml`; delete `update-link.yml`. The owner deletes the environment `link-update` and the branch `bot/update-tests-link`
 - [ ] T036 [US3] (PR 8) Run quickstart rows 7 to 9, including a trial pull request that must be blocked
 

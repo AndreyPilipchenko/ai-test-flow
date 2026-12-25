@@ -3,6 +3,9 @@
 /CLAUDE.local.md
 /.claude/settings.local.json
 
+# Clone of the test repository, which has its own history
+/ai-test-flow-tests/
+
 # Secrets
 .env
 .env.*
@@ -10,6 +13,7 @@
 
 # Dependencies and raw run output
 node_modules/
+__pycache__/
 dist/
 coverage/
 test-results/

@@ -1,5 +1,5 @@
 // Checks every link: criterion -> case -> test -> result, and finding -> case -> bug receipts.
-// A case is automated if a linked test names it. With a base folder, no case may lose its only test.
+// Specs, cases and tests are read from the test repository in ai-test-flow-tests/. A case is automated if a test names it. With a base folder, no case may lose its only test.
 // Usage: node scripts/traceability.ts [outcomes.json] [--base <folder with the main branch>]
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -15,16 +15,16 @@ const reader = (root: string) => ({
 });
 const caseRow = /^\| *(TC-\d+) *\|[^|]*\|([^|]*)\|/gm;
 
-/** The case numbers named in each linked test file. */
-function linkedTests(root: string): Map<string, string[]> {
+/** The case numbers named in each test file. */
+function taggedTests(root: string): Map<string, string[]> {
   const { find, read } = reader(root);
   return new Map(find('ai-test-flow-tests/tests/**/*.spec.ts').map((path) => [path, matches(read(path), /@(TC-\d+)/g)]));
 }
 
 export function caseStatus(root: string): Map<string, 'automated' | 'planned'> {
   const { find, read } = reader(root);
-  const tested = new Set([...linkedTests(root).values()].flat());
-  const ids = find('specs/SPEC-*/test-cases.md').flatMap((path) => matches(read(path), caseRow));
+  const tested = new Set([...taggedTests(root).values()].flat());
+  const ids = find('ai-test-flow-tests/specs/SPEC-*/test-cases.md').flatMap((path) => matches(read(path), caseRow));
   return new Map(ids.map((id) => [id, tested.has(id) ? 'automated' : 'planned']));
 }
 
@@ -43,14 +43,16 @@ export function checkTraceability(root: string, outcomes?: RunOutcomes, base?: s
   // An empty folder must not look like a project whose cases are all still planned.
   for (const [name, folder] of [['', root], ['base: ', base]] as const) {
     if (folder && !existsSync(join(folder, 'ai-test-flow-tests/package.json'))) {
-      problems.push(`${name}ai-test-flow-tests is empty; run git submodule update --init`);
+      problems.push(`${name}ai-test-flow-tests is empty; clone the test repository into it`);
+    } else if (folder && !reader(folder).find('ai-test-flow-tests/specs/SPEC-*/spec.md').length) {
+      problems.push(`${name}ai-test-flow-tests has no specs`);
     }
   }
-  const tests = linkedTests(root);
+  const tests = taggedTests(root);
   const status = caseStatus(root);
   const cases = new Map<string, Case>();
 
-  for (const path of find('specs/SPEC-*/spec.md')) {
+  for (const path of find('ai-test-flow-tests/specs/SPEC-*/spec.md')) {
     const text = read(path);
     const spec = /^SPEC-\d+/.exec(basename(dirname(path)))?.[0] ?? '';
     if (!text.startsWith(`# ${spec}: `)) problems.push(`${path}: heading must start with "# ${spec}: "`);

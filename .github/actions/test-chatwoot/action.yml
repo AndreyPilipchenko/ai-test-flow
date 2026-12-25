@@ -1,7 +1,7 @@
-# Starts Chatwoot, runs the linked tests and uploads masked evidence with the report.
-# Used by both repositories. Needs ai-test-flow in the workspace, with the tests in ai-test-flow-tests/.
+# Starts Chatwoot, runs the tests in ai-test-flow-tests/ and uploads masked evidence with the report.
+# Used by both repositories. Needs ai-test-flow in the workspace, with the test repository checked out there.
 name: Test Chatwoot
-description: Run the linked tests against a fresh Chatwoot and keep masked evidence
+description: Run the tests against a fresh Chatwoot and keep masked evidence
 
 inputs:
   version:
