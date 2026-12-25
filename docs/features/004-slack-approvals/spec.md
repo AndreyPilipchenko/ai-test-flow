@@ -4,13 +4,13 @@
 
 **Created**: 2026-12-26
 
-**Status**: Draft. Approved when the owner merges the pull request that contains it
+**Status**: Approved by the owner in #38. Changed on 2026-12-26: messages about failed runs, new buttons, reruns, investigation tasks and `/stats` (User Stories 4 to 6, FR-025 to FR-033). This change is approved when its pull request is merged. Nothing is built yet.
 
 **Input**: "Approving findings, filing and closing bugs, and approving specs and test cases moves from pull request reviews to our own Slack bot. Every approval is a GitHub workflow that waits; the bot only shows it and passes on the owner's answer. Finished records are collected in one shared pull request. Tests, code, rules and workflows stay in pull requests."
 
 **Why**: the first bug, F-001, needed four pull requests. Two of them only copied decisions that the owner had already approved. With several teams and many findings, people would spend their time on pull requests that hold no decision. Reasons and other options: [decision 0007](../../decisions/0007-approvals-outside-git.md).
 
-**Words used here**: the *main repository* is `ai-test-flow`, the *test repository* is `ai-test-flow-tests`. A *waiting step* is a GitHub workflow that has stopped and continues only after an approval.
+**Words used here**: the *main repository* is `ai-test-flow`, the *test repository* is `ai-test-flow-tests`. A *waiting step* is a GitHub workflow that has stopped and continues only after an approval. The *watcher* is the program of [spec 002](../002-root-cause-agent/spec.md) that notices failed runs and starts the root cause agent.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -68,6 +68,58 @@ Once a week, or whenever they like, the owner starts one command. It collects al
 
 ---
 
+### User Story 4 - Hear about a failed run and answer in Slack (Priority: P2)
+
+A run failed. The owner reads in Slack what happened: an alert, a known finding, a question or a finished analysis. The buttons under the message are the only thing they need for the next step.
+
+**Why this priority**: it replaces the commands between a failed test and a bug request. It needs the approval of User Story 1 first.
+
+**Independent Test**: give the bot one message of each kind from FR-025 and press each button once.
+
+**Acceptance Scenarios**:
+
+1. **Given** a run after which the application was not healthy, **When** the alert arrives, **Then** it shows the failed tests and the state of the application, and offers only Rerun.
+2. **Given** more than three new failures, **When** the owner presses Investigate, **Then** the agent starts. Without a press it never starts.
+3. **Given** a finished analysis, **When** the owner presses Continue, **Then** exactly the shown draft is published on a bot branch. For a product defect or an unknown cause, a second message then asks to approve the exact text of the bug or task.
+4. **Given** a finished analysis, **When** the owner presses Keep private, **Then** nothing is published, and the draft stays on the owner's computer.
+5. **Given** a draft that changed after the message was sent, **When** the owner presses Continue on the old message, **Then** nothing is published.
+6. **Given** an analysis of several tests, **When** its message arrives, **Then** it names every skipped test with its finding and quote, and every test that was not analysed.
+
+---
+
+### User Story 5 - Run a failed test run again (Priority: P3)
+
+The owner wants to know whether a failure happens every time. They press Rerun. The same tests run again on the same version.
+
+**Why this priority**: it helps with unstable tests and broken environments, but no approval depends on it.
+
+**Independent Test**: let one run fail, wait, then press Rerun.
+
+**Acceptance Scenarios**:
+
+1. **Given** a failed run, **When** nobody presses Rerun, **Then** nothing runs again.
+2. **Given** a failed run, **When** the owner presses Rerun, **Then** the same version and the same commit of the tests run once more.
+3. **Given** a rerun that passed, **When** its result arrives, **Then** the first failure, its evidence and its finding are unchanged, and the message says that the behaviour is intermittent.
+4. **Given** a rerun that passed, **When** the owner asks to close a bug with it, **Then** the request is refused.
+
+---
+
+### User Story 6 - Ask how the agent worked (Priority: P3)
+
+The owner types `/stats` for the last analysis or `/stats F-003` for one finding.
+
+**Why this priority**: useful while the agent is being improved. Nothing else needs it.
+
+**Independent Test**: ask for the last analysis, a known finding and an unknown one.
+
+**Acceptance Scenarios**:
+
+1. **Given** a stored analysis, **When** the owner asks for it, **Then** they see the statistics of spec 002, visible only to them.
+2. **Given** an unknown finding or no analysis at all, **When** the owner asks, **Then** the answer says so.
+3. **Given** another member of the workspace, **When** they type the command, **Then** they get no statistics.
+
+---
+
 ### Edge Cases
 
 - **The bot is not running:** steps keep waiting and nothing is approved. When the bot starts again, it shows what still waits.
@@ -78,7 +130,11 @@ Once a week, or whenever they like, the owner starts one command. It collects al
 - **The text contains something that looks like a button, a link, a mention or Slack formatting:** it is shown as plain text.
 - **An unknown workflow, a run from another branch, or one started by someone else waits at the same gate:** the bot rejects nothing and approves nothing. It shows a warning without buttons.
 - **The preview shows another text than the one that will be written:** the approval carries the fingerprint of the text that was shown, so the write stops.
-- **A finding could be a new, non-public vulnerability:** it goes neither to a public branch nor to Slack.
+- **A finding could be a new, non-public vulnerability:** it goes to no public branch and into no bug. The owner presses Keep private. The private Slack channel does show the analysis, because it is sent before the owner can judge it.
+- **The watcher is not running when a button is pressed:** the answer is kept, and the message says that it waits.
+- **Publishing after Continue fails:** the message says so. The draft stays on the computer, and the owner can press Continue again.
+- **Several requests at once:** each finding has its own request. None cancels another.
+- **Nobody presses Rerun:** the waiting step ends by itself after 30 days. The first run keeps its result.
 - **Slack is unavailable for long, or the bot's keys are lost:** the owner puts GitHub's own approval button back in the repository settings.
 - **A case is removed together with its test:** this stays a normal pull request, because it deletes a test.
 
@@ -88,8 +144,8 @@ Once a week, or whenever they like, the owner starts one command. It collects al
 
 **What needs which approval**
 
-- **FR-001**: Filing a bug, closing a bug, and merging a pull request that only adds or changes specs and cases MUST be approvable in Slack.
-- **FR-002**: Approving the filing of a bug MUST also accept its finding. No pull request may be needed before filing or closing.
+- **FR-001**: Filing a bug, closing a bug, creating an investigation task, and merging a pull request that only adds or changes specs and cases MUST be approvable in Slack.
+- **FR-002**: Approving the filing of a bug or the creation of a task MUST also accept its finding. No pull request may be needed before filing, creating or closing.
 - **FR-003**: Changes to tests, code, rules, workflows and settings, and all deletions, MUST still be reviewed and merged on GitHub.
 - **FR-004**: No app may be able to merge in the main repository.
 
@@ -98,7 +154,7 @@ Once a week, or whenever they like, the owner starts one command. It collects al
 - **FR-005**: The message MUST show the complete text that the approval covers, the kind of action, its source and the fingerprint. Text that does not fit MUST NOT be shortened silently.
 - **FR-006**: For a finding, the message MUST show each cause with its confidence, the quotes for and against, and the remaining doubts, and link the readable page.
 - **FR-007**: Text from agents, tests, logs and pull requests MUST be shown as plain text and MUST NOT become a button, link, mention or command.
-- **FR-008**: The bot MUST offer buttons only for a waiting step of a known workflow that the owner started from the main branch.
+- **FR-008**: The bot MUST offer approval buttons only for a waiting step of a known workflow that runs from the main branch and was started by the owner, by the agent bot for a published draft, or by GitHub after a failed run that the owner started. The message MUST name who started it.
 
 **The approval**
 
@@ -125,7 +181,34 @@ Once a week, or whenever they like, the owner starts one command. It collects al
 - **FR-023**: One command, started by the owner, MUST collect finished findings and receipts in one pull request.
 - **FR-024**: Results and finished tasks MUST go into the next pull request that is needed anyway, not into one of their own.
 
-**Changes to earlier specs**: FR-001, FR-003 and FR-005 of [spec 001](../001-bug-approval/spec.md), and FR-004 of [spec 003](../003-test-repository/spec.md). Their other rules stay in force.
+**Messages about failed runs** (added on 2026-12-26)
+
+- **FR-025**: The bot MUST show the watcher's messages with exactly these buttons:
+
+| Message | Buttons |
+|---|---|
+| The application was not healthy, or the evidence is missing | Rerun |
+| Every failure is known | None |
+| More than three new failures | Investigate, Rerun |
+| The cost limit was reached and tests are left | Investigate |
+| Finished analysis | Continue, Keep private, Rerun |
+
+- **FR-026**: Investigate, Continue and Keep private are answers to the watcher, not approvals. The only thing they may change outside the owner's computer is this: Continue publishes exactly the shown draft on a bot branch. The answers MUST be kept in the run record.
+- **FR-027**: After Continue, a draft with a product defect MUST lead to a request to file its bug, and a draft with an unknown cause to a request to create its task. Both still need Approve on the exact text. For other causes nothing more is requested.
+- **FR-028**: Watcher and bot MUST be separate programs that exchange only files, and treat them as data. The bot MUST NOT have AI, the Claude sign-in or access to Docker. The watcher MUST NOT have the Slack keys or the approval bot's key.
+- **FR-029**: The bot MUST choose the buttons by the kind of message. A file MUST NOT be able to add one. FR-005, FR-007, FR-009 and FR-019 apply to these messages too.
+- **FR-030**: Each question MUST be answered at most once, also after a restart of either program.
+
+**Reruns**
+
+- **FR-031**: A rerun MUST start only after the owner presses Rerun, use the same version and the same commit of the tests, and need no secrets. It MUST NOT change the first run or its finding, and MUST NOT be accepted for closing a bug.
+
+**Statistics and language**
+
+- **FR-032**: `/stats` MUST answer only the owner, visible only to them, with the last analysis or the named finding. If there is none, it MUST say so.
+- **FR-033**: Everything the bot writes MUST be in English. Its texts MUST be in one file, so that a translation can be added later.
+
+**Changes to earlier specs**: FR-001, FR-002, FR-003 and FR-005 of [spec 001](../001-bug-approval/spec.md), and FR-004 of [spec 003](../003-test-repository/spec.md). Their other rules stay in force.
 
 ### Key Entities
 
@@ -133,19 +216,22 @@ Once a week, or whenever they like, the owner starts one command. It collects al
 - **Preview**: the text and facts that a decision covers, with a fingerprint.
 - **Decision**: approved or rejected, by whom, when, and for which fingerprint. GitHub keeps it.
 - **Draft**: a finding on a bot branch that nobody has accepted yet.
+- **Local message**: one file from the watcher that the bot shows, with an answer if it is a question.
 - **Records pull request**: finished findings with their receipts and prevention notes.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
-- **SC-001**: From draft to closed bug, a product defect needs two decisions and no pull request of its own. F-001 needed six steps: four pull requests and two approvals.
+- **SC-001**: From failed run to closed bug, a product defect with up to three new failures needs three presses in Slack (Continue, Approve, Approve) and no pull request of its own. The owner still starts the retest on the fixed version and the request to close. F-001 needed six steps: four pull requests and two approvals.
 - **SC-002**: A changed expectation needs one pull request on GitHub, for its test, instead of two.
 - **SC-003**: In a trial, each of these changes nothing: another Slack user, a rejected request, a second press, an old message, a changed text, and an unknown waiting step.
 - **SC-004**: In a trial, a spec change is merged after approval. The same change with a test, with a deleted file, with a failed check, or with a new commit after the message is not.
 - **SC-005**: The bot's GitHub key is refused when it tries to change a file, merge a pull request, or start a workflow.
 - **SC-006**: A planted secret and planted Slack formatting appear in no message as a secret, button, link or mention.
 - **SC-007**: Someone who sees only GitHub can name the approver, the time and the exact text of a decision within 2 minutes.
+- **SC-008**: In a trial, each button of FR-025 does what its message says and nothing else. The same press by another user, or a second press, changes nothing.
+- **SC-009**: In a trial, a failed run without a press is not repeated. After a press and a passed rerun, the first failure and its finding are unchanged.
 
 ## Assumptions
 
@@ -153,9 +239,10 @@ Once a week, or whenever they like, the owner starts one command. It collects al
 - **This weakens one protection on purpose.** Until now, only the owner's GitHub account could approve. Afterwards, someone who controls the owner's Slack account, or the computer that runs the bot, could approve too. The limits above decide how much harm that could do.
 - Programs with full access to the owner's computer, including an AI coding assistant, could read the bot's keys. The same is already true for the owner's GitHub sign-in. The agents of this project run in containers without that access.
 - The bot runs on the owner's computer. Running it in the cloud comes later.
-- The owner starts a request on GitHub or with a command. Starting requests from Slack is out of scope.
+- The owner starts a request on GitHub, with a command, or by pressing Continue. For Continue, the watcher publishes the draft and starts the request with the agent bot's existing right to write content.
+- GitHub cannot see whether Continue was pressed. An agent that misuses the agent bot could therefore publish a draft and ask for an approval. It still cannot approve, and nothing is written without Approve on the exact text.
 - GitHub calls the way an app can answer a waiting step a public preview. A trial before the code decides whether it works here. If it does not, Slack shows the text and links to GitHub's own button.
 - If an app cannot merge in the test repository without weakening other protections, User Story 2 is dropped and specs stay in pull requests.
 - Drafts on a bot branch are public, as they are in pull requests today.
 - Findings stay in Git for now.
-- Out of scope: the approval website, questions to an AI in Slack, approvals without a person, and one finding for many failed tests with the same cause.
+- Out of scope: the approval website, questions to an AI in Slack, approvals without a person, starting a retest from Slack, closing investigation tasks, a translated interface, and statistics over many analyses.

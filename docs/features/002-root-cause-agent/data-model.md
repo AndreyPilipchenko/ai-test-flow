@@ -24,7 +24,7 @@ Every line keeps its file name and line number. Whatever does not fit is counted
 
 | Field | Rule |
 |---|---|
-| `route` | product-defect, test-defect, flaky, environment, requirement-changed or unknown |
+| `route` | product-defect, test-defect, environment, requirement-changed or unknown |
 | `summary` | One or two sentences |
 | `evidence` | 1 or more of `{ file, quote, supports }`; at least one supports |
 | `check` | What would prove or disprove it |
@@ -53,7 +53,7 @@ It must cover the same case, with the same fingerprint, and both the case and th
 | **Product defect** | Different | Same | The first run failed at a check on a healthy application |
 | **Test defect** | Same | Different | |
 | **Environment** | Same | Same | The application was not healthy in the first run |
-| **Flaky** | Same | Same | The application was healthy in the first run |
+| **None** | Same | Same | The application was healthy in the first run: proves only that the behaviour is intermittent |
 | **Requirement changed, unknown** | Never confirmed | | |
 
 Only a cause that also survives the review is called "confirmed". Code takes the proof quote from the second run's result. In every other case the draft says why it stays "probable".
@@ -85,14 +85,18 @@ refused            "unknown", after 3 rounds
 | `criteria` | The criteria that the leading cause names, or all that the case covers |
 | `causes[].evidence[].line` | Line number, set by code |
 | `causes[].nextCheck`, `causes[].whyProbable` | For a probable cause |
+| `alsoCases` | Other tests with the same cause: `{ case, file, quote, line }` for each |
+| `intermittent` | True if the test failed and passed with nothing changed. Set by code |
 | `application` | State after the test |
 | `doubts`, `notRead` | From the review, and from the selection |
 | `ai` | `model`, `durationSeconds`, `costUsd`, `result`, number of rounds and calls, checksum of the instructions |
 
 `evidence/` holds the first run with `spec.md` and `test-cases.md` as they were tested, and `evidence/second/` the second. The HTML report is not copied. `bug.md` exists only for a product defect: title, version, steps, expected, actual, cause with "probable" or "confirmed", evidence.
 
+`task.md` exists only if the leading cause is unknown: title, what failed, what was ruled out, what is missing, next check.
+
 `finding.md` is the page for a person. Code makes it from `finding.json` and the test's error, with a link from each quote to its line. A test fails if a committed page is out of date.
 
 ## Run record (`agent-runs/<time>/run.jsonl`)
 
-One line per step: name, round, result, duration, cost, tokens. It is written after each step, so it also exists after a failure. Requests, answers and a copy of the evidence are stored next to it, on the owner's computer only. After a refusal nothing is kept, because refused evidence may hold a secret.
+One line per step: name, round, result, duration, cost, tokens, number of extra searches. For several failures also the result of each test: full analysis, same cause as, or not analysed. It is written after each step, so it also exists after a failure. Requests, answers and a copy of the evidence are stored next to it, on the owner's computer only. After a refusal nothing is kept, because refused evidence may hold a secret.

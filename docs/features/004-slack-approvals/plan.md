@@ -34,6 +34,24 @@ GitHub keeps the state. The bot has no database, so a restart loses nothing, and
 
 **Scale/Scope**: one owner, two repositories, a few decisions a day
 
+## Change of 2026-12-26: messages about failed runs
+
+```text
+failed run ─► watcher (spec 002) ─► file in agent-runs/inbox/ ─► bot ─► Slack
+                    ▲                                                    │
+                    └──────────── answer file ◄── bot ◄── button ────────┘
+                    │
+                    └─ Continue ─► agent bot pushes the draft, starts Publish bug on main ─► waits, as above
+
+failed run ─► rerun.yml waits by itself ─► Rerun ─► bot answers GitHub ─► same version, same commit
+```
+
+- **Two kinds of buttons.** Approve, Reject and Rerun answer a waiting step on GitHub. Investigate, Continue and Keep private only write an answer file for the watcher. Format: [local-messages.md](./contracts/local-messages.md).
+- **No new right to start workflows.** With `actions: write` a key could also delete runs. After Continue, the agent bot sends a `repository_dispatch` event instead. It needs only `contents: write`, which this bot already has, and always runs the workflow file of `main`. Reruns are started by GitHub (`workflow_run`) and then wait.
+- **The agent bot gets one more right:** `actions: read`, so that the watcher can find runs and download their evidence.
+- **One queue per finding.** Publish bug has one queue for all requests today, and GitHub cancels all but the newest waiting run in a queue. Several findings of one run would cancel each other. The tag search already prevents two bugs for one finding.
+- **`/stats`** goes the same way: the bot writes the question, the watcher runs `stats.py` and writes the answer. The bot never sees the stored requests of the agent.
+
 ## Constitution Check
 
 | Principle | How the design meets it | Result |
@@ -52,25 +70,29 @@ approvals/                          the bot; not in agents/, because it uses no 
 ├── pyproject.toml, uv.lock
 ├── Dockerfile, compose.yaml        no port, limits as in agents/compose.yaml
 ├── github.py                       waiting steps, previews, answers
-├── messages.py                     preview → plain Slack text; no network
+├── messages.py                     preview or local message → plain Slack text; no network
+├── texts.py                        every English text of the bot
+├── inbox.py                        reads the watcher's files, writes answers
 ├── bot.py                          Slack connection, user check
 └── tests/
 scripts/publish-bug.ts              drafts from a bot branch, the bot's approval, bug by tag
 scripts/collect_records.py          one pull request for finished findings
+scripts/approval_gate.py            the three checks of the contract, for approve-spec.yml and rerun.yml
 .github/workflows/publish.yml       saves the preview, fetches the draft apart from the code
 agent/open-pr.sh                    can push a draft without a pull request
+agent/as-bot.ts                     keeps the new keys away from the container
 
 ai-test-flow-tests/
-└── .github/workflows/approve-spec.yml
+└── .github/workflows/approve-spec.yml, rerun.yml
 ```
 
-The checks for `approve-spec.yml` live in `scripts/` of the main repository, next to `check_case_changes.py`, and are loaded from its `main`.
+The checks for both workflows live in `scripts/` of the main repository, next to `check_case_changes.py`, and are loaded from its `main`.
 
 ## Three apps, three small jobs
 
 | App | May | May not |
 |---|---|---|
-| **Agent bot** (exists) | Push bot branches, open pull requests | Approve, merge |
+| **Agent bot** (exists) | Push bot branches, open pull requests, ask for an approval, read runs | Approve, merge |
 | **Approval bot** (new) | Read runs, answer waiting steps, in both repositories | Change content, merge, start workflows |
 | **Spec merger** (new) | Merge pull requests in the test repository | Anything in the main repository. Its key exists only in the approved workflow |
 
@@ -78,13 +100,15 @@ The spec merger's right is wider than its job: GitHub cannot limit it to `specs/
 
 ## Trial before the code
 
-Three questions that the documentation leaves open. The trial uses a branch in the test repository with its own environment, and is deleted afterwards.
+Five questions that the documentation leaves open or that we have not seen work. The trial needs a temporary workflow on `main` of the test repository, because GitHub starts `workflow_run` and `repository_dispatch` only from there. It has its own environment, and both are removed afterwards. The steps are in [quickstart.md](./quickstart.md).
 
 | # | Question | If the answer is no |
 |---|---|---|
 | **1** | Can our own app release a waiting step in a personal, public repository? | Slack links to GitHub's button |
 | **2** | Can the workflow read who approved, with the comment that holds the fingerprint? | Look for another record on GitHub. Without one, as in 1 |
 | **3** | Can the spec merger pass the review rule, but only through a pull request? | User Story 2 is dropped |
+| **4** | Can a workflow wait for a button after a failed run, without changing that run? | The message links to GitHub, where the owner starts the run again |
+| **5** | Can the agent bot start a waiting request with the rights it has? | After Continue, the message links to GitHub, where the owner starts the request |
 
 I report the results and stop before writing code if any answer is no.
 
@@ -95,16 +119,21 @@ I report the results and stop before writing code if any answer is no.
 | **1** | main | This spec, plan and tasks | T3, because of `CLAUDE.md` and the constitution |
 | **2** | main | Results of the trial, bot, Publish bug, records command, spec checks | T3 |
 | **3** | tests | `approve-spec.yml` | T3 |
+| **4** | main | Messages about failed runs and `/stats`, together with phase 7 of spec 002 | T3 |
+| **5** | tests | `rerun.yml` | T3 |
+
+The temporary trial workflow needs two small pull requests in the test repository: one to add it, and one to remove it.
 
 ## Risks
 
 | Risk | Answer |
 |---|---|
-| Someone takes over the Slack account | Two-factor sign-in for Slack. The attacker can only answer requests that the owner started |
+| Someone takes over the Slack account | Two-factor sign-in for Slack. The attacker can answer waiting requests and the watcher's questions, but cannot write their text |
 | Someone gets the bot's key | The same limit: it answers waiting steps and cannot create content. The workflow still checks everything else |
 | GitHub changes the preview feature | The gate check stops every write. The owner switches back to GitHub's button |
 | The draft tries to attack the workflow | Read as data, refused if it contains anything but ordinary files, size limited |
-| Slack keeps the messages | They hold nothing that is not already public in the draft or pull request |
+| Slack keeps the messages | They hold only redacted text. An analysis is shown before it is public, so the channel is private and has only the owner and the bot |
+| Someone changes the files between watcher and bot | They need access to the owner's computer. The result can be a wrong message or a published draft, never an approval on GitHub |
 
 ## Complexity Tracking
 

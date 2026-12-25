@@ -33,6 +33,30 @@ owner starts ─► check for secrets ─► select evidence ─► propose caus
 
 **Scale/Scope**: one test case, one or two runs. The first real evidence has 229 KB per run
 
+## Change of 2026-12-26: automatic start and several failures
+
+```text
+failed run ─► watcher: table of FR-024, no AI ─► alert, or "known: F-001", or question to the owner
+                     │ 1 to 3 new failures, or the owner agreed
+                     ▼
+              overview ─► test 1: full analysis as today ─► test 2: same cause? ─► yes, quote checked: add, skip
+                                                                    └─ no or in doubt: full analysis
+```
+
+| File in `agents/root_cause/` | Job |
+|---|---|
+| `watch.py` (new) | Finds failed runs, downloads evidence, applies FR-024, starts the container, exchanges files with the Slack bot |
+| `group.py`, `prompts/group.md`, `prompts/same-cause.md` (new) | Overview, order, same cause. Each full analysis is the existing `analyse` |
+| `prompts/intermittent.md` (new) | Added to the instructions when a failed and a passed run differ in nothing |
+| `rules.py` | Without `flaky`; checks the quote of a "same cause" claim |
+| `draft.py`, `readable.py` | `alsoCases`, `intermittent`, `task.md` |
+| `stats.py` (new) | Calculates statistics from `run.jsonl` |
+
+- **Watcher and Slack bot are two programs.** They exchange files in one ignored folder, `agent-runs/inbox/`. The watcher has no Slack key; the bot has no Claude sign-in and no access to Docker.
+- **The model still gets no tools.** The watcher starts the agent; the model starts nothing.
+- **LangGraph's own trace is not used.** The run record already holds the steps, and also cost and tokens. LangSmith would send the analysis to another service (FR-021).
+- **`flaky` is removed** from `rules.py`, `prompts/propose.md` and `scripts/check-finding.ts`. No finding uses it.
+
 ## Constitution Check
 
 | Principle | How the design meets it | Result |
