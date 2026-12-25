@@ -4,23 +4,25 @@
 
 ## Summary
 
-`ai-test-flow-tests` becomes a Git submodule in the folder of the same name. It holds the tests, their helpers and the harness. This repository keeps everything that judges a run: which settings apply, how results are recorded, how secrets are masked and how the report is built. A test change therefore cannot loosen its own checks. After each merge in the test repository, a workflow lets the bot open or update one pull request here that moves the link.
+`ai-test-flow-tests` holds the specs, cases, tests, their helpers and our copy of the harness. This repository keeps everything that judges a run: which settings apply, how results are recorded, how secrets are masked, how the report is built, and which changes may come together. A test change therefore cannot loosen its own checks. Runs here download the newest `main` of the test repository, and the evidence names its commit.
+
+> **Changed on 2026-12-25.** The first version linked one commit as a submodule and let the bot open a pull request for each update. It was built and worked, and is now replaced: [decision 0005](../../decisions/0005-test-repository.md).
 
 ## Technical Context
 
-**Language/Version**: TypeScript on Node 24, run directly without a build
+**Language/Version**: TypeScript on Node 24, run directly without a build. Python 3.12, standard library only, for the check of case changes
 
-**Primary Dependencies**: in the test repository only: Playwright 1.63.0, iTestFlow-Harness 5.1.0, `allure-playwright` and `allure-js-commons` 3.13.0, `allure` 3.19.1. In this repository: none new
+**Primary Dependencies**: in the test repository only: Playwright 1.63.0, our harness (from iTestFlow-Harness 5.1.0), `allure-playwright` and `allure-js-commons` 3.13.0, `allure` 3.19.1. In this repository: none new
 
 **Storage**: files. The report is part of the evidence artifact of each run
 
-**Testing**: `node --test` for scripts; real Chatwoot runs for the moved test
+**Testing**: `node --test` and `unittest` for scripts; real Chatwoot runs for the moved test
 
 **Target Platform**: GitHub-hosted Ubuntu 24.04; the agent container for the harness
 
 **Project Type**: command line scripts, workflows and a Playwright project
 
-**Performance Goals**: link pull request open within five minutes after a merge
+**Performance Goals**: a test change needs one pull request
 
 **Constraints**: both repositories are public; pull request checks get no secrets
 
@@ -30,14 +32,14 @@
 
 | Principle | Design | Result |
 |---|---|---|
-| **I. A person decides** | The bot opens the link pull request, as the exception in `CLAUDE.md` allows. Only the owner merges, in both repositories | Pass |
+| **I. A person decides** | Only the owner merges, in both repositories. Expected results are approved apart from tests | Pass |
 | **II. Evidence before claims** | The moved test is proven again. The report must agree with the recorded outcomes | Pass |
-| **III. Spec first** | The spec was merged in #12 before this plan | Pass |
+| **III. Spec first** | The spec was merged in #12 before the first plan. Its change is merged before the new parts are built | Pass |
 | **IV. Test first** | Every refusal gets a test that is seen to fail first. No check in the moved test changes | Pass |
-| **V. Smallest change** | One new script, one shared action, one link workflow. No fork, no server | Pass |
-| **Limits: Python for new checks** | `build-report.ts` is TypeScript, because it uses the masking that Playwright's reporter loads | Exception, see below |
+| **V. Smallest change** | Two new scripts, one shared action. The link and its workflow are removed. The harness copy starts unchanged and is trimmed later | Pass |
+| **Limits: Python for new checks** | `check_case_changes.py` is Python. `build-report.ts` is TypeScript, because it uses the masking that Playwright's reporter loads. `traceability.ts` stays TypeScript for a change of paths | Two exceptions, see below |
 
-Checked again after the design: one exception.
+Checked again after the change: two exceptions.
 
 ## Project Structure
 
@@ -47,31 +49,34 @@ Checked again after the design: one exception.
 docs/features/003-test-repository/
 ├── spec.md, plan.md, research.md, data-model.md, quickstart.md, tasks.md
 ├── checklists/requirements.md
-└── contracts/build-report.md, link-update.md
+└── contracts/build-report.md
 ```
 
 ### Source Code
 
 ```text
 ai-test-flow (this repository)
-├── ai-test-flow-tests                       the link (submodule)
+├── ai-test-flow-tests/                      clone of the test repository, ignored by Git
 ├── playwright.config.ts                     takes the tests' settings, then sets its own rules
 ├── scripts/build-report.ts                  masks, builds and searches the report
 ├── scripts/traceability.ts                  calculated status, lost tests
+├── scripts/check_case_changes.py            case and test changes stay apart
 ├── scripts/collect-evidence.ts              records the commits of both repositories
 ├── .github/actions/test-chatwoot/action.yml start, test, evidence; used by both repositories
-├── .github/workflows/pr.yml                 uses the action and compares with main
+├── .github/workflows/pr.yml                 uses the action with the newest tests
 ├── policy/risk-tiers.json, risk-tiers-tests.json
 └── agent/as-bot.ts, open-pr.sh              can also work in the test repository
 
 ai-test-flow-tests
+├── specs/                                   specs and test cases
 ├── tests/, src/, resources/                 tests, page files, test data
+├── harness/                                 our copy of the harness, with its licence
 ├── playwright.config.ts                     settings for writing tests; no report
-├── .harness/                                harness settings and its release archive
-└── .github/workflows/checks.yml, update-link.yml
+├── .harness/                                harness settings
+└── .github/workflows/checks.yml
 ```
 
-**Structure Decision**: the test repository decides *how to test*, this one decides *what counts as a result*. `tests/` here is removed, because its only file moves.
+**Structure Decision**: the test repository says *what to test and how*, this one decides *what counts as a result* and which changes may come together.
 
 ## Order of pull requests
 
@@ -79,18 +84,20 @@ The guards run from `main`, and each repository needs something from the other, 
 
 | # | Repository | Author | Content |
 |---|---|---|---|
-| **1** | tests | Owner | Project, harness 5.1.0, health check |
-| **2** | main | Owner | Link, configuration, report, guards, shared action |
-| **3** | tests | Owner | Checks and link workflow. Before it: the `link-update` environment and the bot's key |
-| **4** | main | Bot, automatic | First link update; also the first trial of the workflow |
-| **5** | tests | Bot, started by the owner | The #10824 test with its proof |
-| **6** | main | Bot, automatic | Link update; TC-001 becomes automated |
-| **7** | main | Owner | Status lines removed, decision record, README |
+| **1-4** | both | Owner, bot | Done: project, report, checks, first link update |
+| **5** | main | Owner | This change of the spec, and decision 0005 |
+| **6** | tests | Owner | `specs/`, without status lines. The last link pull request it causes is closed |
+| **7** | main | Owner | Link and `specs/` removed, new paths, check for case changes, risk tiers |
+| **8** | tests | Owner | Checks use the new rules, `update-link.yml` removed. Then the owner deletes the environment `link-update` |
+| **9** | tests | Owner | Our copy of the harness instead of the archive |
+| **10** | tests | Bot, started by the owner | The #10824 test with its proof; TC-001 becomes automated |
+| **11** | main | Owner | README, technical debt, converge |
 
-Until step 7 the old status lines stay in the file but are ignored. Removing them earlier would fail the guard that still runs from `main`.
+PR 7 must come before the first test: the guards that check it still run from the old `main`, which would not find the case of a new test.
 
 ## Complexity Tracking
 
 | Exception | Why needed | Simpler alternative rejected because |
 |---|---|---|
 | New check in TypeScript instead of Python | It must mask exactly what the outcome reporter masks, and that code is TypeScript | A Python copy would be a second masking to keep equal, and a difference between them could leak a secret |
+| `traceability.ts` stays TypeScript | Only its paths change. It moves to Python in M1b, together with the scripts that share its reader | Moving it now would mix a rewrite of a guard with a change of what it guards |

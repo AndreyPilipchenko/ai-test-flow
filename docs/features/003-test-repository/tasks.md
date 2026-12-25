@@ -4,7 +4,7 @@
 
 **Tests**: required, and seen to fail first (constitution IV).
 
-**Format**: `[ID] [P?] [Story?] Description`. [P] means it can be done in parallel. "PR 1" to "PR 7" are the pull requests in plan.md. Paths that start with `ai-test-flow-tests/` are in the test repository.
+**Format**: `[ID] [P?] [Story?] Description`. [P] means it can be done in parallel. "PR 1" to "PR 11" are the pull requests in plan.md. Paths that start with `ai-test-flow-tests/` are in the test repository.
 
 ## Phase 1: Setup
 
@@ -50,49 +50,69 @@
 
 **Checkpoint**: each row of quickstart 9 is rejected.
 
-## Phase 5: User Story 3 - Automatic link update (P2)
+## Phase 5: Automatic link update (replaced by Phase 6)
+
+> Built on 2026-12-25 and replaced the same day. It worked when started by hand (#15); an update started by a merge was not seen to succeed.
 
 **Goal**: the link pull request appears after each merge.
 
-**Independent test**: quickstart rows 7 and 8.
+- [x] T017 [US3] (PR 3) Ask the owner, then create the environment `link-update` for `main` only. The owner enters the bot's number and key
+- [x] T018 [US3] (PR 3) Write `ai-test-flow-tests/.github/workflows/update-link.yml`
+- [x] T019 [US3] (PR 3) Write `ai-test-flow-tests/.github/workflows/checks.yml`: risk tier, types, lost or unknown cases, and the tests against Chatwoot with the shared action
+- [x] T020 [US3] (PR 3, 4) Merge and watch the first link update. Then require the checks on `main` of the test repository
 
-- [ ] T017 [US3] (PR 3) Ask the owner, then create the environment `link-update` for `main` only. The owner enters the bot's number and key
-- [ ] T018 [US3] (PR 3) Write `ai-test-flow-tests/.github/workflows/update-link.yml` as in `contracts/link-update.md`, following the "Link update" rules of `data-model.md`
-- [ ] T019 [US3] (PR 3) Write `ai-test-flow-tests/.github/workflows/checks.yml`: risk tier, types, lost or unknown cases, and the tests against Chatwoot with the shared action
-- [ ] T020 [US3] (PR 3, 4) Merge and watch the first link update. Then require the checks on `main` of the test repository
+**Checkpoint**: the bot opened PR 4, and its checks started by themselves.
 
-**Checkpoint**: PR 4 opened by itself, with its checks started.
+## Phase 6: User Story 3 - One repository for cases and tests (P1)
 
-## Phase 6: User Story 1 - The first test, trusted (P1)
+**Goal**: one pull request is enough for a test change, and a case never changes together with its test.
+
+**Independent test**: quickstart rows 7 to 9.
+
+- [ ] T029 [US3] (PR 5) Change this spec and its plan, write `docs/decisions/0005-test-repository.md`, update `CLAUDE.md` and the constitution. Merging approves it
+- [ ] T030 [US3] (PR 6) Copy `specs/` to `ai-test-flow-tests/specs/`; remove the status lines from `test-cases.md` and their description from `README.md`. Close the link pull request that follows
+- [ ] T031 [US3] (PR 7) Write failing tests, then `scripts/check_case_changes.py` as in "Case change" of `data-model.md`; run its tests in `.github/workflows/pr.yml`
+- [ ] T032 [US3] (PR 7) Test, then read specs from `ai-test-flow-tests/specs/` in `scripts/traceability.ts`, and fail if there are none; correct the messages about the submodule there and in `scripts/collect-evidence.ts`
+- [ ] T033 [US3] (PR 7) Remove the submodule, `.gitmodules` and `specs/`; ignore the folder; download the test repository in `.github/workflows/pr.yml` and `agent/open-pr.sh`; make a crash of the risk tier step visible
+- [ ] T034 [US3] (PR 7) Test, then set the risk tiers: `specs/**` T1 and `harness/**` T3 in `policy/risk-tiers-tests.json`; remove both old entries from `policy/risk-tiers.json`
+- [ ] T035 [US3] (PR 8) Use the new check and the base branch's own specs in `ai-test-flow-tests/.github/workflows/checks.yml`; delete `update-link.yml`. The owner deletes the environment `link-update` and the branch `bot/update-tests-link`
+- [ ] T036 [US3] (PR 8) Run quickstart rows 7 to 9, including a trial pull request that must be blocked
+
+**Checkpoint**: a case and a test cannot change together, and no key is left in the test repository.
+
+## Phase 7: Our own harness
+
+- [ ] T037 (PR 9) Try the unpacked release in `ai-test-flow-tests/harness/` as `file:harness`. Its own tests, `setup` and `check` must give the same result as the archive. Stop and report if it needs more than small fixes
+- [ ] T038 (PR 9) Replace the archive in `ai-test-flow-tests/package.json`, keep the licence, note the release and its checksum, and update `CLAUDE.md`, `AGENTS.md` and `README.md` there
+
+**Checkpoint**: the harness runs from our copy, and the archive is gone.
+
+## Phase 8: User Story 1 - The first test, trusted (P1)
 
 **Goal**: the #10824 test in its new home, proven.
 
 **Independent test**: quickstart rows 1 to 4.
 
-- [ ] T021 [US1] (PR 5) Move the test, its page files and data to `ai-test-flow-tests/tests/`, `src/` and `resources/`. Add `@TC-001`, keep every check, keep only the helpers in use
-- [ ] T022 [US1] (PR 5) Run quickstart rows 1 to 4 on the moved test and save the results for the pull request text
-- [ ] T023 [US1] (PR 5) Let the bot work in the test repository in `agent/as-bot.ts` and `agent/open-pr.sh`; add a case to `agent/open-pr.test.ts` if it exists, otherwise to the script tests. The script change itself belongs to PR 2
-- [ ] T024 [US1] (PR 5, 6) The owner starts the bot pull request, merges it, and merges the link update
+- [ ] T021 [US1] (PR 10) Move the test, its page files and data to `ai-test-flow-tests/tests/`, `src/` and `resources/`. Add `@TC-001`, keep every check, keep only the helpers in use
+- [ ] T022 [US1] (PR 10) Run quickstart rows 1 to 4 on the moved test and save the results for the pull request text
+- [ ] T023 [US1] (PR 10) Let the bot work in the test repository in `agent/as-bot.ts` and `agent/open-pr.sh`; add a case to `agent/open-pr.test.ts` if it exists, otherwise to the script tests. The script change itself belongs to PR 2
+- [ ] T024 [US1] (PR 10) The owner starts the bot pull request and merges it
 
 **Checkpoint**: TC-001 is automated on `main`, with a report.
 
-## Phase 7: Finish
+## Phase 9: Finish
 
-- [ ] T025 [P] (PR 7) Remove the status lines from `specs/SPEC-001-transcript-privacy/test-cases.md` and their description from `specs/README.md`
-- [ ] T026 [P] (PR 7) Write `docs/decisions/0005-test-repository.md` with the harness result, its cost and the reasons against a fork
-- [ ] T027 [P] (PR 7) Update `README.md` and `docs/technical-debt.md`
-- [ ] T028 (PR 7) Run the rest of quickstart.md, then `/speckit-converge`
+- T025 is part of T030, and T026 of T029
+- [ ] T027 [P] (PR 11) Update `README.md` and `docs/technical-debt.md`
+- [ ] T028 (PR 11) Run the rest of quickstart.md, then `/speckit-converge`
 
 ## Dependencies
 
-- PR 1 → PR 2 → PR 3 → PR 4 → PR 5 → PR 6 → PR 7
-- US1 has the highest value but comes last: its proof needs the run (Phase 2), its report needs US2, and its link update needs US3 and US4.
+- PR 1 to PR 11 in this order. Each repository's checks use the other's `main`.
+- PR 7 comes before the first test, or the old guards would reject it.
+- US1 has the highest value but comes last: its proof needs the run (Phase 2), its report needs US2, and its case must be in its final place (US3).
 
 ## Parallel work
 
-- Phases 3 and 4 touch different scripts and can be done side by side after Phase 2.
-- T025, T026 and T027 are independent.
-
-## Strategy
-
-The smallest useful result is Phases 1 to 4 plus US1, with the link updated by hand. US3 then removes the hand work. If the bot's key is not wanted in the end, US3 can be left out without changing the rest.
+- Phases 3 and 4 touched different scripts. From Phase 6 on, the pull requests depend on each other.
+- Within PR 7, T031, T032 and T034 are independent.

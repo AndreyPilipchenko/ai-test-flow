@@ -4,13 +4,13 @@
 
 **Created**: 2026-12-25
 
-**Status**: Draft. Approved when the owner merges the pull request that contains it.
+**Status**: Approved in #12. Changed on 2026-12-25: specs and cases move too, the link is removed, and the harness becomes our own copy. The change is approved when the owner merges the pull request that contains it. Reasons: [decision 0005](../../decisions/0005-test-repository.md).
 
 **Input**: "Automated Chatwoot tests, the test harness and the Allure report live in the separate public repository ai-test-flow-tests. ai-test-flow links one exact commit of it, and a pull request that updates the link is opened as soon as a pull request with tests is merged there. Secrets are masked in the raw report data before the report is built, and a report that cannot be masked is deleted. Whether a case is automated is calculated from the tests instead of written by hand. The existing test for bug #10824 moves there with every check kept and is proven again on the fixed version, the buggy version and altered emails."
 
-**Why**: the test harness brings its own rules, tools and dependencies. In its own repository it can improve the tests without touching specs, agents or bug approval. The link keeps the two together: every result can still be traced to the exact test code that produced it.
+**Why**: the test harness brings its own rules, tools and dependencies. In its own repository, next to the specs, cases and tests, it can be changed and improved without touching agents, bug approval or the rules that judge a run. Every result still names the exact test code that produced it.
 
-**Words used here**: the *main repository* is `ai-test-flow`. The *test repository* is `ai-test-flow-tests`. The *link* is the one commit of the test repository that the main repository uses.
+**Words used here**: the *main repository* is `ai-test-flow`. The *test repository* is `ai-test-flow-tests`.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -48,20 +48,21 @@ After a run, the owner opens a report with the steps, results and failure detail
 
 ---
 
-### User Story 3 - Get the link update prepared automatically (Priority: P2)
+### User Story 3 - Change a test or a case in one repository (Priority: P1)
 
-The owner merges a change in the test repository. The merge itself starts the update, and within minutes the bot opens a pull request in the main repository that moves the link. The owner reviews the result and merges it.
+The owner merges a test change in the test repository, and nothing else is needed: the next run in the main repository uses it. When an expected result changes, the owner first approves the case and then, separately, the test.
 
-**Why this priority**: it removes routine work. The link could also be updated by hand.
+**Why this priority**: a second pull request for every test change is routine work without a decision. Approving a case and its test together would let a test change quietly redefine what it proves.
 
-**Independent Test**: merge a small change in the test repository and measure the time until the pull request appears.
+**Independent Test**: merge a small test change and start a run in the main repository. Then open one pull request that changes a case and its test together.
 
 **Acceptance Scenarios**:
 
-1. **Given** a merged change in the test repository, **When** five minutes have passed, **Then** one open pull request moves the link to that commit.
-2. **Given** that pull request, **When** its checks run, **Then** the linked tests run against Chatwoot, and the result is visible before the merge.
-3. **Given** a pull request in the test repository that is open or closed without a merge, **When** it changes, **Then** the link and its pull request stay as they are.
-4. **Given** a link update that failed, **When** the owner starts it again by hand, **Then** the pull request appears, and no second one is created.
+1. **Given** a merged change in the test repository, **When** the next run starts in the main repository, **Then** it uses that change, and its evidence names the commit.
+2. **Given** a pull request that changes a case and a test, **When** the checks run, **Then** they fail and name the files that do not belong in it.
+3. **Given** a pull request that changes only a case, **When** the checks run, **Then** they pass and list the tests that name the case.
+4. **Given** a pull request that removes a case and its test, **When** the checks run, **Then** they pass, unless a finding still names the case.
+5. **Given** a pull request that changes a case, a test and the harness, **When** the checks run, **Then** it is still rejected, because the harness has no part in this check.
 
 ---
 
@@ -69,15 +70,15 @@ The owner merges a change in the test repository. The merge itself starts the up
 
 The owner adds or removes a test. The project works out by itself which test cases are automated and which are only planned.
 
-**Why this priority**: without it, every link update that adds a test fails, because someone must first edit a status line by hand.
+**Why this priority**: without it, someone must edit a status line by hand for every new test, and the harness cannot read the case file.
 
 **Independent Test**: add, remove and rename a test, and compare the calculated status each time.
 
 **Acceptance Scenarios**:
 
-1. **Given** a case with a linked test, **When** the status is calculated, **Then** the case is shown as automated.
+1. **Given** a case with a test, **When** the status is calculated, **Then** the case is shown as automated.
 2. **Given** a case without a test, **When** the status is calculated, **Then** it is shown as planned, and this alone is not an error.
-3. **Given** a pull request after which an automated case has no test, **When** the checks run, **Then** they fail and name the case, unless the same pull request also removes the case.
+3. **Given** a pull request in the test repository after which an automated case has no test, **When** the checks run, **Then** they fail and name the case, unless the same pull request also removes the case.
 4. **Given** an automated case, **When** the test run gives no result for it, **Then** the checks fail.
 5. **Given** an approved test case file, **When** the harness reads it, **Then** it accepts the file as it is, without a changed copy.
 
@@ -85,16 +86,16 @@ The owner adds or removes a test. The project works out by itself which test cas
 
 ### Edge Cases
 
-- **A test names a case that does not exist:** the checks of the link update fail and name it.
-- **Several changes are merged quickly, or while a link update is open:** the same pull request moves on to the newest commit. There is never a second one, and the link never moves back to an older commit.
-- **The link already points to the newest commit:** no pull request is opened.
-- **The update cannot be made,** for example because access was refused: the run fails visibly in the test repository, and the previous link stays in use.
-- **A test or a pull request tries to read the bot's key:** it cannot. The key is available only to the update that runs after a merge.
-- **The linked tests fail against Chatwoot:** the link is not updated until the owner decides. The previous link keeps working.
-- **The linked commit cannot be downloaded:** the checks fail with a clear reason. They never pass with zero tests.
+- **A test names a case that does not exist:** the checks of its pull request fail and name it.
+- **A new criterion:** the spec and its case arrive in the same pull request, the test in a later one.
+- **A case changed, but its test has not followed yet:** the test still checks the old expectation. The case's pull request lists it, so that the owner knows what comes next.
+- **The test repository cannot be downloaded:** the checks fail with a clear reason. They never pass with zero tests.
+- **A test change breaks a run in the main repository:** it already ran against Chatwoot before its merge. The evidence of both runs names the commits to compare.
+- **An old result must be repeated:** its evidence names both commits, and these are checked out.
 - **A run is stopped halfway:** unmasked report data is not published.
 - **The masking removes something the reader needs,** such as the private address in bug #10824: made-up addresses stay visible, because they are the evidence.
-- **A test change tries to weaken masking or the way results are decided:** the review shows it at the highest risk level.
+- **A test change tries to weaken masking or the way results are decided:** their code lives in the main repository, so it cannot edit them. A hostile test could still try to disturb them while it runs; the owner's review is the protection.
+- **A pull request changes the workflow that starts the checks:** GitHub runs the changed workflow, so it could leave a check out. The checks cannot prevent this. Such a change is at the highest risk level, and the owner reads it before merging.
 - **The harness suggests changing the rules of the main repository:** it cannot. It works only in the test repository.
 
 ## Requirements *(mandatory)*
@@ -103,13 +104,13 @@ The owner adds or removes a test. The project works out by itself which test cas
 
 **Two repositories**
 
-- **FR-001**: Automated Chatwoot tests, their helper code, and the harness MUST live in the test repository. Specs, test cases, findings, agents, bug approval and the Chatwoot setup MUST stay in the main repository.
-- **FR-002**: The main repository MUST use exactly one named commit of the test repository, never "the newest".
+- **FR-001**: Chatwoot specs, test cases, automated tests, their helper code and the harness MUST live in the test repository. Findings, agents, bug approval, the Chatwoot setup and the rules that judge a run MUST stay in the main repository.
+- **FR-002**: Each run in the main repository MUST use the newest commit of the test repository's main branch at its start. Nothing in the main repository needs to change for that.
 - **FR-003**: Every evidence record MUST name the commits of both repositories that produced it.
 - **FR-004**: Changes to the test repository MUST reach its main branch only through a pull request merged by the owner.
 - **FR-005**: A pull request in the test repository MUST show the result of its tests against Chatwoot before it is merged.
 - **FR-006**: Checks on pull requests in either repository MUST NOT need or receive stored secrets.
-- **FR-007**: The harness MUST stay at one fixed version, checked against its published checksum, until the owner approves another.
+- **FR-007**: The harness MUST be our own copy in the test repository. It MUST name the release it came from with its checksum, and keep the original licence. Nothing from outside may change it. Changes to it MUST come in their own pull request, at the highest risk level. The owner's review ensures this; no check does.
 
 **Moved test**
 
@@ -126,25 +127,25 @@ The owner adds or removes a test. The project works out by itself which test cas
 - **FR-015**: Videos MUST NOT be recorded. Pictures may be taken only after a failure, and never of a page where a password is entered.
 - **FR-016**: The report MUST NOT decide pass or fail. Its results MUST agree with the recorded outcomes of the same run.
 
-**Link update**
+**Changing cases and tests**
 
-- **FR-017**: A change on the test repository's main branch MUST start the link update at once. The pull request MUST be open within five minutes, without a person starting it.
-- **FR-018**: That pull request MUST change only the link, and only the owner may merge it.
-- **FR-019**: At most one link update MUST be open at a time, and it MUST point to the newest commit of the test repository's main branch.
-- **FR-020**: The bot's key MUST be available only to the link update after a merge. That step MUST NOT run tests or any other code from the merged change except the update itself.
-- **FR-021**: The access used for the update MUST be limited to the main repository, to branches and pull requests, and MUST end with the update.
-- **FR-022**: The owner MUST be able to start the update again by hand.
+- **FR-017**: A merged change in the test repository MUST NOT need a pull request in the main repository.
+- **FR-018**: A pull request that adds, changes or removes a spec or a case MUST NOT add or change any file outside the specs. It may delete files, so that a case can be removed together with its test.
+- **FR-019**: Its checks MUST list the changed case files and the tests that name their cases.
+- **FR-020**: The check for FR-018 and all rules that judge a pull request MUST come from the main branch of the main repository, so that a change to tests or the harness cannot weaken them. Only the workflow that starts them stays in the test repository, at the highest risk level.
+- **FR-021**: The test repository MUST NOT hold a key that can change the main repository.
+- **FR-022**: Checks and runs MUST fail if the test repository cannot be downloaded or contains no specs.
 
 **Case status**
 
-- **FR-023**: Whether a case is automated MUST be calculated from the linked tests. Handwritten status lines MUST be removed.
+- **FR-023**: Whether a case is automated MUST be calculated from the tests. Handwritten status lines MUST be removed.
 - **FR-024**: The checks MUST fail when a case loses its only test, unless the case is removed in the same pull request.
 - **FR-025**: The checks MUST fail when a test names an unknown case, when a test names no case, and when an automated case has no result.
 
 ### Key Entities
 
-- **Link**: the exact commit of the test repository in use.
-- **Link update**: the pull request that moves the link to a newer commit.
+- **Case change**: a pull request that touches a spec or its cases, and otherwise only deletes files.
+- **Our harness**: the copy in the test repository, with a note of the release it came from.
 - **Report data**: what the tests record during a run. It may hold secrets until it is masked.
 - **Report**: the readable result, built only from masked data.
 - **Case status**: automated or planned, calculated from the tests.
@@ -156,19 +157,21 @@ The owner adds or removes a test. The project works out by itself which test cas
 - **SC-001**: The moved test passes 2 of 2 runs on the fixed version and fails for the expected reason on the buggy version. Every altered email is caught at the matching check.
 - **SC-002**: None of the planted secrets is found in the finished report or in anything packed inside it. The same search finds them in the unmasked data, which proves that the search works.
 - **SC-003**: In a trial where masking fails on purpose, nothing is published.
-- **SC-004**: After a merge in the test repository, the owner needs no more than one review and one merge to use the change in the main repository.
-- **SC-005**: In three trial merges, two of them shortly after each other, a single open pull request points to the newest commit within five minutes each time. A pull request in the test repository cannot read the bot's key.
+- **SC-004**: After a merge in the test repository, the owner needs no further step to use the change in the main repository.
+- **SC-005**: In a trial, a pull request that changes a case and a test cannot be merged without the owner's bypass. One that changes only a case, and one that removes a case with its test, pass. The bot's key is no longer in the test repository.
 - **SC-006**: From any result, a reviewer can find the exact test code and Chatwoot version in under one minute.
-- **SC-007**: Each of these is rejected in a trial: a removed test, an unknown case number, a test without a case number, a missing result, and a link that cannot be downloaded.
+- **SC-007**: Each of these is rejected in a trial: a removed test, an unknown case number, a test without a case number, a missing result, a removed case that a finding still names, and a test repository that cannot be downloaded.
 
 ## Assumptions
 
 - The test repository is public and exists since 2026-12-25, with the same rules on its main branch as the main repository. The owner adds it to the bot's access.
-- The merge starts the update through GitHub's own events, so no server is needed. Dependabot was considered and rejected by the owner, because it checks on a schedule instead of reacting to a merge.
-- The owner stores the bot's key in the test repository, where only its main branch can use it. The key can act wherever the bot is installed, but the bot cannot merge into a main branch.
+- Two approvals for a changed expectation are wanted: first what is expected, then how it is tested.
+- The harness release 5.1.0 is MIT licensed, so it may be copied and changed if its licence stays with it.
+- Parts of the harness that are not needed, such as Jira and database support, are removed later in small steps.
+- The planned exchange of test cases with Azure DevOps keeps its code in the main repository and is started from the test repository. It gets its own spec.
 - The report is made with Allure. It is kept with the evidence of each run, not on a public website.
 - The masking follows the approach of the owner's Dotnet-Playwright-Harness, which masks browser traces. That project has no Allure masking, so this part is new and unproven.
 - Masking finds known secrets and typical secret fields. An unknown secret in an unlabelled place can still be missed. This limit is already recorded as TD-001.
 - All test data is made up, so names, messages and email addresses may stay visible.
 - The harness costs about 7 US dollars for a small case, which is above the limit set in M0. The owner accepts this for the quality of the tests.
-- Out of scope: new test cases, a published report website, test history over time, sending results to Azure DevOps, a fork of the harness, and scheduled test runs.
+- Out of scope: new test cases, a published report website, test history over time, sending cases or results to Azure DevOps, a tool that takes over new harness releases, and scheduled test runs.

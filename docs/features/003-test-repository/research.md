@@ -1,5 +1,7 @@
 # Research: Test repository
 
+> **Changed on 2026-12-25:** the rows about the submodule, the link update and the harness archive describe the first design. It worked, but is replaced; see [decision 0005](../../decisions/0005-test-repository.md).
+
 Tried on 2026-12-25 in a container without real secrets, with Playwright 1.63.0, `allure-playwright` 3.13.0 and `allure` 3.19.1.
 
 | Question | Decision | Why | Rejected |
@@ -30,9 +32,11 @@ Tried on 2026-12-25 in a container without real secrets, with Playwright 1.63.0,
 - It reads our test case file once the status lines are gone. With them it stops at line 17.
 - Its tag rule gives a warning for `@TC-001`, not an error.
 
+- Its code without dependencies, images and archive is about 2 MB. Writing tests loads about 90 of its files, 24 of them for Azure DevOps and Jira and 9 for databases, so these parts cannot simply be deleted.
+- It had 10 releases between 2026-11-21 and 2026-12-22, one of them a new major version.
+
 ## Known limits
 
 - Masking finds known secrets and typical secret fields (TD-001).
 - The tests run in the same process group as the reporter. A hostile test could still try to disturb it. The owner's review of each test change is the protection.
-- The bot's key can act in every repository where the bot is installed, although the token made from it is limited. It cannot merge into `main`.
-- **Not tried yet:** the link workflow, the harness's own verification with this project layout, and Allure with more than two tests.
+- **Not tried yet:** our own copy of the harness in a linked folder, the harness's own verification with this project layout, and Allure with more than two tests.
