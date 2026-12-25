@@ -4,11 +4,18 @@
 |---|---|
 | **Status** | closed |
 | **Leading cause** | Product defect, confirmed |
-| **Test case** | TC-001, for AC-1, AC-2 of SPEC-001 |
+| **Test case** | [TC-001](evidence/test-cases.md) of [SPEC-001: Conversation transcripts keep agent addresses private](evidence/spec.md) |
 | **Fails on** | v4.20.0 |
 | **Passes on** | v4.20.3 |
 | **Application after the test** | healthy |
 | **More** | [Bug text](bug.md), [Filed](receipts/file.json), [Closed](receipts/close.json), [Prevention](prevention.md) |
+
+## What should be true
+
+The acceptance criteria (AC) that this finding is about:
+
+- [AC-1](evidence/spec.md?plain=1#L11): The transcript email does not contain the agent's sign-in address anywhere: headers, HTML or text.
+- [AC-2](evidence/spec.md?plain=1#L12): Each agent reply in the transcript shows the inbox's support address as its sender.
 
 ## What the test reported
 
@@ -23,7 +30,7 @@ Received: "agent.a.private@staff.example.test"
 
 ## Cause 1: Product defect, confirmed
 
-In Chatwoot v4.20.0 the transcript email shows the agent's private sign-in address as the sender of the agent's reply, instead of the inbox's support address. This breaks AC-2 and also AC-1; the same test passes on v4.20.3, so the defect appears to be fixed there.
+In Chatwoot v4.20.0 the transcript email shows the agent's private sign-in address as the sender of the agent's reply, instead of the inbox's support address. This breaks [AC-2](evidence/spec.md?plain=1#L12) and also [AC-1](evidence/spec.md?plain=1#L11); the same test passes on v4.20.3, so the defect appears to be fixed there.
 
 **Why it is confirmed:** The same test passed on v4.20.3, and failed on v4.20.0
 
@@ -81,7 +88,7 @@ Email sent from Agent A from Support A <support@account-a.example.test>
 
 - The raw transcript email is not in the evidence, so the address in its body is known only from the test's received value.
 - The test code that reads the sender address from the email is not shown.
-- The AC-1 check itself is not shown as failed; the AC-1 breach is inferred from the AC-2 failure.
+- The [AC-1](evidence/spec.md?plain=1#L11) check itself is not shown as failed; the [AC-1](evidence/spec.md?plain=1#L11) breach is inferred from the [AC-2](evidence/spec.md?plain=1#L12) failure.
 - The fix in v4.20.3 is inferred from one passing run, with no changelog or code change shown.
 - The quoted worker log line shows the support address as the email's own sender, so it does not directly support the claim.
 

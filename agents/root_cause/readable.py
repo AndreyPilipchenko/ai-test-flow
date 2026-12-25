@@ -28,12 +28,29 @@ def link(quote: dict) -> str:
     return f"[{quote['file']}, line {quote['line']}](evidence/{quote['file']}{view}#L{quote['line']})"
 
 
+def read_criteria(folder: Path) -> dict[str, tuple[int, str]]:
+    """Line and text of each criterion in the spec as it was tested."""
+    spec = folder / "evidence" / "spec.md"
+    lines = spec.read_text(encoding="utf-8").split("\n") if spec.is_file() else []
+    found = ((number, re.match(r"- \*\*(AC-\d+):\*\* (.+)", line)) for number, line in enumerate(lines, 1))
+    return {match[1]: (number, match[2]) for number, match in found if match}
+
+
+def linked(text: str, criteria: dict[str, tuple[int, str]]) -> str:
+    """Safe text in which each known criterion leads to its line in the spec."""
+
+    def to_link(match: re.Match) -> str:
+        return f"[{match[0]}](evidence/spec.md?plain=1#L{criteria[match[0]][0]})" if match[0] in criteria else match[0]
+
+    return re.sub(r"\bAC-\d+\b", to_link, plain(text))
+
+
 def quotes(title: str, items: list[dict]) -> list[str]:
     return [f"**{title}**", *(f"{link(item)}\n\n{block(item['quote'])}" for item in items)] if items else []
 
 
-def cause_parts(number: int, cause: dict) -> list[str]:
-    parts = [f"## Cause {number}: {name(cause)}", plain(cause["summary"])]
+def cause_parts(number: int, cause: dict, criteria: dict) -> list[str]:
+    parts = [f"## Cause {number}: {name(cause)}", linked(cause["summary"], criteria)]
     if "proof" in cause:
         parts += [f"**Why it is confirmed:** {plain(cause['proof']['check'])}", *quotes("Proof", cause["proof"]["evidence"])]
     if "whyProbable" in cause:
@@ -54,11 +71,18 @@ def text(folder: Path) -> str:
     tests = json.loads(results.read_text(encoding="utf-8"))["tests"] if results.is_file() else []
     test = next((test for test in tests if test["id"] == finding["case"]), {"title": finding["case"], "errors": []})
     files = [("Bug text", "bug.md"), ("Filed", "receipts/file.json"), ("Closed", "receipts/close.json"), ("Prevention", "prevention.md")]
+    criteria = read_criteria(folder)
+    case, spec = finding["case"], finding["spec"]
+    if (folder / "evidence" / "test-cases.md").is_file():
+        case = f"[{case}](evidence/test-cases.md)"
+    if (folder / "evidence" / "spec.md").is_file():
+        heading = (folder / "evidence" / "spec.md").read_text(encoding="utf-8").split("\n")[0]
+        spec = f"[{plain(heading.removeprefix('# '))}](evidence/spec.md)"
     healthy = (finding.get("application") or {}).get("healthy")
     rows = [
         ("Status", finding["status"]),
         ("Leading cause", name(finding["causes"][0])),
-        ("Test case", f"{finding['case']}, for {', '.join(finding['criteria'])} of {finding['spec']}"),
+        ("Test case", f"{case} of {spec}"),
         ("Fails on", finding.get("affectedVersion")),
         ("Passes on", finding.get("fixedVersion")),
         ("Application after the test", HEALTH.get(healthy, "not known")),
@@ -69,12 +93,14 @@ def text(folder: Path) -> str:
         f"# {finding['id']}: {plain(test['title'].removeprefix(finding['case'] + ': '))}",
         "\n".join(["| | |", "|---|---|", *(f"| **{label}** | {value} |" for label, value in rows if value)]),
     ]
+    broken = [linked(id, criteria) + (f": {plain(criteria[id][1])}" if id in criteria else "") for id in finding["criteria"]]
+    parts += ["## What should be true", "The acceptance criteria (AC) that this finding is about:", "\n".join(f"- {line}" for line in broken)]
     if test["errors"]:
         parts += ["## What the test reported", *(block(error) for error in test["errors"])]
     for number, cause in enumerate(finding["causes"], 1):
-        parts += cause_parts(number, cause)
+        parts += cause_parts(number, cause, criteria)
     if finding["doubts"]:
-        parts += ["## Doubts from the review", "\n".join(f"- {plain(doubt)}" for doubt in finding["doubts"])]
+        parts += ["## Doubts from the review", "\n".join(f"- {linked(doubt, criteria)}" for doubt in finding["doubts"])]
     if finding["notRead"]:
         unread = "\n".join(f"- {file}: {count}" for file, count in finding["notRead"].items())
         parts += ["## Lines the AI did not read", f"<details><summary>{sum(finding['notRead'].values())} lines</summary>\n\n{unread}\n\n</details>"]

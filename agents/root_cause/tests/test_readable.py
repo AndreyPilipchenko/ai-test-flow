@@ -59,6 +59,22 @@ class ReadableTest(unittest.TestCase):
         self.assertIn("Received: 5", text)
         self.assertNotIn("other error", text)
 
+    def test_explains_and_links_the_case_spec_and_criteria(self):
+        spec = "# SPEC-001: Privacy\n\n- **AC-1:** No *private* address\n- **AC-2:** Not covered here\n"
+        (self.folder / "evidence" / "spec.md").write_text(spec)
+        (self.folder / "evidence" / "test-cases.md").write_text("cases")
+        self.finding["causes"][0]["summary"] = "Breaks AC-1, not AC-2"
+        text = self.text()
+        self.assertIn("[TC-001](evidence/test-cases.md) of [SPEC-001: Privacy](evidence/spec.md)", text)
+        self.assertIn("- [AC-1](evidence/spec.md?plain=1#L3): No \\*private\\* address\n", text)
+        self.assertNotIn("Not covered here", text)
+        self.assertIn("Breaks [AC-1](evidence/spec.md?plain=1#L3), not [AC-2](evidence/spec.md?plain=1#L4)", text)
+
+    def test_without_the_spec_there_are_names_but_no_links(self):
+        text = self.text()
+        self.assertIn("| **Test case** | TC-001 of SPEC-001 |", text)
+        self.assertIn("- AC-1\n", text)
+
     def test_committed_findings_are_up_to_date_and_their_links_lead_to_the_quote(self):
         for path in FINDINGS.glob("F-*/finding.json"):
             folder = path.parent
