@@ -14,20 +14,63 @@ Every step should be traceable, and a person decides three things: the spec, the
 
 The company in the scenario is fictional. The application under test is real: [Chatwoot](https://github.com/chatwoot/chatwoot) Community Edition.
 
-## The first bug, step by step
+## How it works
 
-[Chatwoot #10824](https://github.com/chatwoot/chatwoot/issues/10824): an emailed transcript shows the agent's private sign-in address. The bug was already public and fixed, so this shows the process, not a new discovery.
-
-| Step | Who decides | Result |
+| Step | What happens | Who decides |
 |---|---|---|
-| **Spec and case** | A person approves | SPEC-001 and TC-001 in the [test repository](https://github.com/AndreyPilipchenko/ai-test-flow-tests) |
-| **Test** | Playwright | [Failed on v4.20.0](https://github.com/AndreyPilipchenko/ai-test-flow-tests/actions/runs/51832265544), [passed on v4.20.3](https://github.com/AndreyPilipchenko/ai-test-flow-tests/actions/runs/51832255100) |
-| **Root cause** | An AI agent proposes, code checks its quotes, a person reviews | [Finding F-001](findings/F-001/bug.md) |
-| **Bug** | A person approves the exact text | [Receipt](findings/F-001/receipts/file.json) |
-| **Closing** | A person approves, after the passed test | [Receipt](findings/F-001/receipts/close.json) |
-| **Prevention** | A person decides on each suggestion | [Note](findings/F-001/prevention.md) |
+| **1. Spec and cases** | A spec lists what must be true, as numbered criteria (`AC-1`). Test cases (`TC-001`) say how to check them. Both change only in their own pull request, apart from tests | A person approves by merging |
+| **2. Test** | An AI writes a Playwright test for one approved case. The test records a fingerprint of the case. If the case changes later, the test is shown as outdated | A person reviews and merges |
+| **3. Run** | The owner starts the tests against a fresh Chatwoot with made-up data. The run keeps its results, logs and a report, with known secrets masked | Playwright decides pass or fail, never AI |
+| **4. Root cause** | An AI agent proposes causes, with exact quotes from the evidence. Code checks that each quote exists. A second AI request tries to disprove the leading cause | A person reviews the finding |
+| **5. Bug** | A workflow shows the exact bug text and waits. Only after the approval does it write to Azure DevOps, once, and store a receipt | A person approves |
+| **6. Retest and close** | The same test runs on the fixed version. The bug can be closed only with a run that passed and used the current case | A person approves |
+| **7. Prevention** | A note says what catches the bug from now on, and what could still get through | A person decides what to do next |
 
-The root cause agent has been compared with one plain request to the same model: [results](docs/features/002-root-cause-agent/results.md).
+### Words used here
+
+| Word | Meaning |
+|---|---|
+| **Evidence** | The masked results, logs and versions of one run. It names the exact commits of both repositories |
+| **Finding** | The explanation of one failed test, for example F-001, with its evidence |
+| **Probable or confirmed** | A cause is "confirmed" only if a second run proves it. Code decides this, not the AI |
+| **Receipt** | The record of one approved change in Azure DevOps: who approved it, when, and the fingerprint of the text |
+
+### Two repositories
+
+| Repository | Holds |
+|---|---|
+| **ai-test-flow** (this one) | Agents, findings, bug approval, the Chatwoot setup, and the rules that judge a run |
+| **[ai-test-flow-tests](https://github.com/AndreyPilipchenko/ai-test-flow-tests)** | Specs, test cases, tests, and the tool that helps write them. It runs the tests |
+
+They are separate so that a change to a test cannot loosen the rules that judge it.
+
+### What keeps the AI in its place
+
+- The root cause agent has no tools. It gets text and returns an answer; code does the rest.
+- Agents run in containers without the owner's passwords, and can reach only a few allowed sites.
+- No workflow writes to Azure DevOps before the owner approves the exact text. If the text changes after the preview, the write is refused.
+- Checks for a pull request come from the main branch, so a change cannot switch off its own checks. The workflow files that start them are the exception, and get the closest review.
+
+## Follow the first bug
+
+[Chatwoot #10824](https://github.com/chatwoot/chatwoot/issues/10824): when an agent emails a conversation transcript, the customer sees the agent's private sign-in address. The bug was already public and fixed, so this shows the process, not a new discovery.
+
+1. **What should happen:** read [SPEC-001](https://github.com/AndreyPilipchenko/ai-test-flow-tests/blob/main/specs/SPEC-001-transcript-privacy/spec.md) and its [test case TC-001](https://github.com/AndreyPilipchenko/ai-test-flow-tests/blob/main/specs/SPEC-001-transcript-privacy/test-cases.md).
+2. **The test:** [ConversationTranscriptTests.spec.ts](https://github.com/AndreyPilipchenko/ai-test-flow-tests/blob/main/tests/ConversationTranscriptTests.spec.ts).
+3. **It fails on v4.20.0:** [run 51832265544](https://github.com/AndreyPilipchenko/ai-test-flow-tests/actions/runs/51832265544). The email shows `agent.a.private@staff.example.test` instead of the support address.
+4. **Why:** [finding F-001](findings/F-001/finding.md). Each quote links to its line in the evidence.
+5. **The bug:** its [text](findings/F-001/bug.md), the [approved run](https://github.com/AndreyPilipchenko/ai-test-flow/actions/runs/51844302651) and the [receipt](findings/F-001/receipts/file.json). The Azure DevOps project is private, so the receipts stand in for the bug itself.
+6. **It passes on v4.20.3:** [run 51832255100](https://github.com/AndreyPilipchenko/ai-test-flow-tests/actions/runs/51832255100).
+7. **Closed:** the [approved run](https://github.com/AndreyPilipchenko/ai-test-flow/actions/runs/51846226689) and the [receipt](findings/F-001/receipts/close.json).
+8. **What now:** the [prevention note](findings/F-001/prevention.md).
+
+GitHub deletes the evidence files of a run after 90 days. The finding keeps its own copy.
+
+## What is not proven
+
+- The root cause agent was tried on five example cases, once each. It found the expected cause every time, but so did one plain request to the same model, at about half the cost: [results](docs/features/002-root-cause-agent/results.md).
+- One test and one bug have gone through the whole process so far.
+- Masking finds known secrets and typical secret fields. An unknown secret in an unusual place could be missed. This and other gaps are listed in [technical debt](docs/technical-debt.md).
 
 ## Planned tools
 
@@ -57,22 +100,40 @@ The root cause agent has been compared with one plain request to the same model:
 | `agents/` | [Root cause agent](agents/README.md), in Python with LangGraph |
 | `aut/chatwoot/` | Setup of the application under test |
 | `src/core/` | Code that works for any application |
-| `src/chatwoot/` | Chatwoot page objects and API services |
 | `ai-test-flow-tests/` | Your clone of the [test repository](https://github.com/AndreyPilipchenko/ai-test-flow-tests) with the approved requirements, test cases and tests; ignored by Git |
 | `policy/` | Risk tiers and agent limits |
 | `findings/` | Root cause analysis records |
 | `scripts/` | Repository checks |
+| `docs/features/` | Spec, plan and tasks of each part of the framework, made with [Spec Kit](docs/decisions/0003-spec-kit.md) |
 | `docs/decisions/` | Decision records |
 | `docs/technical-debt.md` | Known gaps and planned tests |
 
-## Development
+## Try it on your computer
 
-Requires Node.js 24, and Python 3.12 or newer for one check.
+Requires Docker, Node.js 24 and Python 3.12 or newer. Everything runs locally, with made-up data.
 
 ```sh
+git clone https://github.com/AndreyPilipchenko/ai-test-flow.git
+cd ai-test-flow
 git clone https://github.com/AndreyPilipchenko/ai-test-flow-tests.git
-npm ci
+npm ci --ignore-scripts
 npm ci --ignore-scripts --prefix ai-test-flow-tests
+node ai-test-flow-tests/node_modules/@playwright/test/cli.js install chromium
+node aut/chatwoot/init-env.ts               # once: creates .env with random local secrets
+node aut/chatwoot/start.ts v4.20.0          # the version with the bug
+AUT_VERSION=v4.20.0 npm test                # TC-001 fails: the email shows the private address
+node aut/chatwoot/start.ts v4.20.0 --down   # stop it and delete its data
+```
+
+In PowerShell, start the tests with `$env:AUT_VERSION = 'v4.20.0'; npm test`.
+
+With `v4.20.3` in all three places, TC-001 passes. To explain a failed run with the root cause agent, see [agents](agents/README.md); it needs a Claude sign-in.
+
+## Development
+
+The checks of this repository, after the setup above:
+
+```sh
 npm run test:scripts         # tests of our own checks
 python -m unittest discover -s scripts
 npm run typecheck
