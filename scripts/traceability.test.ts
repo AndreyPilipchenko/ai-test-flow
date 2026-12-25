@@ -60,6 +60,7 @@ for (const [name, changes, expected] of [
   ['test repository has no specs', { [s]: null, [c]: null }, /ai-test-flow-tests has no specs/],
   ['test has an unknown case', { 'ai-test-flow-tests/tests/b.spec.ts': "tag: '@TC-009'" }, /unknown case TC-009/],
   ['test has no case', { 'ai-test-flow-tests/tests/b.spec.ts': "test('x', () => {});" }, /b\.spec\.ts has no case tag/],
+  ['test file names two cases', { [c]: `${cases}| TC-002 | Other | AC-1 | x |\n`, 'ai-test-flow-tests/tests/a.spec.ts': "tag: '@TC-001'\ntag: '@TC-002'" }, /a\.spec\.ts names more than one case/],
   ['finding names an unknown case', { [f]: JSON.stringify({ ...finding, case: 'TC-009' }) }, /unknown case TC-009/],
   ['finding names the wrong spec', { [f]: JSON.stringify({ ...finding, spec: 'SPEC-009' }) }, /SPEC-009/],
   ['finding names an uncovered criterion', { [f]: JSON.stringify({ ...finding, criteria: ['AC-9'] }) }, /AC-9/],
@@ -90,6 +91,9 @@ test('the status is calculated, and old status lines are ignored', () => {
   assert.deepEqual([...caseStatus(project(lines))], [['TC-001', 'automated']]);
   assert.deepEqual([...caseStatus(project(noTest))], [['TC-001', 'planned']]);
 });
+
+test('several tests of one case may share a file', () =>
+  assert.deepEqual(check({ 'ai-test-flow-tests/tests/a.spec.ts': "tag: '@TC-001'\ntag: '@TC-001'" }), []));
 
 test('a planned case alone is not a problem', () => assert.deepEqual(check(noTest, { ...outcomes, tests: [] }), []));
 

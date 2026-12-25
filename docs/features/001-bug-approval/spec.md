@@ -69,6 +69,7 @@ A reviewer who has no access to Azure DevOps wants to know whether a bug was rea
 - **Two requests at the same time:** the second waits, so that both cannot create the same bug.
 - **The test run or its evidence no longer exists:** the request stops before the preview.
 - **The run used test code that is not on `main`:** the request stops, because nobody approved that code.
+- **The test was written for an older text of its case:** the bug is not closed until the test is reviewed.
 - **The agent bot starts a request or tries to approve:** refused.
 - **Someone edited the bug in Azure DevOps after filing:** closing keeps their edits. It only adds the note and changes the state.
 
@@ -83,7 +84,8 @@ A reviewer who has no access to Azure DevOps wants to know whether a bug was rea
 - **FR-003**: Filing MUST require a finding that passes the finding check, names a product defect as a cause, and has not been filed.
 - **FR-004**: Filing MUST use the test run recorded in the finding's evidence. In that run the finding's test case MUST NOT have passed.
 - **FR-005**: Closing MUST require a receipt for the filed bug, and a test run named by the owner in which the same test case passed on the version that the finding names as fixed.
-- **FR-006**: Every test run used as proof MUST have run test code from `main`.
+- **FR-006**: Every test run used as proof MUST be a run of the test repository, `ai-test-flow-tests`, started by hand on its `main`. If its evidence does not name the same commit, the request MUST stop. Changed on 2026-12-25, see [decision 0006](../../decisions/0006-test-runs-and-case-changes.md).
+- **FR-019**: A bug MUST NOT be closed with a run in which its case was outdated, or whose evidence does not say.
 - **FR-007**: The preview MUST show the complete text that will be written, the action, the finding, the test run, the version and a fingerprint of the text.
 - **FR-008**: If any condition is not met, the request MUST stop before asking for approval and give the reason in plain words.
 

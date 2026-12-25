@@ -93,6 +93,8 @@ export function checkTraceability(root: string, outcomes?: RunOutcomes, base?: s
   // shortcut: one tag per file is enough; check each test once a file holds several.
   for (const [path, ids] of tests) {
     if (ids.length === 0) problems.push(`${path} has no case tag`);
+    // A case and its test are deleted together, which needs a file that belongs to one case.
+    if (new Set(ids).size > 1) problems.push(`${path} names more than one case`);
     for (const id of ids) if (!cases.has(id)) problems.push(`${path} names unknown case ${id}`);
   }
 
