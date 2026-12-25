@@ -121,11 +121,13 @@ npm ci --ignore-scripts --prefix ai-test-flow-tests
 node ai-test-flow-tests/node_modules/@playwright/test/cli.js install chromium
 node aut/chatwoot/init-env.ts               # once: creates .env with random local secrets
 node aut/chatwoot/start.ts v4.20.0          # the version with the bug
-npm test                                    # TC-001 fails: the email shows the private address
+AUT_VERSION=v4.20.0 npm test                # TC-001 fails: the email shows the private address
 node aut/chatwoot/start.ts v4.20.0 --down   # stop it and delete its data
 ```
 
-With `v4.20.3` instead, TC-001 passes. To explain a failed run with the root cause agent, see [agents](agents/README.md); it needs a Claude sign-in.
+In PowerShell, start the tests with `$env:AUT_VERSION = 'v4.20.0'; npm test`.
+
+With `v4.20.3` in all three places, TC-001 passes. To explain a failed run with the root cause agent, see [agents](agents/README.md); it needs a Claude sign-in.
 
 ## Development
 
