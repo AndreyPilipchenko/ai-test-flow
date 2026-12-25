@@ -1,0 +1,104 @@
+{
+  "id": "F-001",
+  "status": "open",
+  "case": "TC-001",
+  "spec": "SPEC-001",
+  "criteria": [
+    "AC-1",
+    "AC-2"
+  ],
+  "causes": [
+    {
+      "route": "product-defect",
+      "summary": "In Chatwoot v4.20.0 the transcript email shows the agent's private sign-in address as the sender of the agent's reply, instead of the inbox's support address. This breaks AC-2 and also AC-1; the same test passes on v4.20.3, so the defect appears to be fixed there.",
+      "evidence": [
+        {
+          "file": "outcomes.json",
+          "quote": "Error: Expect the sender address of the agent reply to be",
+          "line": 23,
+          "supports": true
+        },
+        {
+          "file": "spec.md",
+          "quote": "Each agent reply in the transcript shows the inbox's support address as its sender.",
+          "line": 12,
+          "supports": true
+        },
+        {
+          "file": "spec.md",
+          "quote": "The transcript email does not contain the agent's sign-in address anywhere: headers, HTML or text.",
+          "line": 11,
+          "supports": true
+        },
+        {
+          "file": "test-cases.md",
+          "quote": "The agent's reply shows the support address as its sender",
+          "line": 14,
+          "supports": true
+        },
+        {
+          "file": "second/run.json",
+          "quote": "chatwoot/chatwoot:v4.20.3-ce",
+          "line": 9,
+          "supports": true
+        },
+        {
+          "file": "logs/chatwoot-v4-20-0-worker-1.log",
+          "quote": "Email sent from Agent A from Support A <support@account-a.example.test>",
+          "line": 198,
+          "supports": false
+        }
+      ],
+      "confidence": "confirmed",
+      "proof": {
+        "check": "The same test passed on v4.20.3, and failed on v4.20.0",
+        "evidence": [
+          {
+            "file": "second/outcomes.json",
+            "quote": "\"id\": \"TC-001\",\n      \"title\": \"TC-001: A transcript shows the support address, not the agent's sign-in address\",\n      \"outcome\": \"passed\"",
+            "line": 17,
+            "supports": true
+          }
+        ]
+      }
+    }
+  ],
+  "affectedVersion": "v4.20.0",
+  "fixedVersion": "v4.20.3",
+  "application": {
+    "checkedAt": "2026-12-25T18:55:08.260Z",
+    "healthy": true,
+    "status": 200,
+    "body": "{\"version\":\"4.20.0\",\"timestamp\":\"2026-12-25 18:55:08\",\"queue_services\":\"ok\",\"data_services\":\"ok\",\"mobile_app\":{\"min_version\":{\"ios\":null,\"android\":null}}}"
+  },
+  "doubts": [
+    "The raw transcript email is not in the evidence, so the address in its body is known only from the test's received value.",
+    "The test code that reads the sender address from the email is not shown.",
+    "The AC-1 check itself is not shown as failed; the AC-1 breach is inferred from the AC-2 failure.",
+    "The fix in v4.20.3 is inferred from one passing run, with no changelog or code change shown.",
+    "The quoted worker log line shows the support address as the email's own sender, so it does not directly support the claim."
+  ],
+  "notRead": {
+    "logs/chatwoot-v4-20-0-mailpit-1.log": 4,
+    "logs/chatwoot-v4-20-0-postgres-1.log": 69,
+    "logs/chatwoot-v4-20-0-prepare-1.log": 12,
+    "logs/chatwoot-v4-20-0-rails-1.log": 337,
+    "logs/chatwoot-v4-20-0-redis-1.log": 8,
+    "logs/chatwoot-v4-20-0-worker-1.log": 170,
+    "second/logs/chatwoot-v4-20-3-mailpit-1.log": 4,
+    "second/logs/chatwoot-v4-20-3-postgres-1.log": 69,
+    "second/logs/chatwoot-v4-20-3-prepare-1.log": 12,
+    "second/logs/chatwoot-v4-20-3-rails-1.log": 377,
+    "second/logs/chatwoot-v4-20-3-redis-1.log": 8,
+    "second/logs/chatwoot-v4-20-3-worker-1.log": 203
+  },
+  "ai": {
+    "model": "claude-opus-5-6",
+    "instructions": "8eeeb9189992",
+    "result": "finished",
+    "rounds": 1,
+    "calls": 2,
+    "durationSeconds": 17.7,
+    "costUsd": 0.552
+  }
+}

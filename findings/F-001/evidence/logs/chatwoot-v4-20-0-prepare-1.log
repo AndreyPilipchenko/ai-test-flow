@@ -1,0 +1,12 @@
+2026-12-25T18:54:26.103085238Z E, [2026-12-25T18:54:26.102951 #1] ERROR -- : Failed to configure AI Agents SDK: We could not find your database: chatwoot_production. Available database configurations can be found in config/database.yml.
+2026-12-25T18:54:26.103102975Z 
+2026-12-25T18:54:26.103104968Z To resolve this error:
+2026-12-25T18:54:26.103106680Z 
+2026-12-25T18:54:26.103108263Z - Did you not create the database, or did you delete it? To create the database, run:
+2026-12-25T18:54:26.103109915Z 
+2026-12-25T18:54:26.103111357Z     bin/rails db:create
+2026-12-25T18:54:26.103112920Z 
+2026-12-25T18:54:26.103114532Z - Has the database name changed? Verify that config/database.yml contains the correct database name.
+2026-12-25T18:54:26.103116164Z 
+2026-12-25T18:54:26.103813998Z I, [2026-12-25T18:54:26.103757 #1]  INFO -- : [rake ip_lookup:setup] IP_LOOKUP_API_KEY empty. Skipping geoip database setup
+2026-12-25T18:54:26.309677969Z Created database 'chatwoot_production'
