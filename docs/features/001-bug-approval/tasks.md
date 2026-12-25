@@ -53,7 +53,7 @@
 - [x] T014 [P] Add scripts/check-work-item-links.test.ts, scripts/check-work-item-links.ts and .github/workflows/pr-text.yml (FR-018)
 - [x] T015 [P] Document the finding format in findings/README.md
 - [x] T016 Run actionlint on .github/workflows/
-- [ ] T017 After the merge, follow quickstart.md for real: reject one request, attempt an approval as the bot, then file and close F-001
+- [ ] T017 After the merge, follow quickstart.md for real: reject one request, attempt an approval as the bot, then file and close F-001. Done 2026-12-25: filed and closed as bug 2. Open: reject one request, and an attempted approval as the bot
 
 ## Dependencies
 

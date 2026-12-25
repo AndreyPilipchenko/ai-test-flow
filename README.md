@@ -2,7 +2,7 @@
 
 A portfolio project showing how a B2B SaaS team could use AI in quality work while people keep the decisions that matter.
 
-> **Status: early work.** The M0 trials are done; see the [results](docs/decisions/0001-m0-trials.md). M1a, one bug through the full loop, is in progress: the first test, the checks and the bug approval exist, the first finding does not yet.
+> **Status: early work.** The M0 trials are done; see the [results](docs/decisions/0001-m0-trials.md). M1a, one bug through the full loop, is almost done: the first bug went from a failed test to a closed bug. The prevention step is still open.
 
 ## Goal
 
@@ -13,6 +13,20 @@ spec → cases → tests → finding → root cause → bug or test repair → v
 Every step should be traceable, and a person decides three things: the spec, the merge, and any action in an outside system.
 
 The company in the scenario is fictional. The application under test is real: [Chatwoot](https://github.com/chatwoot/chatwoot) Community Edition.
+
+## The first bug, step by step
+
+[Chatwoot #10824](https://github.com/chatwoot/chatwoot/issues/10824): an emailed transcript shows the agent's private sign-in address. The bug was already public and fixed, so this shows the process, not a new discovery.
+
+| Step | Who decides | Result |
+|---|---|---|
+| **Spec and case** | A person approves | SPEC-001 and TC-001 in the [test repository](https://github.com/AndreyPilipchenko/ai-test-flow-tests) |
+| **Test** | Playwright | [Failed on v4.20.0](https://github.com/AndreyPilipchenko/ai-test-flow-tests/actions/runs/51832265544), [passed on v4.20.3](https://github.com/AndreyPilipchenko/ai-test-flow-tests/actions/runs/51832255100) |
+| **Root cause** | An AI agent proposes, code checks its quotes, a person reviews | [Finding F-001](findings/F-001/bug.md) |
+| **Bug** | A person approves the exact text | [Receipt](findings/F-001/receipts/file.json) |
+| **Closing** | A person approves, after the passed test | [Receipt](findings/F-001/receipts/close.json) |
+
+The root cause agent has been compared with one plain request to the same model: [results](docs/features/002-root-cause-agent/results.md).
 
 ## Planned tools
 
@@ -38,7 +52,8 @@ The company in the scenario is fictional. The application under test is real: [C
 
 | Folder | Purpose |
 |---|---|
-| `agent/` | Isolated container for AI agents |
+| `agent/` | Isolated container for the test writing agent |
+| `agents/` | [Root cause agent](agents/README.md), in Python with LangGraph |
 | `aut/chatwoot/` | Setup of the application under test |
 | `src/core/` | Code that works for any application |
 | `src/chatwoot/` | Chatwoot page objects and API services |
