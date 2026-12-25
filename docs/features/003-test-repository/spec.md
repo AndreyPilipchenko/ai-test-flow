@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-25
 
-**Status**: Approved in #12. Changed on 2026-12-25: specs and cases move too, the link is removed, and the harness becomes our own copy. The change is approved when the owner merges the pull request that contains it. Reasons: [decision 0005](../../decisions/0005-test-repository.md).
+**Status**: Approved in #12. Changed on 2026-12-25: specs and cases move too, the link is removed, and the harness becomes our own copy. The change is approved when the owner merges the pull request that contains it. Reasons: [decision 0005](../../decisions/0005-test-repository.md). Case fingerprint added on 2026-12-25 (User Story 4, FR-026 to FR-030), approved when its pull request is merged.
 
 **Input**: "Automated Chatwoot tests, the test harness and the Allure report live in the separate public repository ai-test-flow-tests. ai-test-flow links one exact commit of it, and a pull request that updates the link is opened as soon as a pull request with tests is merged there. Secrets are masked in the raw report data before the report is built, and a report that cannot be masked is deleted. Whether a case is automated is calculated from the tests instead of written by hand. The existing test for bug #10824 moves there with every check kept and is proven again on the fixed version, the buggy version and altered emails."
 
@@ -68,11 +68,11 @@ The owner merges a test change in the test repository, and nothing else is neede
 
 ### User Story 4 - See which cases are automated without writing it down (Priority: P2)
 
-The owner adds or removes a test. The project works out by itself which test cases are automated and which are only planned.
+The owner adds or removes a test, or changes a case. The project works out by itself which test cases are automated, which are only planned, and which have a test that was written for an older text.
 
-**Why this priority**: without it, someone must edit a status line by hand for every new test, and the harness cannot read the case file.
+**Why this priority**: without it, someone must edit a status line by hand for every new test, and the harness cannot read the case file. A test that still checks an old expectation can pass, so without the third status nobody would notice it.
 
-**Independent Test**: add, remove and rename a test, and compare the calculated status each time.
+**Independent Test**: add, remove and rename a test, change a case, and compare the calculated status each time.
 
 **Acceptance Scenarios**:
 
@@ -81,6 +81,9 @@ The owner adds or removes a test. The project works out by itself which test cas
 3. **Given** a pull request in the test repository after which an automated case has no test, **When** the checks run, **Then** they fail and name the case, unless the same pull request also removes the case.
 4. **Given** an automated case, **When** the test run gives no result for it, **Then** the checks fail.
 5. **Given** an approved test case file, **When** the harness reads it, **Then** it accepts the file as it is, without a changed copy.
+6. **Given** an automated case, **When** its text or one of its criteria changes, **Then** the case is shown as outdated in that pull request and in every later run, and this alone does not fail the checks.
+7. **Given** an outdated case, **When** a pull request updates its test and the recorded fingerprint, **Then** the case is shown as automated again.
+8. **Given** a run in which an outdated case passed, **When** the owner asks to close a bug with it, **Then** the request stops and gives the reason.
 
 ---
 
@@ -88,7 +91,9 @@ The owner adds or removes a test. The project works out by itself which test cas
 
 - **A test names a case that does not exist:** the checks of its pull request fail and name it.
 - **A new criterion:** the spec and its case arrive in the same pull request, the test in a later one.
-- **A case changed, but its test has not followed yet:** the test still checks the old expectation. The case's pull request lists it, so that the owner knows what comes next.
+- **A case changed, but its test has not followed yet:** the test still checks the old expectation, and may pass. The case's pull request lists the test, and the case is shown as outdated until the test is reviewed.
+- **Only a typo was corrected in a case:** the case is outdated too. A pull request that updates only the fingerprint is enough, after the owner has compared the two.
+- **Only spaces, line endings or another case changed:** the status stays the same.
 - **The test repository cannot be downloaded:** the checks fail with a clear reason. They never pass with zero tests.
 - **A test change breaks a run in the main repository:** it already ran against Chatwoot before its merge. The evidence of both runs names the commits to compare.
 - **An old result must be repeated:** its evidence names both commits, and these are checked out.
@@ -141,6 +146,11 @@ The owner adds or removes a test. The project works out by itself which test cas
 - **FR-023**: Whether a case is automated MUST be calculated from the tests. Handwritten status lines MUST be removed.
 - **FR-024**: The checks MUST fail when a case loses its only test, unless the case is removed in the same pull request.
 - **FR-025**: The checks MUST fail when a test names an unknown case, when a test names no case, and when an automated case has no result.
+- **FR-026**: Each test MUST record the case fingerprint of every case it covers. The checks MUST fail if it is missing or not readable, and MUST show the current one.
+- **FR-027**: The case fingerprint MUST change when the case's text or the text of a criterion it covers changes. It MUST NOT change with spaces, line endings, other cases or other criteria.
+- **FR-028**: A case whose test records another fingerprint MUST be shown as outdated, with the test, in every check and in the evidence of every run. This alone MUST NOT fail the checks, because the case is approved before its test.
+- **FR-029**: A bug MUST NOT be closed with a run in which its case was outdated, or whose evidence does not say.
+- **FR-030**: No tool MAY update a recorded fingerprint by itself. It changes only in a pull request that the owner reviews.
 
 ### Key Entities
 
@@ -148,7 +158,8 @@ The owner adds or removes a test. The project works out by itself which test cas
 - **Our harness**: the copy in the test repository, with a note of the release it came from.
 - **Report data**: what the tests record during a run. It may hold secrets until it is masked.
 - **Report**: the readable result, built only from masked data.
-- **Case status**: automated or planned, calculated from the tests.
+- **Case status**: automated, outdated or planned, calculated from the cases and tests.
+- **Case fingerprint**: a short code calculated from a case and the criteria it covers. It is not the fingerprint of a bug text in bug approval.
 
 ## Success Criteria *(mandatory)*
 
@@ -161,10 +172,12 @@ The owner adds or removes a test. The project works out by itself which test cas
 - **SC-005**: In a trial, a pull request that changes a case and a test cannot be merged without the owner's bypass. One that changes only a case, and one that removes a case with its test, pass. The bot's key is no longer in the test repository.
 - **SC-006**: From any result, a reviewer can find the exact test code and Chatwoot version in under one minute.
 - **SC-007**: Each of these is rejected in a trial: a removed test, an unknown case number, a test without a case number, a missing result, a removed case that a finding still names, and a test repository that cannot be downloaded.
+- **SC-008**: In a trial, a changed step, a changed expected result and a changed criterion each make the case outdated. A change of spaces and a change of another case do not. Closing a bug with an outdated case is refused.
 
 ## Assumptions
 
 - The test repository is public and exists since 2026-12-25, with the same rules on its main branch as the main repository. The owner adds it to the bot's access.
+- The case fingerprint shows that a test was reviewed after its case changed. It cannot show that the test is right; the owner's review decides that.
 - Two approvals for a changed expectation are wanted: first what is expected, then how it is tested.
 - The harness release 5.1.0 is MIT licensed, so it may be copied and changed if its licence stays with it.
 - Parts of the harness that are not needed, such as Jira and database support, are removed later in small steps.

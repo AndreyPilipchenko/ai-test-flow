@@ -4,7 +4,7 @@
 
 **Tests**: required, and seen to fail first (constitution IV).
 
-**Format**: `[ID] [P?] [Story?] Description`. [P] means it can be done in parallel. "PR 1" to "PR 11" are the pull requests in plan.md. Paths that start with `ai-test-flow-tests/` are in the test repository.
+**Format**: `[ID] [P?] [Story?] Description`. [P] means it can be done in parallel. "PR 1" to "PR 13" are the pull requests in plan.md. Paths that start with `ai-test-flow-tests/` are in the test repository.
 
 ## Phase 1: Setup
 
@@ -80,6 +80,19 @@
 
 **Checkpoint**: a case and a test cannot change together, and no key is left in the test repository.
 
+## Phase 6b: User Story 4 - Outdated tests become visible (P2)
+
+**Goal**: a changed case is shown as outdated until its test is reviewed.
+
+**Independent test**: quickstart rows 10 and 11.
+
+- [ ] T039 [US4] (PR 12) Add the case fingerprint to this spec and its documents. Merging approves it
+- [ ] T040 [US4] (PR 13) Write failing tests for the tables "Case status" and "Case fingerprint" of `data-model.md` in `scripts/traceability.test.ts`, then calculate both in `scripts/traceability.ts` and show the current fingerprint for each outdated or missing one
+- [ ] T041 [US4] (PR 13) Test, then write `cases.json` to the evidence in `scripts/collect-evidence.ts`
+- [ ] T042 [US4] (PR 13) Test, then refuse to close a bug unless `cases.json` says `automated` for its case, in `scripts/publish-bug.ts`; add the rule to `docs/features/001-bug-approval/spec.md`
+
+**Checkpoint**: quickstart rows 10 and 11 give the expected results.
+
 ## Phase 7: Our own harness
 
 - [ ] T037 (PR 9) Try the unpacked release in `ai-test-flow-tests/harness/` as `file:harness`. Its own tests, `setup` and `check` must give the same result as the archive. Stop and report if it needs more than small fixes
@@ -93,7 +106,7 @@
 
 **Independent test**: quickstart rows 1 to 4.
 
-- [ ] T021 [US1] (PR 10) Move the test, its page files and data to `ai-test-flow-tests/tests/`, `src/` and `resources/`. Add `@TC-001`, keep every check, keep only the helpers in use
+- [ ] T021 [US1] (PR 10) Move the test, its page files and data to `ai-test-flow-tests/tests/`, `src/` and `resources/`. Add `@TC-001` and its case fingerprint, keep every check, keep only the helpers in use
 - [ ] T022 [US1] (PR 10) Run quickstart rows 1 to 4 on the moved test and save the results for the pull request text
 - [ ] T023 [US1] (PR 10) Let the bot work in the test repository in `agent/as-bot.ts` and `agent/open-pr.sh`; add a case to `agent/open-pr.test.ts` if it exists, otherwise to the script tests. The script change itself belongs to PR 2
 - [ ] T024 [US1] (PR 10) The owner starts the bot pull request and merges it
@@ -108,7 +121,7 @@
 
 ## Dependencies
 
-- PR 1 to PR 11 in this order. Each repository's checks use the other's `main`.
+- PR 1 to PR 11 in this order. PR 12 and PR 13 come after PR 8 and before PR 10, so that the first test already records its fingerprint. Each repository's checks use the other's `main`.
 - PR 7 comes before the first test, or the old guards would reject it.
 - US1 has the highest value but comes last: its proof needs the run (Phase 2), its report needs US2, and its case must be in its final place (US3).
 

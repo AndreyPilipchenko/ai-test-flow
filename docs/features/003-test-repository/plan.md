@@ -37,7 +37,7 @@
 | **III. Spec first** | The spec was merged in #12 before the first plan. Its change is merged before the new parts are built | Pass |
 | **IV. Test first** | Every refusal gets a test that is seen to fail first. No check in the moved test changes | Pass |
 | **V. Smallest change** | Two new scripts, one shared action. The link and its workflow are removed. The harness copy starts unchanged and is trimmed later | Pass |
-| **Limits: Python for new checks** | `check_case_changes.py` is Python. `build-report.ts` is TypeScript, because it uses the masking that Playwright's reporter loads. `traceability.ts` stays TypeScript for a change of paths | Two exceptions, see below |
+| **Limits: Python for new checks** | `check_case_changes.py` is Python. `build-report.ts` is TypeScript, because it uses the masking that Playwright's reporter loads. `traceability.ts` stays TypeScript for new paths and the case fingerprint | Two exceptions, see below |
 
 Checked again after the change: two exceptions.
 
@@ -90,14 +90,16 @@ The guards run from `main`, and each repository needs something from the other, 
 | **7** | main | Owner | Link and `specs/` removed, new paths, check for case changes, risk tiers |
 | **8** | tests | Owner | Checks use the new rules, `update-link.yml` removed. Then the owner deletes the environment `link-update` |
 | **9** | tests | Owner | Our copy of the harness instead of the archive |
-| **10** | tests | Bot, started by the owner | The #10824 test with its proof; TC-001 becomes automated |
+| **12** | main | Owner | Spec change: case fingerprint |
+| **13** | main | Owner | Case fingerprint, status in the evidence, stricter closing of bugs |
+| **10** | tests | Bot, started by the owner | The #10824 test with its proof and fingerprint; TC-001 becomes automated |
 | **11** | main | Owner | README, technical debt, converge |
 
-PR 7 must come before the first test: the guards that check it still run from the old `main`, which would not find the case of a new test.
+The table is in the order of merging; PR 9 may also come later. PR 7 must come before the first test: the guards that check it still run from the old `main`, which would not find the case of a new test.
 
 ## Complexity Tracking
 
 | Exception | Why needed | Simpler alternative rejected because |
 |---|---|---|
 | New check in TypeScript instead of Python | It must mask exactly what the outcome reporter masks, and that code is TypeScript | A Python copy would be a second masking to keep equal, and a difference between them could leak a secret |
-| `traceability.ts` stays TypeScript | Only its paths change. It moves to Python in M1b, together with the scripts that share its reader | Moving it now would mix a rewrite of a guard with a change of what it guards |
+| `traceability.ts` stays TypeScript | It gets new paths and the case fingerprint. It moves to Python in M1b, together with the scripts that share its reader | Moving it now would mix a rewrite of a guard with a change of what it guards, and `publish-bug.ts` would have to move with it |
