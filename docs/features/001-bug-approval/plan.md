@@ -53,7 +53,7 @@ docs/features/001-bug-approval/
 
 ```text
 .github/workflows/publish.yml         preview, approval, write
-.github/workflows/pr.yml              checks and Chatwoot tests
+.github/workflows/pr.yml              checks and Chatwoot tests of pull requests, never proof
 .github/workflows/pr-text.yml         rejects wording that changes a bug's state
 scripts/publish-bug.ts                all rules for preview and write
 scripts/check-work-item-links.ts      wording check

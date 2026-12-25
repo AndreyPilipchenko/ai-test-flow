@@ -76,7 +76,7 @@
 - [x] T032 [US3] (PR 7) Test, then read specs from `ai-test-flow-tests/specs/` in `scripts/traceability.ts`, and fail if there are none or if a test file names two cases; correct the messages about the submodule there and in `scripts/collect-evidence.ts`
 - [x] T033 [US3] (PR 7) Remove the submodule, `.gitmodules` and `specs/`; ignore the folder; download the test repository in `.github/workflows/pr.yml` and `agent/open-pr.sh`; make a crash of the risk tier step visible
 - [x] T034 [US3] (PR 7) Test, then set the risk tiers: `specs/**` T1 and `harness/**` T3 in `policy/risk-tiers-tests.json`; remove both old entries from `policy/risk-tiers.json`
-- [ ] T035 [US3] (PR 8) Use the new check and the base branch's own specs in `ai-test-flow-tests/.github/workflows/checks.yml`. Let the owner start it by hand on `main` for v4.20.3 or v4.20.0, as `.github/workflows/pr.yml` allows today, and remove that start from `pr.yml` in PR 13
+- [x] T035 [US3] (PR 8) Use the new check and the base branch's own specs in `ai-test-flow-tests/.github/workflows/checks.yml`. Let the owner start it by hand on `main` for v4.20.3 or v4.20.0, as `.github/workflows/pr.yml` allows today, and remove that start from `pr.yml` in PR 13
 - [ ] T036 [US3] (PR 8) After its merge, run quickstart rows 7 to 9, including a trial pull request that must be blocked
 
 **Checkpoint**: a case and a test cannot change together, and no key is left in the test repository.
@@ -88,10 +88,10 @@
 **Independent test**: quickstart rows 10 and 11.
 
 - [x] T039 [US4] (PR 12) Add the case fingerprint to this spec and its documents, together with T043
-- [ ] T040 [US4] (PR 13) Write failing tests for the tables "Case status" and "Case fingerprint" of `data-model.md` in `scripts/traceability.test.ts`, then calculate both in `scripts/traceability.ts` and show the current fingerprint for each outdated or missing one
-- [ ] T041 [US4] (PR 13) Test, then write `cases.json` to the evidence in `scripts/collect-evidence.ts`
-- [ ] T042 [US4] (PR 13) Test, then refuse to close a bug unless `cases.json` says `automated` for its case, in `scripts/publish-bug.ts`; the rule is in `docs/features/001-bug-approval/spec.md`
-- [ ] T044 [US3] (PR 13) Try whether the built-in token of `.github/workflows/publish.yml` can read a run and download its evidence from the test repository. Stop and ask the owner if it needs another key
+- [x] T040 [US4] (PR 13) Write failing tests for the tables "Case status" and "Case fingerprint" of `data-model.md` in `scripts/traceability.test.ts`, then calculate both in `scripts/traceability.ts` and show the current fingerprint for each outdated or missing one
+- [x] T041 [US4] (PR 13) Test, then write `cases.json` to the evidence in `scripts/collect-evidence.ts`
+- [x] T042 [US4] (PR 13) Test, then refuse to close a bug unless `cases.json` says `automated` for its case, in `scripts/publish-bug.ts`; the rule is in `docs/features/001-bug-approval/spec.md`
+- [x] T044 [US3] (PR 13) Try whether the built-in token of `.github/workflows/publish.yml` can read a run and download its evidence from the test repository. Stop and ask the owner if it needs another key. Result, 2026-12-25: it can, because the test repository is public
 - [ ] T045 [US3] (PR 13) Test, then accept proof only from a run of `checks.yml` started by hand on `main` of the test repository, in `scripts/publish-bug.ts`: compare Evidence.testsCommit (`data-model.md`, "Evidence") with the commit of the run. Correct the contracts and quickstart in `docs/features/001-bug-approval/`. Run quickstart row 12
 
 **Checkpoint**: quickstart rows 10 and 11 give the expected results.
