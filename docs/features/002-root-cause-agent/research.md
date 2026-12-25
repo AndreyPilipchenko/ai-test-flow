@@ -66,4 +66,5 @@ Both drafts passed the finding check. The agent found the wrong sender, but not 
 ## Not tried yet
 
 - More than one round with the real model
-- The five example cases and the comparison with a plain request (T018, T019)
+
+The five example cases and the comparison with a plain request are in [results.md](./results.md).

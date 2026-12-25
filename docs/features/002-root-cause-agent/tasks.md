@@ -62,8 +62,8 @@
 ## Phase 6: Results and finish
 
 - [x] T017 (PR 2) Describe use and limits in `agents/README.md`, with the risk and rollback note in the pull request
-- [ ] T018 (PR 3) Prepare the five example cases of SC-001. Write down the expected answers outside this repository before the first run, where the agent can't read them
-- [ ] T019 (PR 3) Run the five cases, and each with `--plain` (quickstart row 10). Publish both results with cost, time and the expected answers in `docs/features/002-root-cause-agent/results.md`, whichever is better (SC-001 to SC-005, SC-007)
+- [x] T018 (PR 3) Prepare the five example cases of SC-001. Write down the expected answers outside this repository before the first run, where the agent can't read them
+- [x] T019 (PR 3) Run the five cases, and each with `--plain` (quickstart row 10). Publish both results with cost, time and the expected answers in `docs/features/002-root-cause-agent/results.md`, whichever is better (SC-001 to SC-005, SC-007)
 - [ ] T020 (PR 4) The owner starts the agent with both runs of TC-001, reviews `findings/F-001/` and measures the time from a cause to its line (SC-006). Then the owner starts the bot command that opens the pull request
 - [ ] T021 Run `/speckit-converge` and mark this list
 
