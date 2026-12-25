@@ -1,7 +1,7 @@
 # 0005: Specs, tests and our own harness in the test repository
 
 - **Date:** 2026-12-25
-- **Status:** accepted when this pull request is merged
+- **Status:** accepted. Point 4 and where tests run are changed by [0006](0006-test-runs-and-case-changes.md)
 
 ## Decision
 

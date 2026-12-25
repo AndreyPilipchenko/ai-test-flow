@@ -3,7 +3,7 @@
 ## Where things live
 | Test repository | Main repository |
 |---|---|
-| `specs/`, `tests/`, `src/`, `resources/`, `harness/` | `scripts/`, `policy/`, `src/core/`, `findings/`, `agents/`, `aut/` |
+| `specs/`, `tests/`, `src/`, `resources/`, `harness/`, later `sync/` | `scripts/`, `policy/`, `src/core/`, `findings/`, `agents/`, `aut/` |
 
 In the main repository, `ai-test-flow-tests/` is an ignored folder that holds a clone of the test repository.
 
@@ -18,7 +18,14 @@ A pull request in the test repository that touches `specs/SPEC-*/`.
 A renamed file counts as one deleted and one added.
 
 ## Evidence (`run.json`)
-`commit` stays the commit of this repository, because bug approval compares it. New: `testsCommit`, the commit of the test repository.
+`commit` is the commit of the main repository, `testsCommit` that of the test repository. For a run used as proof, bug approval compares `testsCommit` with the commit of the GitHub run.
+
+## Runs
+| Run | Where | Counts as proof |
+|---|---|---|
+| Started by the owner on `main` | Test repository | **Yes** |
+| Pull request | Test repository | No |
+| Pull request | Main repository | No |
 
 ## Report data
 | File | Contains |
@@ -38,7 +45,7 @@ States: raw → masked → report → searched → published. Any failure leads 
 | yes | any | no | error |
 | had one on `main`, now none | – | – | error, unless the case is gone too |
 
-If several tests name a case and one of them records another fingerprint, the case is outdated.
+If several test files name a case and one of them records another fingerprint, the case is outdated. A test file that names no case, an unknown case or more than one case is an error.
 
 ## Case fingerprint
 The first 8 characters of a SHA-256, calculated from:

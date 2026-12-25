@@ -18,10 +18,12 @@ npm ci --ignore-scripts --prefix ai-test-flow-tests
 | **4** | Compare the moved test with the generated one | No check or expected value removed |
 | **5** | `npm run test:scripts` | Planted secrets are found in unmasked data and not in the report; a forced masking error leaves nothing |
 | **6** | Open the report with the network off, then on | It works; no request leaves the page |
-| **7** | Merge a change in the test repository, then start a run here | The evidence names the new commit |
+| **7** | Merge a change in the test repository, then start its workflow **Checks** by hand for v4.20.0 and v4.20.3 | The evidence names both commits and the version |
 | **8** | Open pull requests in the test repository: case and test changed; only the case; case removed with its test | Rejected; accepted with a list of tests; accepted |
-| **9** | Remove a test, use an unknown case number, omit the number, drop a result, remove a case that a finding names, leave the clone out | Each is rejected |
+| **9** | Remove a test, use an unknown case number, omit the number, name two cases, drop a result, remove a case that a finding names, leave the clone out | Each is rejected |
 | **10** | Change a step, an expected result or a criterion of TC-001; then only spaces; then another case | Outdated; still automated; still automated |
 | **11** | Try to close a bug with a run in which its case was outdated | Refused, with the reason |
+| **12** | Preview a bug request with a run from `main` of the test repository, from another branch, and from the main repository | Accepted; refused; refused |
+| **13** | Run the harness's own tests on our copy, let it read TC-001, and ask it to edit a case, publish a result, file a bug and open a pull request | Tests pass; one case loaded; each command is unknown |
 
 Rows 1 to 3 are run on the moved test. Results from before the move do not count.
