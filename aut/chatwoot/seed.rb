@@ -22,7 +22,11 @@ end
   agent = seed_user(account, :agent, "Agent #{label}", "agent.#{key}.private@staff.example.test", password)
 
   channel = Channel::Email.find_or_create_by!(account: account, email: support)
-  inbox = Inbox.find_or_create_by!(account: account, channel: channel) { |i| i.name = "Support #{label}" }
+  inbox = Inbox.find_or_create_by!(account: account, channel: channel) do |i|
+    i.name = "Support #{label}"
+    # Account A keeps the default (SPEC-001); customers of Account B never see the agent's name (SPEC-002).
+    i.sender_name_type = :professional if key == 'b'
+  end
   InboxMember.find_or_create_by!(inbox: inbox, user: agent)
 
   next if account.conversations.exists?
@@ -40,6 +44,9 @@ end
 
 # Skip the first-run setup page, so that the sign-in page is shown.
 Redis::Alfred.delete(Redis::Alfred::CHATWOOT_INSTALLATION_ONBOARDING)
+
+# The first page visit creates these keys. Two first visits at once, as in parallel tests, would give one an error 500.
+VapidService.public_key
 
 Account.order(:id).each do |account|
   roles = account.account_users.order(:id).map { |link| "#{link.role}=#{link.user.email}" }
