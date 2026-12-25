@@ -9,7 +9,7 @@
 | Gap | Suggestion | Status |
 |---|---|---|
 | Pull requests test only v4.20.3. A newer Chatwoot version could bring the bug back | Run **Checks** on a new version before using it here | Proposed |
-| SPEC-001 covers only the "friendly" sender name, not "professional" | Add a criterion and a case for it | Approved: SPEC-002 and TC-002 in the test repository. The test follows |
+| SPEC-001 covers only the "friendly" sender name, not "professional" | Add a criterion and a case for it | Done: TC-002 [failed on v4.20.0](https://github.com/AndreyPilipchenko/ai-test-flow-tests/actions/runs/51853929575), where the email named the agent, and [passed on v4.20.3](https://github.com/AndreyPilipchenko/ai-test-flow-tests/actions/runs/51853926967) |
 | Only the transcript is checked. We have not looked at other emails to customers | Decide in the spec whether they need the same rule, then add cases | Proposed |
 
 A person decides on each suggestion. The first two need no new tool.
