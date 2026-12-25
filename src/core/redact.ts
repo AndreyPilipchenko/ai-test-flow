@@ -11,6 +11,18 @@ const quotedField = new RegExp(
 const headerField = /((?:authorization|cookie)\s*[:=]\s*)(?!\\*["'])[^\r\n]+/gi;
 const plainField = new RegExp(`(${sensitive}\\s*[:=]\\s*)(?!\\\\*["']|\\[REDACTED\\])[^\\s,;&"'}\\\\]+`, 'gi');
 
+// Playwright writes the value of a field without its name: in the call log, the page snapshot and failed checks.
+const typedValue = /(\b(?:fill|type|pressSequentially)\()(\\*["'`])(?:(?!\2)[^\n])*\2/g;
+const passwordSnapshot = /(textbox \\*"[^"\n]*passw[^"\n]*"[^:\n]*: )(?:"(?:\\.|[^"\\\n])*"|[^\n"\\]+)/gi;
+const checkedValue = /((?:Expected|Received)(?: \w+)?:\s*|unexpected value )"[^\n]*"/g;
+const passwordCheck = /Locator:.*passw|type=\\*["']password/i;
+
+function redactPasswordFields(text: string): string {
+  if (!/passw/i.test(text)) return text;
+  const result = text.replace(typedValue, `$1$2${mark}$2`).replace(passwordSnapshot, `$1${mark}`);
+  return passwordCheck.test(text) ? result.replace(checkedValue, `$1"${mark}"`) : result;
+}
+
 function base64Forms(secret: string): string[] {
   // A secret inside a longer encoded string has one of three alignments; the edges depend on its neighbours.
   const bytes = Buffer.from(secret);
@@ -39,10 +51,15 @@ export function knownSecrets(env: Record<string, string | undefined> = process.e
 export function redact(text: string, secrets: string[] = knownSecrets()): string {
   let result = text;
   for (const form of secrets.flatMap(forms)) result = result.replaceAll(form, mark);
-  return result
+  return redactPasswordFields(result)
     .replace(quotedField, `$1$2${mark}$2`)
     .replace(headerField, `$1${mark}`)
     .replace(plainField, `$1${mark}`);
+}
+
+/** Whether a value with this name is removed, for data that keeps names and values apart. */
+export function isSecretName(name: string): boolean {
+  return redact(`${name}=x`, []) !== `${name}=x`;
 }
 
 /** Independent last check: ignores line breaks, spaces and escapes that hide a secret from redact(). */

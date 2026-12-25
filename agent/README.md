@@ -17,6 +17,8 @@ A person opens a pull request as the bot, from the agent's clone in `/work/repo`
 node --env-file=.env agent/as-bot.ts open-pr bot/<name> "<title>" <body file> <changed files...>
 ```
 
+For the test repository, cloned in `/work/tests`, put `--tests` before `open-pr`.
+
 | Boundary | How |
 |---|---|
 | Network | The only way out is a proxy that allows the sites in `squid.conf`, plus Chatwoot and its captured email |

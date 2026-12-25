@@ -1,0 +1,15 @@
+{
+  "default": "T2",
+  "rules": [
+    { "tier": "T0", "paths": ["README.md", "LICENSE"] },
+    { "tier": "T1", "paths": ["tests/**", "resources/**"] },
+    { "tier": "T2", "paths": ["src/**"] },
+    {
+      "tier": "T3",
+      "paths": [
+        "tests/**/*.setup.ts", ".github/**", ".harness/**", "playwright.config.ts", "package.json", "package-lock.json",
+        "tsconfig.json", "CLAUDE.md", "AGENTS.md", ".claude/**", ".agents/**", ".git*", ".env.example"
+      ]
+    }
+  ]
+}

@@ -1,19 +1,36 @@
 // Checks every link: criterion -> case -> test -> result, and finding -> case -> bug receipts.
-// Usage: node scripts/traceability.ts [outcomes.json]
+// A case is automated if a linked test names it. With a base folder, no case may lose its only test.
+// Usage: node scripts/traceability.ts [outcomes.json] [--base <folder with the main branch>]
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { parseArgs } from 'node:util';
 import type { RunOutcomes } from '../src/core/outcome-reporter.ts';
 
 type Case = { spec: string; criteria: string[] };
 
 const matches = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].map((match) => match[1]!);
-const listed = (text: string, label: string) =>
-  matches(new RegExp(`^- \\*\\*${label}:\\*\\*(.*)$`, 'm').exec(text)?.[1] ?? '', /(TC-\d+)/g);
+const reader = (root: string) => ({
+  find: (pattern: string) => globSync(pattern, { cwd: root }).map((path) => path.replaceAll('\\', '/')).sort(),
+  read: (path: string) => readFileSync(join(root, path), 'utf8').replaceAll('\r\n', '\n'),
+});
+const caseRow = /^\| *(TC-\d+) *\|[^|]*\|([^|]*)\|/gm;
 
-export function checkTraceability(root: string, outcomes?: RunOutcomes): string[] {
+/** The case numbers named in each linked test file. */
+function linkedTests(root: string): Map<string, string[]> {
+  const { find, read } = reader(root);
+  return new Map(find('ai-test-flow-tests/tests/**/*.spec.ts').map((path) => [path, matches(read(path), /@(TC-\d+)/g)]));
+}
+
+export function caseStatus(root: string): Map<string, 'automated' | 'planned'> {
+  const { find, read } = reader(root);
+  const tested = new Set([...linkedTests(root).values()].flat());
+  const ids = find('specs/SPEC-*/test-cases.md').flatMap((path) => matches(read(path), caseRow));
+  return new Map(ids.map((id) => [id, tested.has(id) ? 'automated' : 'planned']));
+}
+
+export function checkTraceability(root: string, outcomes?: RunOutcomes, base?: string): string[] {
   const problems: string[] = [];
-  const find = (pattern: string) => globSync(pattern, { cwd: root }).map((path) => path.replaceAll('\\', '/')).sort();
-  const read = (path: string) => readFileSync(join(root, path), 'utf8').replaceAll('\r\n', '\n');
+  const { find, read } = reader(root);
   const readJson = (path: string): any => {
     try {
       return JSON.parse(read(path));
@@ -23,8 +40,14 @@ export function checkTraceability(root: string, outcomes?: RunOutcomes): string[
     }
   };
 
-  const tests = new Map(find('tests/**/*.spec.ts').map((path) => [path, matches(read(path), /@(TC-\d+)/g)]));
-  const tested = new Set([...tests.values()].flat());
+  // An empty folder must not look like a project whose cases are all still planned.
+  for (const [name, folder] of [['', root], ['base: ', base]] as const) {
+    if (folder && !existsSync(join(folder, 'ai-test-flow-tests/package.json'))) {
+      problems.push(`${name}ai-test-flow-tests is empty; run git submodule update --init`);
+    }
+  }
+  const tests = linkedTests(root);
+  const status = caseStatus(root);
   const cases = new Map<string, Case>();
 
   for (const path of find('specs/SPEC-*/spec.md')) {
@@ -43,10 +66,8 @@ export function checkTraceability(root: string, outcomes?: RunOutcomes): string[
       continue;
     }
     const casesText = read(casesPath);
-    const automated = listed(casesText, 'Automated');
-    const planned = listed(casesText, 'Planned');
     const covered = new Set<string>();
-    for (const row of casesText.matchAll(/^\| *(TC-\d+) *\|[^|]*\|([^|]*)\|/gm)) {
+    for (const row of casesText.matchAll(caseRow)) {
       const id = row[1]!;
       const covers = matches(row[2]!, /(AC-\d+)/g);
       if (cases.has(id)) problems.push(`${casesPath}: ${id} is defined twice`);
@@ -56,18 +77,15 @@ export function checkTraceability(root: string, outcomes?: RunOutcomes): string[
         covered.add(criterion);
         if (!criteria.includes(criterion)) problems.push(`${casesPath}: ${id} covers unknown ${criterion}`);
       }
-      if (automated.includes(id) === planned.includes(id)) {
-        problems.push(`${casesPath}: ${id} must be listed as either Automated or Planned`);
-      } else if (automated.includes(id) && !tested.has(id)) {
-        problems.push(`${id} is automated but has no test`);
-      } else if (planned.includes(id) && tested.has(id)) {
-        problems.push(`${id} is planned but already has a test`);
-      }
-      if (outcomes && automated.includes(id) && !outcomes.tests.some((result) => result.id === id)) {
+      if (outcomes && status.get(id) === 'automated' && !outcomes.tests.some((result) => result.id === id)) {
         problems.push(`${id} has no result in this run`);
       }
     }
     for (const id of criteria) if (!covered.has(id)) problems.push(`${path}: ${id} has no test case`);
+  }
+
+  for (const [id, before] of base ? caseStatus(base) : []) {
+    if (before === 'automated' && status.get(id) === 'planned') problems.push(`${id} has lost its only test`);
   }
 
   // shortcut: one tag per file is enough; check each test once a file holds several.
@@ -104,8 +122,10 @@ export function checkTraceability(root: string, outcomes?: RunOutcomes): string[
 }
 
 if (import.meta.main) {
-  const file = process.argv[2];
-  const problems = checkTraceability(process.cwd(), file ? JSON.parse(readFileSync(file, 'utf8')) : undefined);
+  const { positionals, values } = parseArgs({ allowPositionals: true, options: { base: { type: 'string' } } });
+  const file = positionals[0];
+  const problems = checkTraceability(process.cwd(), file ? JSON.parse(readFileSync(file, 'utf8')) : undefined, values.base);
+  for (const [id, status] of caseStatus(process.cwd())) console.log(`${id} ${status}`);
   for (const problem of problems) console.error(problem);
   console.log(problems.length ? `${problems.length} traceability problems.` : 'Every link is complete.');
   process.exitCode = problems.length ? 1 : 0;

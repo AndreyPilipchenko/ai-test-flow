@@ -1,0 +1,7 @@
+{
+  "open": false,
+  "appendHistory": false,
+  "plugins": {
+    "awesome": { "options": { "singleFile": true, "reportLanguage": "en", "publish": false } }
+  }
+}
