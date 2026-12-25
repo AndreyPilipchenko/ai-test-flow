@@ -131,7 +131,7 @@ def bug_text(evidence: Evidence, cause: dict) -> str:
     quotes = [f"- {quote['file']}, line {quote['line']}: {quote['quote']}" for quote in cause["evidence"] if quote["supports"]]
     proof = [cause["proof"]["check"]] if "proof" in cause else [f"To prove it: {cause['nextCheck']}"]
     parts = [
-        f"# Fails: {rows['title']}",
+        f"# Not true in Chatwoot {evidence.first.version}: {rows['title']}",
         f"Version: Chatwoot {evidence.first.version}\nTest case: {evidence.case}",
         "\n".join(["Setup:", *(f"- {text}" for text in rows["setup"])]),
         "\n".join(["Steps:", *(f"{number}. {text}" for number, text in enumerate(rows["steps"], 1))]),

@@ -92,7 +92,7 @@
 - [x] T041 [US4] (PR 13) Test, then write `cases.json` to the evidence in `scripts/collect-evidence.ts`
 - [x] T042 [US4] (PR 13) Test, then refuse to close a bug unless `cases.json` says `automated` for its case, in `scripts/publish-bug.ts`; the rule is in `docs/features/001-bug-approval/spec.md`
 - [x] T044 [US3] (PR 13) Try whether the built-in token of `.github/workflows/publish.yml` can read a run and download its evidence from the test repository. Stop and ask the owner if it needs another key. Result, 2026-12-25: it can, because the test repository is public
-- [ ] T045 [US3] (PR 13) Test, then accept proof only from a run of `checks.yml` started by hand on `main` of the test repository, in `scripts/publish-bug.ts`: compare Evidence.testsCommit (`data-model.md`, "Evidence") with the commit of the run. Correct the contracts and quickstart in `docs/features/001-bug-approval/`. Run quickstart row 12
+- [x] T045 [US3] (PR 13) Test, then accept proof only from a run of `checks.yml` started by hand on `main` of the test repository, in `scripts/publish-bug.ts`: compare Evidence.testsCommit (`data-model.md`, "Evidence") with the commit of the run. Correct the contracts and quickstart in `docs/features/001-bug-approval/`. Run quickstart row 12. Result, 2026-12-25: the run from `main` was accepted and closed bug 2. A run of a pull request branch and one of the main repository were refused; these two were tried with the preview code on a computer, against the real runs, because F-001 was already closed
 
 **Checkpoint**: quickstart rows 10 and 11 give the expected results.
 
@@ -120,7 +120,7 @@
 ## Phase 9: Finish
 
 - T025 is part of T030, and T026 of T029
-- [ ] T027 [P] (PR 11) Update `README.md` and `docs/technical-debt.md`
+- [x] T027 [P] (PR 11) Update `README.md` and `docs/technical-debt.md`
 - [ ] T028 (PR 11) Run the rest of quickstart.md, then `/speckit-converge`
 
 ## Dependencies

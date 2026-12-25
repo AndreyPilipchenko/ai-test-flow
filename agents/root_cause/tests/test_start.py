@@ -74,7 +74,7 @@ class StartTest(unittest.TestCase):
         finding = json.loads((draft / "finding.json").read_text(encoding="utf-8"))
         self.assertEqual((finding["spec"], finding["affectedVersion"], finding.get("fixedVersion")), ("SPEC-001", "v1", None))
         bug = (draft / "bug.md").read_text(encoding="utf-8")
-        for text in ("# Fails: The sender is the support address", "Chatwoot v1", "1. Send the transcript", "2. Read the email",
+        for text in ("# Not true in Chatwoot v1: The sender is the support address", "Chatwoot v1", "1. Send the transcript", "2. Read the email",
                      "- The sender is the support address", 'Received: "agent.private@example.test"', "Cause (probable)", "logs/app.log, line 4"):
             self.assertIn(text, bug)
         self.assertNotIn("Do something else", bug)
