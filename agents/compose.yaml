@@ -1,0 +1,47 @@
+# Container for one run of the root cause agent. start.py starts it; see contracts/command.md of spec 002.
+name: ai-test-flow-root-cause
+
+services:
+  agent:
+    build: .
+    init: true
+    environment:
+      HTTP_PROXY: http://proxy:3128
+      HTTPS_PROXY: http://proxy:3128
+      http_proxy: http://proxy:3128
+      https_proxy: http://proxy:3128
+      NODE_USE_ENV_PROXY: '1'
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
+      DISABLE_AUTOUPDATER: '1'
+      CLAUDE_CONFIG_DIR: /home/node/.claude
+      LANGSMITH_TRACING: 'false'
+    volumes:
+      - claude:/home/node/.claude
+      - ${EVIDENCE:?}:/evidence:ro
+      - ${OUTPUT:?}:/output
+    networks: [isolated]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    pids_limit: 256
+    mem_limit: 2g
+    depends_on: [proxy]
+
+  proxy:
+    image: ubuntu/squid:7.2-26.04_stable@sha256:ce85cbfd7261f87b3679b2972e65e275cbf32676219b3bd01ba4039f1fb6fd44
+    volumes:
+      - ./squid.conf:/etc/squid/squid.conf:ro
+    networks: [isolated, egress]
+
+networks:
+  isolated:
+    internal: true
+    driver_opts:
+      # No gateway address, so the container cannot reach the Docker host either.
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  egress:
+
+volumes:
+  claude:
+    # The sign-in made for the test writing agent (agent/README.md).
+    external: true
+    name: ai-test-flow-agent_claude

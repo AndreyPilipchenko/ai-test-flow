@@ -8,17 +8,17 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 (PR 2) Create `agents/pyproject.toml` and `agents/uv.lock` with the versions from plan.md
-- [ ] T002 [P] (PR 2) Ignore `agent-runs/` and Python's local folders, and allow logs under `findings/`, in `.gitignore`
-- [ ] T003 [P] (PR 2) Run the agent's tests in `.github/workflows/pr.yml`, with uv pinned
+- [x] T001 (PR 2) Create `agents/pyproject.toml` and `agents/uv.lock` with the versions from plan.md
+- [x] T002 [P] (PR 2) Ignore `agent-runs/` and Python's local folders, and allow logs under `findings/`, in `.gitignore`
+- [x] T003 [P] (PR 2) Run the agent's tests in `.github/workflows/pr.yml`, with uv pinned
 
 ## Phase 2: Foundation
 
 **Purpose**: what must hold before any text reaches the model. Needed by every story.
 
-- [ ] T004 [P] (PR 2) Test in `scripts/check-evidence.test.ts`, then write `scripts/check-evidence.ts`: stops for a known secret and for a line that masking would change, prints only the file name (FR-003)
-- [ ] T005 [P] (PR 2) Test in `agents/root_cause/tests/test_model.py`, then write `agents/root_cause/model.py` after `contracts/model-call.md`: stops when another tool or an MCP server is offered, adds up the cost of failed calls too, ends the process at the time limit (FR-018, FR-019)
-- [ ] T006 (PR 2) Try the call with a real sign-in: a full request with real evidence, its cost, and whether the spending limit stops it. Record the result in `docs/features/002-root-cause-agent/research.md`. If a request costs so much that three rounds don't fit into 2 dollars, stop and ask the owner
+- [x] T004 [P] (PR 2) Test in `scripts/check-evidence.test.ts`, then write `scripts/check-evidence.ts`: stops for a known secret and for a line that masking would change, prints only the file name (FR-003)
+- [x] T005 [P] (PR 2) Test in `agents/root_cause/tests/test_model.py`, then write `agents/root_cause/model.py` after `contracts/model-call.md`: stops when another tool or an MCP server is offered, adds up the cost of failed calls too, ends the process at the time limit (FR-018, FR-019)
+- [x] T006 (PR 2) Try the call with a real sign-in: a full request with real evidence, its cost, and whether the spending limit stops it. Record the result in `docs/features/002-root-cause-agent/research.md`. If a request costs so much that three rounds don't fit into 2 dollars, stop and ask the owner
 
 **Checkpoint**: a planted secret stops the start; the cost of one real request is known.
 
@@ -33,7 +33,7 @@
 - [ ] T009 [US1] (PR 2) Write the instructions `agents/root_cause/prompts/propose.md` and `disprove.md`. Evidence stands between marks with a random number, as in `contracts/model-call.md`
 - [ ] T010 [US1] (PR 2) Test in `agents/root_cause/tests/test_graph.py`, then write `agents/root_cause/graph.py`: at most three rounds, the review doesn't see the first answer's reasoning, "unknown" and "cancelled" as in `data-model.md` "Steps and results" (FR-008, 009, 019)
 - [ ] T011 [US1] (PR 2) Test in `agents/root_cause/tests/test_draft.py`, then write `finding.json` and the run record in `agents/root_cause/draft.py`. The record is written after each step, so it survives a failure (FR-014, 020)
-- [ ] T012 [US1] (PR 2) Create `agents/Dockerfile`, `agents/compose.yaml` and `agents/squid.conf` after `contracts/command.md` "The container", and see from inside that GitHub, Azure DevOps and `.env` can't be reached (FR-021)
+- [x] T012 [US1] (PR 2) Create `agents/Dockerfile`, `agents/compose.yaml` and `agents/squid.conf` after `contracts/command.md` "The container", and see from inside that GitHub, Azure DevOps and `.env` can't be reached (FR-021)
 - [ ] T013 [US1] (PR 2) Test in `agents/root_cause/tests/test_start.py`, then write `agents/root_cause/start.py` after `contracts/command.md`: order, exit codes, `--plain`, no overwriting, copies only a draft that passes `scripts/check-finding.ts` (FR-001, 012, 015, 016, 017)
 
 **Checkpoint**: the failed run of TC-001 alone gives a draft with a probable cause.
@@ -69,8 +69,8 @@
 
 ## Dependencies
 
-- T001 before everything in `agents/`; T004 and T005 before T006; T006 before T007 to T013, because its cost may change the limits
-- T007, T008, T009 before T010; T010 and T011 before T013; T012 before a real run
+- T001 before everything in `agents/`; T004, T005 and T012 before T006; T006 before T007 to T013, because its cost may change the limits
+- T007, T008, T009 before T010; T010 and T011 before T013
 - Stories 2 and 3 need story 1. T014 before T015
 - PR 3 needs PR 2 merged. PR 4 can follow without PR 3. T045 of spec 003 needs PR 4
 
