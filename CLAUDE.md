@@ -4,7 +4,7 @@ ai-test-flow is a spec-driven, human-in-the-loop AI quality workflow, tested aga
 
 ## Human decisions
 
-- A person approves specs, merges, and every action in an outside system.
+- A person approves every spec, merge and action in an outside system. Once spec 004 is built, findings, bugs and changes that only add or change Chatwoot specs are approved in Slack; everything else on GitHub.
 - Ask before any push, pull request, visibility change, deployment, Azure DevOps write, or creation of an account, app or access key.
 - The person enters all passwords, tokens and keys. Never print them or write them outside `.env`.
 
@@ -42,6 +42,7 @@ ai-test-flow is a spec-driven, human-in-the-loop AI quality workflow, tested aga
 - Never commit, push or open a pull request yourself. When a commit or PR is needed, suggest the commit message (and the PR title and description), then ask the person to commit and/or create the PR.
 - Exception: the agent bot may commit, push a `bot/*` branch and open a pull request, but only through a command the person starts.
 - In pull requests and commits, write only plain `AB#<id>`. `Fixes AB#<id>` would close the bug without approval.
+- Results and finished tasks go into the next pull request that is needed anyway, not into one of their own.
 - Stage named files; never use `git add -A` or `git add .`.
 - Before suggesting a commit, run `npm run test:scripts` and `npm run check:local-files`, after staging.
 - Never commit, link to or quote ignored local planning files.
