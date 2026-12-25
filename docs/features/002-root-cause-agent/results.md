@@ -50,5 +50,5 @@ B, C and E ran on local Docker.
 | **SC-003** Invented quote, disproved cause or missing proof is never "confirmed" | Met in automated tests with a fake model |
 | **SC-004** Within 15 minutes and 2 dollars | Met: at most 18 seconds and $0.54 |
 | **SC-005** Planted secret and planted instruction | Met: secret in automated tests, instruction in case E |
-| **SC-006** From a cause to its line in under one minute | Open: `finding.json` was too hard to read. Findings now have a readable page with a link to each line; it is not timed yet |
+| **SC-006** From a cause to its line in under one minute | Met: the owner needed less than a minute with the readable page `finding.md`. Before, `finding.json` was too hard to read |
 | **SC-007** Both results published | Met by this page |
