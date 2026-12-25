@@ -1,0 +1,160 @@
+"""Starts the root cause agent on the evidence of one failed test. See agents/README.md.
+
+Runs on the owner's computer with any Python from 3.12 on, without extra packages.
+"""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from datetime import UTC, datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "agents"))
+from root_cause.evidence import RUN_FILES, SPEC_FILES, Evidence, Refused  # noqa: E402
+
+# A little more than the agent's own limit, which normally ends the run first.
+CONTAINER_SECONDS = 17 * 60
+
+
+def copy_run(source: Path, target: Path) -> None:
+    """Takes only the files that are evidence, not the HTML report next to them."""
+    if not (source / "run.json").is_file():
+        raise Refused(f"{source} has no run.json, so it is not the evidence of a run")
+    (target / "logs").mkdir(parents=True)
+    for name in RUN_FILES:
+        if (source / name).is_file():
+            shutil.copyfile(source / name, target / name)
+    for log in sorted((source / "logs").glob("*.log")):
+        shutil.copyfile(log, target / "logs" / log.name)
+
+
+def add_spec(target: Path, case: str) -> None:
+    """The approved spec and case as they were when the test ran."""
+    commit = str(json.loads((target / "run.json").read_text(encoding="utf-8")).get("testsCommit"))
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise Refused("run.json does not name the commit of the tests")
+
+    def git(*arguments: str) -> str:
+        done = subprocess.run(["git", "-C", str(ROOT / "ai-test-flow-tests"), *arguments], capture_output=True, encoding="utf-8")
+        if done.returncode:
+            raise Refused(f"The tests of commit {commit[:7]} cannot be read. Fetch ai-test-flow-tests first")
+        return done.stdout
+
+    for table in git("ls-tree", "-r", "--name-only", commit, "--", "specs").splitlines():
+        if table.endswith("/test-cases.md"):
+            text = git("show", f"{commit}:{table}")
+            if re.search(rf"^\|\s*{case}\s*\|", text, re.MULTILINE):
+                spec = git("show", f"{commit}:{table.removesuffix('test-cases.md')}spec.md")
+                for name, content in zip(SPEC_FILES, (spec, text), strict=True):
+                    (target / name).write_text(content, encoding="utf-8", newline="\n")
+                return
+    raise Refused(f"{case} has no approved test case at commit {commit[:7]}")
+
+
+def check_secrets(evidence: Path) -> None:
+    command = ["node", f"--env-file={ROOT / '.env'}", str(ROOT / "scripts" / "check-evidence.ts"), str(evidence)]
+    if subprocess.run(command).returncode:
+        raise Refused("The check for secrets failed. Nothing was sent to the model")
+
+
+def run_container(evidence: Path, output: Path, arguments: list[str]) -> None:
+    # A project of its own, so that runs at the same time do not stop each other.
+    compose = ["docker", "compose", "-p", f"root-cause-{output.parent.name.lower()}", "-f", str(ROOT / "agents" / "compose.yaml")]
+    environment = {**os.environ, "EVIDENCE": evidence.as_posix(), "OUTPUT": output.as_posix()}
+    try:
+        subprocess.run([*compose, "build", "--quiet", "agent"], env=environment, check=True)
+        command = [*compose, "run", "--rm", "-T", "agent", "python", "-m", "root_cause.graph", *arguments]
+        subprocess.run(command, env=environment, timeout=CONTAINER_SECONDS)
+    finally:
+        subprocess.run([*compose, "down", "--timeout", "2"], env=environment, capture_output=True)
+
+
+def check_finding(folder: Path) -> bool:
+    return subprocess.run(["node", str(ROOT / "scripts" / "check-finding.ts"), str(folder)]).returncode == 0
+
+
+def start(arguments: list[str]) -> int:
+    parser = argparse.ArgumentParser(description="Explains why one test did not pass, and writes a draft finding.")
+    parser.add_argument("--case", required=True, help="for example TC-001")
+    parser.add_argument("--finding", required=True, help="new finding, for example F-001")
+    parser.add_argument("--run", required=True, type=Path, help="folder with the evidence of the failed run")
+    parser.add_argument("--second", type=Path, help="folder with the evidence of a second run")
+    parser.add_argument("--plain", action="store_true", help="one plain request for comparison; writes no draft")
+    options = parser.parse_args(arguments)
+
+    findings = ROOT / "findings" / options.finding
+    if not re.fullmatch(r"TC-\d+", options.case) or not re.fullmatch(r"F-\d+", options.finding):
+        raise Refused("Use names like TC-001 and F-001")
+    if findings.exists() and not options.plain:
+        raise Refused(f"{options.finding} exists already")
+
+    (ROOT / "agent-runs").mkdir(exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix=f"{datetime.now(UTC):%Y%m%d-%H%M%S}-", dir=ROOT / "agent-runs"))
+    evidence, output = folder / "evidence", folder / "output"
+    try:
+        copy_run(options.run, evidence)
+        if options.second:
+            copy_run(options.second, evidence / "second")
+        Evidence(evidence, options.case)
+        add_spec(evidence, options.case)
+        check_secrets(evidence)
+    except BaseException:
+        # Refused evidence may hold a secret, so no copy of it stays here.
+        shutil.rmtree(folder)
+        raise
+
+    output.mkdir()
+    reason = "The container gave no result"
+    try:
+        run_container(evidence, output, ["--case", options.case, "--finding", options.finding, *(["--plain"] if options.plain else [])])
+    except KeyboardInterrupt:
+        reason = "Stopped by the owner"
+    except subprocess.TimeoutExpired:
+        reason = "The time limit is reached"
+    except (subprocess.CalledProcessError, OSError) as error:
+        reason = f"The container did not start: {error}"
+    if not (output / "result.json").is_file():
+        with (output / "run.jsonl").open("a", encoding="utf-8") as record:
+            record.write(json.dumps({"step": "end", "result": "cancelled", "reason": reason}) + "\n")
+        print(f"Cancelled: {reason}. Record: {output}")
+        return 1
+
+    result = json.loads((output / "result.json").read_text(encoding="utf-8"))
+    ai = result["ai"]
+    print(f"Result: {result['result']}, {ai['calls']} calls, {ai['durationSeconds']} s, ${ai['costUsd']:.2f}. Record: {output}")
+    if result["result"] in ("cancelled", "refused"):
+        print(f"Reason: {result['reason']}")
+        return 1 if result["result"] == "cancelled" else 2
+    for cause in result["causes"]:
+        print(f"- {cause['route']} ({cause.get('confidence', 'not checked')}): {cause['summary']}")
+    if options.plain:
+        return 0
+
+    draft = output / "draft"
+    shutil.copytree(evidence, draft / "evidence")
+    if not check_finding(draft):
+        print(f"The draft did not pass the finding check, so it was not added to findings. It is in {draft}")
+        return 1
+    shutil.copytree(draft, findings)
+    print(f"Draft: {findings}. Review it; nothing was committed.")
+    if any(cause["route"] == "product-defect" for cause in result["causes"]):
+        print("If this could be a new, non-public vulnerability: do not commit it. Review and report it privately.")
+    return 0
+
+
+def main(arguments: list[str]) -> int:
+    try:
+        return start(arguments)
+    except Refused as reason:
+        print(f"Refused: {reason}")
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

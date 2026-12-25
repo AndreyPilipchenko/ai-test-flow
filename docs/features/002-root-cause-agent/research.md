@@ -35,9 +35,35 @@ Tried on 2026-12-25, with real evidence from runs [51832265544](https://github.c
 - A passed test stores no state of the application. For the second run, the passed health check stands in for it.
 - `.gitignore` hides `*.log`, so the logs of a finding would be missing from its pull request without a change.
 
+## First requests with real evidence
+
+Task T006, 2026-12-25, in the new container, with 56,945 characters of evidence from the failed run. One try each.
+
+| Trial | Result |
+|---|---|
+| **Propose causes** | $0.26, 8 seconds. Leading cause: product defect. All 7 quotes exist |
+| **Disprove the claim** | $0.25, 7 seconds. Not disproved, 4 doubts. All 5 quotes exist, one only in its escaped form |
+| **Limit of $0.02 for one call** | Stopped, but only after it had cost $0.26 |
+| **Network** | The model's site can be reached. GitHub, Azure DevOps and npm are blocked, and so is a direct connection |
+| **Files** | Evidence is read-only. No `.env` and no Docker socket |
+
+**What follows:**
+- Three rounds with two requests each cost about $1.55, so they fit into 2 dollars. Extra evidence makes later rounds dearer. The usual case, one round, costs about $0.50.
+- The limit of the command is not exact. Our code therefore doesn't start a call when less is left than the dearest call so far. A much dearer call could still go slightly over.
+- The model used the search texts like a web search. The instructions must say that they are looked up word for word in the logs.
+
+## First complete runs
+
+2026-12-25, with the finished agent in its container. One run each, on bug #10824, which is public, so the model may know it.
+
+| Evidence | Result | Calls | Time | Cost |
+|---|---|---|---|---|
+| **Failed run (v4.20.0)** | Product defect, probable | 2 | 11 s | $0.54 |
+| **The same, with the passed run (v4.20.3)** | Product defect, confirmed | 2 | 11 s | $0.54 |
+
+Both drafts passed the finding check. The agent found the wrong sender, but not the line of Chatwoot that causes it, as expected.
+
 ## Not tried yet
 
-- A complete request with real evidence, and its cost
-- Whether the cost limit of one call stops exactly at the limit
-- The new container and its proxy
-- LangGraph inside the container
+- More than one round with the real model
+- The five example cases and the comparison with a plain request (T018, T019)

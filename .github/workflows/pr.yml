@@ -75,6 +75,9 @@ jobs:
         run: |
           npm run test:scripts
           python3 -m unittest discover -s scripts
+      - name: Agent tests
+        if: '!cancelled()'
+        run: pipx run uv==0.14.0 run --locked --project agents python -m unittest discover -s agents
 
   chatwoot:
     runs-on: ubuntu-24.04

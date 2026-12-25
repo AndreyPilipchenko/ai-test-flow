@@ -1,0 +1,33 @@
+# Agents
+
+One folder per agent, in Python with LangGraph. The AI model gets text and returns data. It has no tools: code reads, searches, checks and writes.
+
+## Root cause agent
+
+Explains why one test did not pass, and writes a draft finding for review. Playwright decides pass or fail, never this agent. [Spec and plan](../docs/features/002-root-cause-agent/spec.md)
+
+**Needs:** Docker, Node 24, Python 3.12 or newer, `.env`, an up-to-date clone of `ai-test-flow-tests` in this folder, and the Claude sign-in of the [test writing agent](../agent/README.md).
+
+```text
+gh run download <run> -R <owner>/ai-test-flow-tests -n evidence -D test-results/failed
+python agents/root_cause/start.py --case TC-001 --finding F-001 --run test-results/failed
+```
+
+Add `--second <folder>` with a run that separates the possible causes, for example the same test on the fixed version. Only then can a cause be "confirmed".
+
+| Where | What |
+|---|---|
+| `findings/F-001/` | The draft. Nothing is committed |
+| `agent-runs/<time>/` | Record, requests, answers and a copy of the evidence. Ignored by Git; delete it when you like |
+
+**Limits:** 3 rounds, 15 minutes and 2 US dollars per run. Claude Code checks its spending limit only after an answer, so an unusually expensive answer can go slightly over. A normal run cost about $0.54.
+
+**Please check in each draft:** do the quotes really show the cause? "Confirmed" means that the second run fits, not that the explanation is complete. A possible new vulnerability is reported privately and never committed.
+
+## Tests
+
+Free, without a sign-in:
+
+```text
+uv run --locked --project agents python -m unittest discover -s agents
+```

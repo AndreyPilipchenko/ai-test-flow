@@ -14,6 +14,7 @@
 # Dependencies and raw run output
 node_modules/
 __pycache__/
+.venv/
 dist/
 coverage/
 test-results/
@@ -22,6 +23,9 @@ blob-report/
 .auth/
 /evidence/
 *.log
+# Reviewed evidence of a finding, which is already masked
+!/findings/**/*.log
+/agent-runs/
 
 # OS and editor files
 .DS_Store

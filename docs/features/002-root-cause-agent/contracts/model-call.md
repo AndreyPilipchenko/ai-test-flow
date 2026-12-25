@@ -11,7 +11,7 @@ claude -p --model claude-opus-5-6 --tools "" --strict-mcp-config --safe-mode --d
 - The request text goes in through standard input, never on the command line.
 - **Stop at once** if the first message offers any tool besides `StructuredOutput`, or any MCP server.
 - **Time:** the process is ended when the 15 minutes of the run are over.
-- **Cost:** `total_cost_usd` of every call is added up, also of failed ones. Each call gets only what is left of the 2 dollars.
+- **Cost:** `total_cost_usd` of every call is added up, also of failed ones. Each call gets only what is left of the 2 dollars. The command checks this only after an answer, so no call starts when less is left than the dearest call so far.
 - **Answer:** `structured_output`, checked again against the same format in Python.
 
 | Case | Treated as |

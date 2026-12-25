@@ -12,9 +12,11 @@
 ## Selected evidence
 
 In this order, up to 60,000 characters:
-1. the result of the case, the run's errors, state of the application, versions
+1. the spec and the case, the result of the case, the run's errors, state of the application, versions, and the same from the second run
 2. log lines with a warning or error, from the start of the run to 5 seconds after the check of the application
 3. the other log lines of that time, except health checks
+
+Within 2 and 3, the lines closest to the failure come first. The model can only find logs of the second run by search.
 
 Every line keeps its file name and line number. Whatever does not fit is counted per file and listed in the draft as not read.
 
@@ -37,7 +39,7 @@ The answer holds 1 to 3 causes, best first, and up to 3 search texts for more ev
 
 | Rule | If broken |
 |---|---|
-| Each quote has at least 10 characters and exists in the named file | Cause sent back with the reason |
+| Each quote has at least 10 characters and exists in the named file | Leading cause: sent back with the reason. Another cause: dropped |
 | A product defect needs a failed check, not a timeout or crash, and a healthy application. A second run does not change this | Cause sent back |
 | `unknown` is never confirmed | Always "probable" |
 | Answer in the wrong form | Round counts, reason sent back |
@@ -80,13 +82,13 @@ refused            "unknown", after 3 rounds
 | Field | Content |
 |---|---|
 | `causes[].evidence[].line` | Line number, set by code |
-| `causes[].nextCheck` | For a probable cause |
+| `causes[].nextCheck`, `causes[].whyProbable` | For a probable cause |
 | `application` | State after the test |
 | `doubts`, `notRead` | From the review, and from the selection |
 | `ai` | `model`, `durationSeconds`, `costUsd`, `result`, number of rounds and calls, checksum of the instructions |
 
-`evidence/` holds the first run, and `evidence/second/` the second. The HTML report is not copied. `bug.md` exists only for a product defect: title, version, steps, expected, actual, cause with "probable" or "confirmed", evidence.
+`evidence/` holds the first run with `spec.md` and `test-cases.md` as they were tested, and `evidence/second/` the second. The HTML report is not copied. `bug.md` exists only for a product defect: title, version, steps, expected, actual, cause with "probable" or "confirmed", evidence.
 
 ## Run record (`agent-runs/<time>/run.jsonl`)
 
-One line per step: name, round, result, duration, cost, tokens. It is written after each step, so it also exists after a failure. Requests and answers are stored next to it, on the owner's computer only.
+One line per step: name, round, result, duration, cost, tokens. It is written after each step, so it also exists after a failure. Requests, answers and a copy of the evidence are stored next to it, on the owner's computer only. After a refusal nothing is kept, because refused evidence may hold a secret.
