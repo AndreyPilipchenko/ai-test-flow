@@ -21,5 +21,7 @@ npm ci --ignore-scripts --prefix ai-test-flow-tests
 | **7** | Merge a change in the test repository, then start a run here | The evidence names the new commit |
 | **8** | Open pull requests in the test repository: case and test changed; only the case; case removed with its test | Rejected; accepted with a list of tests; accepted |
 | **9** | Remove a test, use an unknown case number, omit the number, drop a result, remove a case that a finding names, leave the clone out | Each is rejected |
+| **10** | Change a step, an expected result or a criterion of TC-001; then only spaces; then another case | Outdated; still automated; still automated |
+| **11** | Try to close a bug with a run in which its case was outdated | Refused, with the reason |
 
 Rows 1 to 3 are run on the moved test. Results from before the move do not count.

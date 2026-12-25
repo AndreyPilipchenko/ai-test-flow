@@ -29,9 +29,25 @@ A renamed file counts as one deleted and one added.
 States: raw → masked → report → searched → published. Any failure leads to: all deleted, nothing published.
 
 ## Case status
-| Has a test | Has a result in this run | Status |
-|---|---|---|
-| no | – | planned |
-| yes | yes | automated |
-| yes | no | error |
-| had one on `main`, now none | – | error, unless the case is gone too |
+| Has a test | Recorded fingerprint | Has a result in this run | Status |
+|---|---|---|---|
+| no | – | – | planned |
+| yes | current | yes | automated |
+| yes | other | yes | outdated |
+| yes | missing or not readable | – | error |
+| yes | any | no | error |
+| had one on `main`, now none | – | – | error, unless the case is gone too |
+
+If several tests name a case and one of them records another fingerprint, the case is outdated.
+
+## Case fingerprint
+The first 8 characters of a SHA-256, calculated from:
+1. the rows of the case in `test-cases.md`, from its own row to the next case or the end of the file
+2. the lines of the criteria it covers in `spec.md`
+
+Before that, line endings and repeated spaces are made equal, and spaces around table cells are removed.
+
+A test records it next to its tag: `{ tag: '@TC-001', annotation: { type: 'case', description: 'TC-001 1a2b3c4d' } }`
+
+## Case status in the evidence (`cases.json`)
+For each case: `id`, `status`, and `fingerprint`, the current one. Closing a bug requires `automated` for its case.
