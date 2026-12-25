@@ -54,6 +54,7 @@ We look at this again when evidence makes the repository slow, or when the portf
 ## Consequences and limits
 
 - **One protection becomes weaker on purpose.** Someone who controls the owner's Slack account, or the computer that runs the bot, could approve a request that the owner started. Until now this needed the owner's GitHub account.
+- Added on 2026-12-26: the agent bot may also start a request, after the owner pressed Continue in Slack. GitHub cannot check that press, so the approval on the exact text stays the only protection against a wrong bug.
 - An app gets the right to merge in the test repository. GitHub cannot limit it to specs; our workflow does. No app may merge in `ai-test-flow`.
 - If the bot does not run, everything waits.
 - How visitors of the portfolio see the bugs in the private Azure DevOps project is still open.

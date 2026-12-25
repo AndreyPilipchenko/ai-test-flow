@@ -79,15 +79,17 @@ A reviewer who has no access to Azure DevOps wants to know whether a bug was rea
 
 **Before approval**
 
-- **FR-001**: Only the owner MUST be able to start a request, and only from approved content on `main`. Changes when [spec 004](../004-slack-approvals/spec.md) is built: the code still comes from `main`, but the finding may be a draft on a bot branch.
-- **FR-002**: Each request MUST cover one finding and one action: file or close.
+- **FR-001**: Only the owner MUST be able to start a request, and only from approved content on `main`. Changes when [spec 004](../004-slack-approvals/spec.md) is built: the code still comes from `main`, but the finding may be a draft on a bot branch, and the agent bot may start a request to file a bug or create a task after the owner pressed Continue in Slack. The approval stays with the owner.
+- **FR-002**: Each request MUST cover one finding and one action: file or close. Changes when [spec 002](../002-root-cause-agent/spec.md) phase 7 is built: a third action creates an investigation task for a finding whose cause is unknown.
 - **FR-003**: Filing MUST require a finding that passes the finding check, names a product defect as a cause, and has not been filed. Changes when [spec 004](../004-slack-approvals/spec.md) is built: the approval to file also accepts the finding, so it needs no merge before.
 - **FR-004**: Filing MUST use the test run recorded in the finding's evidence. In that run the finding's test case MUST NOT have passed.
-- **FR-005**: Closing MUST require a receipt for the filed bug, and a test run named by the owner in which the same test case passed on the version that the finding names as fixed. Changes when [spec 004](../004-slack-approvals/spec.md) is built: the bug is found by its finding instead of by a merged receipt.
+- **FR-005**: Closing MUST require a receipt for the filed bug, and a test run named by the owner in which the same test case passed on the version that the finding names as fixed. Changes when [spec 004](../004-slack-approvals/spec.md) is built: the bug is found by its finding instead of by a merged receipt, and every test that the finding names must have passed.
 - **FR-006**: Every test run used as proof MUST be a run of the test repository, `ai-test-flow-tests`, started by hand on its `main`. If its evidence does not name the same commit, the request MUST stop. Changed on 2026-12-25, see [decision 0006](../../decisions/0006-test-runs-and-case-changes.md).
 - **FR-019**: A bug MUST NOT be closed with a run in which its case was outdated, or whose evidence does not say.
 - **FR-007**: The preview MUST show the complete text that will be written, the action, the finding, the test run, the version and a fingerprint of the text.
 - **FR-008**: If any condition is not met, the request MUST stop before asking for approval and give the reason in plain words.
+
+- **FR-020**: Once built, a task MUST follow the same rules as a bug: exact text, approval, fingerprint, at most one for a finding, read back, receipt. It MUST require a finding whose leading cause is "unknown".
 
 **Approval**
 
@@ -131,5 +133,5 @@ A reviewer who has no access to Azure DevOps wants to know whether a bug was rea
 - One passing retest is enough to close a bug.
 - Receipts are produced by the request and added to the repository later, in a reviewed pull request.
 - Bugs describe Chatwoot problems that are already public. Possible new vulnerabilities are out of scope and never go through this process.
-- Out of scope: editing a filed bug, reopening, bulk filing, other trackers, and sending test run status to Azure DevOps.
+- Out of scope: closing an investigation task, editing a filed bug, reopening, bulk filing, other trackers, and sending test run status to Azure DevOps.
 - The finding format needs three additions: affected version, fixed version and exact bug text.

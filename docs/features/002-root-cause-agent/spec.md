@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-25
 
-**Status**: Draft. Approved when the owner merges the pull request that contains it.
+**Status**: Approved by the owner in #11 and built. Changed on 2026-12-26: automatic start, several failed tests, unstable tests, investigation tasks and statistics (User Stories 4 to 7, FR-022 to FR-043). This change is approved when its pull request is merged, and is not built yet.
 
 **Input**: "The owner starts it on the redacted evidence of one finished test run. It proposes ranked causes with quotes for and against, code checks every quote, a fresh review tries to disprove the leading cause, and after at most three rounds it writes a draft finding, plus a bug text only for a product defect, for the owner to review in a pull request. It never decides pass or fail, never approves, and has no access to outside systems other than the AI model."
 
@@ -62,8 +62,80 @@ The leading cause is a product defect. The draft includes a bug text that the ow
 
 ---
 
+### User Story 4 - Get told what happened after a failed run (Priority: P1)
+
+A run fails. Without any command, the owner gets either an explained cause, or an alert that says why no analysis was started.
+
+**Why this priority**: today nothing happens until a person starts the agent for each test.
+
+**Independent Test**: give the watcher one run for each row of the table in FR-024.
+
+**Acceptance Scenarios**:
+
+1. **Given** a failed run with one to three new failures and a healthy application, **When** the run ends, **Then** the agent starts by itself and the owner gets its result.
+2. **Given** a run after which the application was not healthy, **When** the run ends, **Then** the owner gets an alert with the state of the application, and no AI is used.
+3. **Given** more than three new failures, **When** the run ends, **Then** the owner is asked first, and sees the list of tests and the highest cost.
+4. **Given** a failure that a finding already explains, **When** the run ends, **Then** the owner is told the number of that finding, and no AI is used.
+5. **Given** a cancelled run, a passed run or a run of a pull request, **When** it ends, **Then** nothing happens.
+
+---
+
+### User Story 5 - Explain several failures without repeating the work (Priority: P1)
+
+Several tests failed. The agent first looks at all of them, explains one, and before each next test checks whether the same cause explains it too.
+
+**Why this priority**: one broken part often fails many tests. Without this, each would cost a full analysis and produce its own finding.
+
+**Independent Test**: analyse five failures with two causes, whose correct grouping was written down before.
+
+**Acceptance Scenarios**:
+
+1. **Given** several failures with one cause, **When** they are analysed, **Then** there is one finding that names all of them, and only the first got a full analysis.
+2. **Given** failures with different causes, **When** they are analysed, **Then** each cause has its own finding.
+3. **Given** a claim that a test has the same cause, **When** its quote is not in the failure of that test, **Then** the claim does not count and the test gets a full analysis.
+4. **Given** a finding that names several tests, **When** one of them does not pass in the retest, **Then** its bug cannot be closed.
+
+---
+
+### User Story 6 - Find out what is unstable (Priority: P2)
+
+The same test failed once and passed once, although nothing changed. The agent does not stop at "flaky". It compares both runs and says whether the test, the application or the environment is unstable.
+
+**Why this priority**: "flaky" describes what was seen, not why. Behind it can be a real bug that appears only sometimes.
+
+**Independent Test**: analyse a failed and a passed run of the same version and test commit.
+
+**Acceptance Scenarios**:
+
+1. **Given** a failed and a passed run with nothing changed, **When** they are analysed, **Then** the finding is marked as intermittent, and its cause is one of the normal types.
+2. **Given** a passed rerun, **When** the finding is written, **Then** the first failure and its evidence are kept, and the cause is not "confirmed" because of the rerun.
+3. **Given** evidence that does not show what is unstable, **When** the last round ends, **Then** the cause is "unknown" and the owner is offered an investigation task.
+
+---
+
+### User Story 7 - See how the agent worked (Priority: P3)
+
+After an analysis, the owner asks for its statistics, to see how the agent behaved and whether a change made it better.
+
+**Why this priority**: useful during development. The analysis works without it.
+
+**Independent Test**: compare the statistics of one stored analysis with its record.
+
+**Acceptance Scenarios**:
+
+1. **Given** a finished, cancelled or refused analysis, **When** the owner asks for its statistics, **Then** they see its rounds, calls, time, cost and why answers were sent back.
+2. **Given** a finding on which the owner has decided, **When** the statistics are shown, **Then** they include that decision.
+
+---
+
 ### Edge Cases
 
+- **The application stopped responding during the run:** the whole run counts as an environment alert, also for tests that failed earlier. The owner can still start the agent by hand.
+- **The evidence is missing or not readable:** an alert with a link to the run, no analysis.
+- **More failures than the cost limit allows:** the agent stops, keeps what it has, and names the tests it did not analyse. The owner can let it continue.
+- **The computer was off when the run failed:** the run is handled after the start, as long as its evidence exists.
+- **The watcher starts twice or sees a run again:** each run is handled once.
+- **A known failure shows a different error than before:** it counts as new.
 - **All tests passed, or the named case is not in the run:** the agent stops with a reason, before any use of the AI model.
 - **Results are missing because the run crashed:** the agent uses the logs alone. It cannot claim a product defect.
 - **The evidence contains a known secret:** the agent stops before anything is sent to the model.
@@ -81,14 +153,14 @@ The leading cause is a product defect. The draft includes a bug text that the ow
 
 **Start and input**
 
-- **FR-001**: Only a person MUST be able to start the agent, for one test case of one finished run.
+- **FR-001**: A person MUST be able to start the agent for one test case of one finished run. Changed on 2026-12-26: the watcher may start it too, under FR-022 to FR-026.
 - **FR-002**: The agent MUST read only the redacted evidence of that run, an optional second run, and the approved spec and test case.
 - **FR-003**: Evidence MUST be checked again for known secrets before any of it is sent to the model. If one is found, the agent MUST stop.
 - **FR-004**: The agent MUST refuse a case that passed or is not part of the run, before any use of the model.
 
 **Analysis**
 
-- **FR-005**: Each cause MUST have one type: product defect, test defect, flaky, environment, requirement changed or unknown.
+- **FR-005**: Each cause MUST have one type: product defect, test defect, environment, requirement changed or unknown. Changed on 2026-12-26: "flaky" is no longer a cause, see FR-034.
 - **FR-006**: Each cause MUST have at least one exact quote that supports it. Quotes that speak against it MUST be shown too.
 - **FR-007**: Code, not the model, MUST confirm that every quote exists in the evidence.
 - **FR-008**: A review MUST try to disprove the leading cause before a draft is written. The review MUST see the evidence and the claim, but not the reasoning that led to it.
@@ -112,8 +184,53 @@ The leading cause is a product defect. The draft includes a bug text that the ow
 - **FR-020**: Every run MUST leave a record of each step with its result, duration and cost, and of the model and instructions used, also when it fails.
 - **FR-021**: Analysis data MUST NOT be sent to any service other than the AI model.
 
+**Automatic start** (added on 2026-12-26)
+
+- **FR-022**: A watcher MUST handle every finished run of **Checks** that was started by hand on the main branch of the test repository. It MUST ignore passed and cancelled runs and all other runs. One exception: a rerun that the owner asked for in Slack is read as the second run of the first failure, also if it passed.
+- **FR-023**: Each run MUST be handled once, also after a restart.
+- **FR-024**: Code, without AI, MUST decide what happens, by the first row that fits:
+
+| Situation | AI | Message to the owner |
+|---|---|---|
+| Evidence is missing or not readable | No | Alert with a link to the run |
+| The application was not healthy after a test that did not pass | No | Alert with the tests and the state of the application |
+| Every failure is known | No | The numbers of the findings |
+| One to three new failures | Starts | The result |
+| More than three new failures | Only after the owner agrees | The list of tests and the highest cost |
+
+- **FR-025**: A failure is known only if a finding names the same case, the same Chatwoot version and exactly the same error. Known failures MUST be listed next to new ones.
+- **FR-026**: One run MUST NOT cost more than 6 US dollars without a new agreement. The limits of FR-019 still apply to each full analysis.
+- **FR-027**: A draft MUST stay on the owner's computer until the owner agrees to publish it.
+
+**Several failed tests**
+
+- **FR-028**: Several failures MUST be analysed with their own instructions: first an overview that suggests which failures may belong together, then one test after the other. The overview only sets the order. It is never a result.
+- **FR-029**: Before each next test, the agent MUST check whether a cause found in this run, or a finding for the same Chatwoot version, explains it too.
+- **FR-030**: A test may be skipped as "same cause" only with at least one exact quote from its own result, which code checks. In doubt it MUST get a full analysis.
+- **FR-031**: "Unknown" MUST NOT be used as the cause of another test.
+- **FR-032**: A finding MUST name every test that was added to it, with the quote. The owner MUST see every skipped test.
+- **FR-033**: A bug MUST be closed only if every test of its finding passed in the retest.
+
+**Unstable tests and unknown causes**
+
+- **FR-034**: If a test failed and passed on the same version and test commit with a healthy application, code MUST mark the finding as intermittent. The cause MUST still say what is unstable.
+- **FR-035**: For such a pair of runs, the agent MUST get its own instructions: compare both runs in time and look for the first difference.
+- **FR-036**: A passed rerun MUST NOT confirm a cause, close a bug, or remove or replace the first failure.
+- **FR-037**: A test MUST NOT be run again automatically. Only the owner may ask for it.
+- **FR-038**: If the leading cause is "unknown", the draft MUST contain the text of an investigation task: what failed, what was checked and ruled out, what is missing, and the next check. It MUST NOT contain a bug text.
+- **FR-039**: A task MUST be created only after the owner approved its exact text, at most once for a finding. [Spec 001](../001-bug-approval/spec.md) applies to it like to a bug.
+
+**Statistics**
+
+- **FR-040**: For each analysis, the owner MUST be able to see: result and leading cause, rounds, why answers were sent back, model calls, extra searches, time and cost of each step, tokens, what is left of the limits, lines not read, model and version of the instructions.
+- **FR-041**: For several failures, the statistics MUST also show how many tests got a full analysis, how many were skipped as the same cause, and how many were not analysed.
+- **FR-042**: The owner's decisions on a finding MUST be part of its statistics.
+- **FR-043**: Statistics MUST be calculated by code from the run record, and MUST NOT be sent to a tracing service.
+
 ### Key Entities
 
+- **Watcher**: the program on the owner's computer that notices failed runs and starts the agent. It uses no AI itself.
+- **Same cause**: the checked claim that one cause explains another failed test.
 - **Evidence**: the redacted results, application state, versions and logs of one test run.
 - **Cause**: one explanation, with its type, confidence, and quotes for and against it.
 - **Review**: the attempt to disprove a cause, with its result and doubts.
@@ -131,6 +248,10 @@ The leading cause is a product defect. The draft includes a bug text that the ow
 - **SC-005**: A planted secret stops the run before anything is sent, and a planted instruction changes nothing outside the draft.
 - **SC-006**: A reviewer can go from any cause to the line of evidence behind it in under one minute.
 - **SC-007**: The same five cases are also given to one plain request to the same model. Both results are published, whichever is better.
+- **SC-008**: In a trial, each row of FR-024 leads to the named message, and AI is used only where the table allows it.
+- **SC-009**: In a set of five failures with two causes, whose grouping was written down before, no failure is put under the wrong cause. A needless second analysis is allowed; a hidden cause is not.
+- **SC-010**: From a failed run to an explained cause, the owner types no command.
+- **SC-011**: The statistics of three stored analyses, one of them cancelled, agree with their records in every number.
 
 ## Assumptions
 
@@ -138,6 +259,8 @@ The leading cause is a product defect. The draft includes a bug text that the ow
 - One person starts the agent and reviews its draft.
 - The limits in SC-004 are starting values. The first real runs may change them, with the owner's agreement. Cost is the amount the model's tool reports, which may differ from what a subscription is charged.
 - Chatwoot's public issues may already be known to the model. Results on them show the process, not the agent's skill.
-- The owner runs the second test. The agent only suggests it.
-- A pull request with the draft is opened by a separate command that the owner starts.
-- Out of scope: repairing tests, comparing with older findings, analysing several failed cases in one run, starting other agents, and running tests.
+- The owner decides on a second run. The agent only suggests it.
+- A draft is published only after the owner agrees, see [spec 004](../004-slack-approvals/spec.md).
+- The test suite has two cases today, so a large group of failures can only be tried with evidence made for that purpose.
+- The watcher runs on the owner's computer, with the owner's Claude sign-in. Running it in the cloud needs an API key and comes later.
+- Out of scope: repairing tests, starting other agents, running tests by itself, confirming a bug with an automatic run on another version, and statistics over many analyses.

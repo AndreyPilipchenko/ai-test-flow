@@ -67,6 +67,20 @@
 - [x] T020 (PR 4) The owner starts the agent with both runs of TC-001, reviews `findings/F-001/` and measures the time from a cause to its line (SC-006). Then the owner starts the bot command that opens the pull request. Result, 2026-12-25: under one minute, with the readable page `finding.md`
 - [x] T021 Run `/speckit-converge` and mark this list. Result, 2026-12-25: no gap in the code. T020 was finished after it
 
+## Phase 7: Automatic start, several failures, statistics (added on 2026-12-26)
+
+After the Slack bot of spec 004 works. Tests first, with the fake model.
+
+- [ ] T022 [US6] Test, then remove `flaky` from rules.py, prompts/propose.md and scripts/check-finding.ts, mark intermittent findings, and add prompts/intermittent.md (FR-005, FR-034 to FR-036)
+- [ ] T023 [US5] Test, then write group.py with prompts/group.md and prompts/same-cause.md: one cause for five tests, two causes mixed, an invented quote, a quote of another test, "unknown" as cause, limit reached (FR-026, FR-028 to FR-031)
+- [ ] T024 [US5] Test, then add `alsoCases` to draft.py, readable.py, scripts/check-finding.ts and scripts/traceability.ts, and let scripts/publish-bug.ts require every test of the finding in the retest (FR-032, FR-033)
+- [ ] T025 [US6] Test, then write `task.md` in draft.py, and add the action "task" to scripts/publish-bug.ts and publish.yml (FR-038, FR-039)
+- [ ] T026 [US4] Test, then write watch.py: every row of FR-024, a run seen twice, a restart, a changed error, number of the next finding (FR-001, FR-022 to FR-027, FR-037)
+- [ ] T027 [US7] Test, then write stats.py against stored records, and add searches and group results to the run record (FR-040 to FR-043, SC-011)
+- [ ] T028 Real model: run 51853929575, where TC-001 and TC-002 failed on v4.20.0. TC-001 must be recognised as F-001. Write down the expected answer for TC-002 before, outside the repository
+- [ ] T029 Real model: five failures with two causes, made for this purpose, grouping written down before (SC-009)
+- [ ] T030 Trials of SC-008 and SC-010, then update results.md and agents/README.md
+
 ## Dependencies
 
 - T001 before everything in `agents/`; T004, T005 and T012 before T006; T006 before T007 to T013, because its cost may change the limits
