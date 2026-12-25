@@ -19,7 +19,7 @@ CASES_TABLE = """# Test cases for SPEC-001
 | **1. CASE DETAILS** |  |  |  |  |
 |---|---|---|---|---|
 | **ID** | **Title** | **Coverage reference** | **Test type** | **Scenario type** |
-| TC-001 | The sender is the support address | AC-1 | Functional | Negative |
+| TC-001 | The sender is the support address | AC-1, AC-2 | Functional | Negative |
 | **2. SETUP** |  |  |  |  |
 | **Prerequisites** | An inbox exists |  |  |  |
 | **Test data** | A unique text |  |  |  |
@@ -57,7 +57,7 @@ def write_run(
 
 
 def write_spec(folder: Path) -> None:
-    (folder / "spec.md").write_text("# SPEC-001: Privacy\n\n- **AC-1:** The sender is the support address.\n", newline="\n")
+    (folder / "spec.md").write_text("# SPEC-001: Privacy\n\n- **AC-1:** The sender is the support address.\n- **AC-2:** The reply is shown.\n", newline="\n")
     (folder / "test-cases.md").write_text(CASES_TABLE, newline="\n")
 
 

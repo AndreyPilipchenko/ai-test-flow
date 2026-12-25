@@ -81,6 +81,8 @@ refused            "unknown", after 3 rounds
 
 | Field | Content |
 |---|---|
+| `status` | Always "open". Bug approval changes it |
+| `criteria` | The criteria that the leading cause names, or all that the case covers |
 | `causes[].evidence[].line` | Line number, set by code |
 | `causes[].nextCheck`, `causes[].whyProbable` | For a probable cause |
 | `application` | State after the test |

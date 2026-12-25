@@ -70,6 +70,12 @@ class GraphTest(unittest.TestCase):
         self.assertIn(False, [quote["supports"] for quote in leading["evidence"]])
         self.assertEqual(finding["ai"]["calls"], 2)
 
+    def test_names_the_broken_criteria_or_all_that_the_case_covers(self):
+        for summary, expected in (("This breaks AC-1", ["AC-1"]), ("The sender is wrong", ["AC-1", "AC-2"]), ("AC-9 is broken", ["AC-1", "AC-2"])):
+            with self.subTest(summary):
+                finding = self.run_agent(proposal(cause(summary=summary)), review())
+                self.assertEqual((finding["criteria"], finding["status"]), (expected, "open"))
+
     def test_a_second_run_confirms_only_the_leading_cause(self):
         finding = self.run_agent(proposal(cause(), cause()), review(), second={"outcome": "passed", "version": "v2"})
         self.assertEqual([cause["confidence"] for cause in finding["causes"]], ["confirmed", "probable"])

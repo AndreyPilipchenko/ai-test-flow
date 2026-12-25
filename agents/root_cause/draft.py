@@ -72,7 +72,14 @@ def write_draft(folder: Path, finding: str, evidence: Evidence, outcome: dict, a
     causes = outcome["causes"]
     defect = next((cause for cause in causes if cause["route"] == "product-defect"), None)
     spec = re.match(r"# (SPEC-\d+)", evidence.files.get("spec.md", ""))
-    content = {"id": finding, "case": evidence.case, "spec": spec and spec[1], "causes": causes}
+    content = {
+        "id": finding,
+        "status": "open",
+        "case": evidence.case,
+        "spec": spec and spec[1],
+        "criteria": broken_criteria(evidence, causes[0]),
+        "causes": causes,
+    }
     if defect:
         content["affectedVersion"] = evidence.first.version
         if defect["confidence"] == "confirmed":
@@ -87,9 +94,16 @@ def write_draft(folder: Path, finding: str, evidence: Evidence, outcome: dict, a
     (folder / "finding.json").write_text(json.dumps(content, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 
 
+def broken_criteria(evidence: Evidence, leading: dict) -> list[str]:
+    """The criteria named by the leading cause, or all that the case covers when it names none of them."""
+    covered = case_rows(evidence.files.get("test-cases.md", ""), evidence.case)["criteria"]
+    named = re.findall(r"AC-\d+", " ".join([leading["summary"], *(quote["quote"] for quote in leading["evidence"] if quote["supports"])]))
+    return [criterion for criterion in covered if criterion in named] or covered
+
+
 def case_rows(table: str, case: str) -> dict:
     """Title, preparation and steps of one case from test-cases.md."""
-    found, rows = False, {"title": case, "setup": [], "steps": [], "expected": []}
+    found, rows = False, {"title": case, "criteria": [], "setup": [], "steps": [], "expected": []}
     for line in table.splitlines():
         cells = [cell.strip() for cell in re.split(r"(?<!\\)\|", line)[1:-1]]
         if len(cells) < 3:
@@ -99,6 +113,7 @@ def case_rows(table: str, case: str) -> dict:
             found = name == case
             if found:
                 rows["title"] = cells[1]
+                rows["criteria"] = re.findall(r"AC-\d+", cells[2])
         elif found and name in ("Prerequisites", "Test data"):
             rows["setup"].append(f"{name}: {cells[1]}")
         elif found and (name.isdigit() or name == "+"):
