@@ -2,7 +2,7 @@
 
 A portfolio project showing how a B2B SaaS team could use AI in quality work while people keep the decisions that matter.
 
-> **Status: early work.** The M0 trials are done; see the [results](docs/decisions/0001-m0-trials.md). M1a, one bug through the full loop, is almost done: the first bug went from a failed test to a closed bug. The prevention step is still open.
+> **Status: early work.** The M0 trials are done; see the [results](docs/decisions/0001-m0-trials.md). M1a, one bug through the full loop, is almost done: the first bug went through every step. A few last checks are still open.
 
 ## Goal
 
@@ -25,6 +25,7 @@ The company in the scenario is fictional. The application under test is real: [C
 | **Root cause** | An AI agent proposes, code checks its quotes, a person reviews | [Finding F-001](findings/F-001/bug.md) |
 | **Bug** | A person approves the exact text | [Receipt](findings/F-001/receipts/file.json) |
 | **Closing** | A person approves, after the passed test | [Receipt](findings/F-001/receipts/close.json) |
+| **Prevention** | A person decides on each suggestion | [Note](findings/F-001/prevention.md) |
 
 The root cause agent has been compared with one plain request to the same model: [results](docs/features/002-root-cause-agent/results.md).
 

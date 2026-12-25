@@ -121,7 +121,7 @@
 
 - T025 is part of T030, and T026 of T029
 - [x] T027 [P] (PR 11) Update `README.md` and `docs/technical-debt.md`
-- [ ] T028 (PR 11) Run the rest of quickstart.md, then `/speckit-converge`
+- [x] T028 (PR 11) Run the rest of quickstart.md, then `/speckit-converge`. Result, 2026-12-25: row 6 tried on the report of run 51832255100, which opened with the network off and sent no request in either state. Rows 5 and 9 to 11 are covered by automated tests. Two gaps, see Phase 10
 
 ## Dependencies
 
@@ -133,3 +133,8 @@
 
 - Phases 3 and 4 touched different scripts. From Phase 6 on, the pull requests depend on each other.
 - Within PR 7, T031, T032 and T034 are independent.
+
+## Phase 10: Convergence
+
+- [ ] T047 The owner deletes the environment `link-update` in `ai-test-flow-tests`. It still holds the bot's key, which can change the main repository, although no workflow uses it per FR-021, SC-005 (contradicts)
+- [ ] T048 Try on GitHub that a pull request may remove a case together with its test, once a second spec exists per US3/AC4 (partial)
