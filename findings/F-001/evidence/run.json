@@ -1,0 +1,38 @@
+{
+  "commit": "2ee87938b203399e0a9e60327c18c61cd861e578",
+  "testsCommit": "ba2814033ab8038e27563624244376d92f1e5181",
+  "githubRun": "51832265544",
+  "collectedAt": "2026-12-25T18:55:08.570Z",
+  "containers": [
+    {
+      "name": "chatwoot-v4-20-0-rails-1",
+      "image": "chatwoot/chatwoot:v4.20.0-ce",
+      "status": "Up 40 seconds (healthy)"
+    },
+    {
+      "name": "chatwoot-v4-20-0-worker-1",
+      "image": "chatwoot/chatwoot:v4.20.0-ce",
+      "status": "Up 40 seconds"
+    },
+    {
+      "name": "chatwoot-v4-20-0-prepare-1",
+      "image": "chatwoot/chatwoot:v4.20.0-ce",
+      "status": "Exited (0) 41 seconds ago"
+    },
+    {
+      "name": "chatwoot-v4-20-0-redis-1",
+      "image": "redis:7.4.12-alpine3.22",
+      "status": "Up 51 seconds (healthy)"
+    },
+    {
+      "name": "chatwoot-v4-20-0-mailpit-1",
+      "image": "axllent/mailpit:v1.35.1",
+      "status": "Up 51 seconds (healthy)"
+    },
+    {
+      "name": "chatwoot-v4-20-0-postgres-1",
+      "image": "pgvector/pgvector:0.8.7-pg16-bookworm",
+      "status": "Up 51 seconds (healthy)"
+    }
+  ]
+}
