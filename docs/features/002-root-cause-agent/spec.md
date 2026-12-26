@@ -94,6 +94,7 @@ Several tests failed. The agent first looks at all of them, explains one, and be
 2. **Given** failures with different causes, **When** they are analysed, **Then** each cause has its own finding.
 3. **Given** a claim that a test has the same cause, **When** its quote is not in the failure of that test, **Then** the claim does not count and the test gets a full analysis.
 4. **Given** a finding that names several tests, **When** one of them does not pass in the retest, **Then** its bug cannot be closed.
+5. **Given** a retest in which another test failed that the finding does not name, **When** the owner asks to close the bug, **Then** the message warns about that test first, and the bug can still be closed if it is a different problem.
 
 ---
 
@@ -208,8 +209,9 @@ After an analysis, the owner asks for its statistics, to see how the agent behav
 - **FR-029**: Before each next test, the agent MUST check whether a cause found in this run, or a finding for the same Chatwoot version, explains it too.
 - **FR-030**: A test may be skipped as "same cause" only with at least one exact quote from its own result, which code checks. In doubt it MUST get a full analysis.
 - **FR-031**: "Unknown" MUST NOT be used as the cause of another test.
-- **FR-032**: A finding MUST name every test that was added to it, with the quote. The owner MUST see every skipped test.
+- **FR-032**: A finding made in this run MUST name every test that was added to it, with the quote. A finding on `main` stays unchanged (FR-015); the message and the run record name the test and its finding. The owner MUST see every skipped test.
 - **FR-033**: A bug MUST be closed only if every test of its finding passed in the retest.
+- **FR-044**: If any other test of the retest did not pass or has no result, the request to close MUST say so before anything else, with the test and its error, and the closing note MUST name it. If another finding on `main` names the same case, the same Chatwoot version and exactly the same error, the message links that finding. Otherwise it warns, and offers to analyse the failure, see FR-043 of [spec 004](../004-slack-approvals/spec.md). The owner decides whether it is a different problem. If the check of the application failed in the retest, the request MUST be refused.
 
 **Unstable tests and unknown causes**
 

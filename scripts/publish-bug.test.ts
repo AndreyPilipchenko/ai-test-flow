@@ -327,6 +327,92 @@ for (const [name, retest, status, reason] of [
   });
 }
 
+const later = { id: 'TC-005', title: 'TC-005: a later test', outcome: 'failed', errors: ['Received: 5'], diagnostics: { healthy: true } };
+/** Another test in the retest, which this finding does not name. */
+function retestAlso(test: object | null, status = 'automated'): void {
+  const run = JSON.parse(artifacts['200']!['outcomes.json']!);
+  artifacts['200']!['outcomes.json'] = JSON.stringify({ ...run, tests: test ? [...run.tests, test] : run.tests });
+  artifacts['200']!['cases.json'] = JSON.stringify([...JSON.parse(artifacts['200']!['cases.json']!), { id: 'TC-005', status }]);
+  prepareClose();
+}
+/** A finding on main that describes the failure of TC-005. */
+function otherFinding(values: object = {}, test: object = {}, version = 'v1.0.1'): void {
+  const folder = join(root, 'findings', 'F-002');
+  mkdirSync(join(folder, 'evidence'), { recursive: true });
+  writeFileSync(join(folder, 'finding.json'), JSON.stringify({ id: 'F-002', case: 'TC-005', status: 'open', causes: [], ...values }));
+  writeFileSync(join(folder, 'evidence', 'outcomes.json'), JSON.stringify({ version, tests: [{ ...later, ...test }] }));
+}
+
+const close = async () => {
+  const shown = await preview(context);
+  return { text: shown.text, sections: JSON.parse(shown.content).context as { title: string; folded: boolean; items: any[] }[] };
+};
+
+for (const [name, prepare] of [
+  ['passed', () => retestAlso({ ...later, outcome: 'passed', errors: [] })],
+  ['has no automated test yet', () => retestAlso(null, 'planned')],
+] as [string, () => void][]) {
+  test(`close: no warning when a test outside the finding ${name}`, async () => {
+    prepare();
+    assert.doesNotMatch((await preview(context)).content, /TC-005/);
+  });
+}
+
+for (const [name, prepare] of [
+  ['failed as another finding on main describes', () => (retestAlso(later), otherFinding())],
+  ['failed as another finding describes for several tests', () => (retestAlso(later), otherFinding({ case: 'TC-009', alsoCases: [{ case: 'TC-005' }] }))],
+] as [string, () => void][]) {
+  test(`close: names the finding when a test outside this one ${name}`, async () => {
+    prepare();
+    const { text, sections } = await close();
+    assert.match(text, /\nNot part of this bug: TC-005 failed, see F-002\n/);
+    assert.equal(sections[0]!.title, 'TC-005 also failed. F-002 describes it');
+    assert.match(sections[0]!.items[0].link, /owner\/repo\/blob\/c{40}\/findings\/F-002\/finding\.json$/);
+  });
+}
+
+for (const [name, prepare] of [
+  ['failed', () => retestAlso(later)],
+  ['failed with another error than its finding', () => (retestAlso(later), otherFinding({}, { errors: ['Received: 6'] }))],
+  ['failed with one more error than its finding', () => (retestAlso({ ...later, errors: ['Received: 5', 'Received: 6'] }), otherFinding())],
+  ['failed without an error text, like its finding', () => (retestAlso({ ...later, errors: [] }), otherFinding({}, { errors: [] }))],
+  ['failed, and its finding is about another version', () => (retestAlso(later), otherFinding({}, {}, 'v1.0.0'))],
+  ['failed, and only the evidence of another finding shows it', () => (retestAlso(later), otherFinding({ case: 'TC-009' }))],
+] as [string, () => void][]) {
+  test(`close: warns first and in the closing note when a test outside the finding ${name}`, async () => {
+    prepare();
+    const { text, sections } = await close();
+    assert.match(text, /\nNot part of this bug: TC-005 failed, no finding yet\n/);
+    assert.deepEqual([sections[0]!.title, sections[0]!.folded], ['Warning: TC-005 also failed, and no finding describes it', false]);
+    assert.match(sections[0]!.items[0].text, /Approve only if this is a different problem.*TC-005.*run 200/s);
+    assert.equal((await approveAndWrite()).result, 'written');
+    assert.match(items[0]!.comments[0]!, /TC-005 failed, no finding yet/);
+  });
+}
+
+test('close: the warning shows the error and its test run', async () => {
+  retestAlso(later);
+  const [, quote] = (await close()).sections[0]!.items;
+  assert.equal(quote.quote, 'Received: 5');
+  assert.match(quote.link, /owner\/ai-test-flow-tests\/actions\/runs\/200$/);
+});
+
+test('close: warns when a test ended differently or has no result', async () => {
+  retestAlso({ ...later, outcome: 'timeout' });
+  assert.match((await close()).text, /TC-005 ended with timeout, no finding yet/);
+});
+
+test('close: warns when a test has no result', async () => {
+  retestAlso(null, 'error');
+  assert.match((await close()).text, /TC-005 has no result, no finding yet/);
+});
+
+test('close: refused when the check of the application failed in the retest', async () => {
+  retestAlso({ ...later, id: null, title: 'The app is healthy' });
+  await assert.rejects(preview(context), /application was not healthy in run 200/);
+  assert.deepEqual(changes, []);
+});
+
 const edit = (path: string, value: object) => Object.assign(github[path], value);
 const customRules = () => github[`${repo}/environments/azure-devops/deployment_protection_rules`].custom_deployment_protection_rules;
 const agentBot = 'ai-test-flow-bot-ap[bot]';

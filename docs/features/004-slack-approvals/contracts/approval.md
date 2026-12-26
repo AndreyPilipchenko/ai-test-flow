@@ -17,6 +17,8 @@ The preview job saves one file, `preview.json`, as the artifact `preview`:
 | `references` | Numbers like `AC-1`, `TC-001`, `SPEC-001` or `F-001` with the address of their text. The bot links these words wherever they appear |
 | `links` | Names with their addresses, as an object. Built by the workflow, never taken from a draft. Only addresses on GitHub under the owner's account |
 
+With the button Investigate (FR-043), one more field follows: `investigate`, a list of the test cases without a finding, empty for every kind except `close-bug`. The bot offers the button only if the list is not empty.
+
 All fields are required, and all except `context`, `references` and `links` are text. The bot refuses a preview with another field, because it could not show it, or with more than 1 MB.
 
 **A section** has a `title` of at most 100 characters, `folded` (true or false) and `items`. **An item** has four texts, and at least one is not empty: `text`, `quote`, and `name` with `link` for the place it comes from. Name and link are both given or both empty. Folded sections are closed until the reader opens them.

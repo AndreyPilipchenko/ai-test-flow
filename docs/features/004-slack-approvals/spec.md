@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Approved by the owner in #38. Changed on 2026-12-26: messages about failed runs, new buttons, reruns, investigation tasks and `/stats` (User Stories 4 to 6, FR-025 to FR-033). That change was approved in #39. Changed again on 2026-12-26 after the first tests in Slack: folded parts and links (FR-005 to FR-007, FR-034, FR-035), and the button Request changes (User Story 7, FR-036 to FR-041). That change was approved in #41, and User Story 7 is not built yet. Changed again on 2026-12-26 after the first real bug request: Approve asks once more (FR-042). That change was approved in #42.
+**Status**: Approved by the owner in #38. Changed on 2026-12-26: messages about failed runs, new buttons, reruns, investigation tasks and `/stats` (User Stories 4 to 6, FR-025 to FR-033). That change was approved in #39. Changed again on 2026-12-26 after the first tests in Slack: folded parts and links (FR-005 to FR-007, FR-034, FR-035), and the button Request changes (User Story 7, FR-036 to FR-041). That change was approved in #41, and User Story 7 is not built yet. Changed again on 2026-12-26 after the first real bug request: Approve asks once more (FR-042). That change was approved in #42. Changed again on 2026-12-27: a request to close a bug warns about other failed tests and offers Investigate (FR-043). This change is approved when its pull request is merged; the button is not built yet.
 
 **Input**: "Approving findings, filing and closing bugs, and approving specs and test cases moves from pull request reviews to our own Slack bot. Every approval is a GitHub workflow that waits; the bot only shows it and passes on the owner's answer. Finished records are collected in one shared pull request. Tests, code, rules and workflows stay in pull requests."
 
@@ -83,7 +83,8 @@ A run failed. The owner reads in Slack what happened: an alert, a known finding,
 3. **Given** a finished analysis, **When** the owner presses Continue, **Then** exactly the shown draft is published on a bot branch. For a product defect or an unknown cause, a second message then asks to approve the exact text of the bug or task.
 4. **Given** a finished analysis, **When** the owner presses Keep private, **Then** nothing is published, and the draft stays on the owner's computer.
 5. **Given** a draft that changed after the message was sent, **When** the owner presses Continue on the old message, **Then** nothing is published.
-6. **Given** an analysis of several tests, **When** its message arrives, **Then** it names every skipped test with its finding and quote, and every test that was not analysed.
+6. **Given** a request to close a bug that warns about another failed test, **When** the owner presses Investigate, **Then** the agent analyses that failure, and the request still waits for Approve or Reject.
+7. **Given** an analysis of several tests, **When** its message arrives, **Then** it names every skipped test with its finding and quote, and every test that was not analysed.
 
 ---
 
@@ -194,6 +195,7 @@ In each case the owner can start a new request later.
 **The approval**
 
 - **FR-042**: Approve MUST ask once more before it counts, in a window of Slack. The question MUST name the action and its source, and say that Slack cannot take it back. Go back MUST change nothing, and the request stays open. Reject does not ask, because the owner can start the request again.
+- **FR-043**: A request to close a bug whose retest shows a failure without a finding MUST start with a warning that names the test and its error, and MUST offer **Investigate**. Investigate is an answer to the watcher and not an approval: it starts the root cause agent for the named tests of that run, under the limits of [spec 002](../002-root-cause-agent/spec.md). It MUST NOT approve, reject or change the request, and works once for each run. If the failure was analysed already, the answer names its finding or draft. If the watcher does not run, the message MUST say so, and the button can be pressed again. Until the button is built, the message says how to start the agent by hand.
 - **FR-009**: The bot MUST accept a decision only from the owner's Slack account, compared by its fixed ID and not by its name.
 - **FR-010**: The approval MUST be recorded by GitHub, with the fingerprint that the bot calculated from the text it showed.
 - **FR-011**: Before it changes anything, the waiting workflow MUST calculate the fingerprint again and stop if it differs from the approved one.

@@ -34,6 +34,7 @@ The bot takes the buttons from this table, never from the file. A file with an u
 | `answer` | `investigate`, `continue`, `keep-private`, `change-text`, `analyse-again` or `stats` |
 | `finding` | For `stats`: the number, or empty for the last analysis. For the two change answers: the number |
 | `note` | Only for the two change answers: what the owner wrote |
+| `run`, `cases` | Only for `investigate` from a request to close a bug: the retest and its tests without a finding |
 | `fingerprint` | Copied from the message that was shown |
 | `time` | When the owner pressed |
 
@@ -43,6 +44,6 @@ The bot takes the buttons from this table, never from the file. A file with an u
 
 ## What the watcher does with an answer
 
-1. It accepts only an answer that fits an open message of its own. `/stats` is one exception, because it changes nothing. The other is a change to a request on GitHub: the fingerprint is then the one of that preview, and the watcher accepts it only for a finding it published itself and after GitHub shows that request as rejected.
+1. It accepts only an answer that fits an open message of its own. `/stats` is one exception, because it changes nothing. The second is `investigate` with a `run`: the watcher reads that run from GitHub itself and accepts it only under the rules for a failed run. The third is a change to a request on GitHub: the fingerprint is then the one of that preview, and the watcher accepts it only for a finding it published itself and after GitHub shows that request as rejected.
 2. For `continue`, it calculates the fingerprint of the draft again. If it differs, nothing is published, and a new message follows.
 3. It writes the answer to the run record, then acts, then sends a `notice`.
