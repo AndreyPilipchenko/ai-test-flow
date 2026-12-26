@@ -54,7 +54,7 @@ class CollectRecords(unittest.TestCase):
         self.root.mkdir()
         self.github = GitHub()
         self.git("init", "-q", "-b", "main")
-        for name, value in (("user.name", "t"), ("user.email", "t@example.test"), ("commit.gpgsign", "false"), ("core.autocrlf", "false")):
+        for name, value in (("user.name", "t"), ("user.email", "t@example.test"), ("commit.gpgsign", "false"), ("core.autocrlf", "false"), ("core.fileMode", "false")):
             self.git("config", name, value)
         self.write("README.md", "main")
         self.commit_main()
