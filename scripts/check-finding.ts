@@ -51,10 +51,17 @@ export function checkFinding(folder: string, finding: any): string[] {
     const tested = existsSync(join(evidence, 'outcomes.json')) ? JSON.parse(read('outcomes.json')).version : undefined;
     if (!finding.affectedVersion || finding.affectedVersion !== tested) problems.push('affectedVersion must be the version in outcomes.json');
     if (finding.fixedVersion && finding.fixedVersion === finding.affectedVersion) problems.push('fixedVersion must differ from affectedVersion');
-    const bugPath = join(folder, 'bug.md');
-    const bug = existsSync(bugPath) ? readFileSync(bugPath, 'utf8').replaceAll('\r\n', '\n') : '';
-    if (!/^# \S.*\n+\S/.test(bug)) problems.push('bug.md must start with "# <title>", followed by the bug text');
-    else if (!defects.some(({ confidence }: any) => confidence === 'confirmed') && !/probable/i.test(bug)) {
+  }
+  const text = (name: string) => (existsSync(join(folder, name)) ? readFileSync(join(folder, name), 'utf8').replaceAll('\r\n', '\n') : undefined);
+  const [bug, task] = [text('bug.md'), text('task.md')];
+  const titled = /^# \S.*\n+\S/;
+  if (finding.causes?.[0]?.route === 'unknown') {
+    if (!titled.test(task ?? '')) problems.push('task.md must start with "# <title>", followed by the text of the task');
+    if (bug !== undefined) problems.push('A finding with an unknown cause must not have a bug.md');
+  } else {
+    if (task !== undefined) problems.push('A finding with a known cause must not have a task.md');
+    if (defects.length > 0 && !titled.test(bug ?? '')) problems.push('bug.md must start with "# <title>", followed by the bug text');
+    else if (defects.length > 0 && !defects.some(({ confidence }: any) => confidence === 'confirmed') && !/probable/i.test(bug!)) {
       problems.push('bug.md must say that the cause is probable');
     }
   }

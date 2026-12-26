@@ -1,4 +1,4 @@
-"""Writes the run record, finding.json and bug.md. Everything in them was checked by code before."""
+"""Writes the run record, finding.json, and bug.md or task.md. Everything in them was checked by code before."""
 
 import hashlib
 import json
@@ -87,6 +87,10 @@ def write_draft(folder: Path, finding: str, evidence: Evidence, outcome: dict, a
         content["affectedVersion"] = evidence.first.version
         if defect["confidence"] == "confirmed":
             content["fixedVersion"] = evidence.second.version
+    # Without a known leading cause there is no bug yet, even if a defect is possible.
+    if causes[0]["route"] == "unknown":
+        (folder / "task.md").write_text(task_text(evidence, outcome), encoding="utf-8", newline="\n")
+    elif defect:
         (folder / "bug.md").write_text(bug_text(evidence, defect), encoding="utf-8", newline="\n")
     content |= {
         "application": evidence.first.application(evidence.case),
@@ -136,6 +140,29 @@ def case_rows(table: str, case: str) -> dict:
             if cells[2]:
                 rows["expected"].append(cells[2])
     return rows
+
+
+def task_text(evidence: Evidence, outcome: dict) -> str:
+    """What a person needs to go on: what failed, what is ruled out, what is missing, and the next check."""
+    leading, *others = outcome["causes"]
+    result = evidence.first.result(evidence.case)
+    title = case_rows(evidence.files.get("test-cases.md", ""), evidence.case)["title"]
+    version = evidence.first.version or "of an unknown version"
+
+    def bullets(heading: str, lines: list[str]) -> str:
+        return "\n".join([heading, *(f"- {' '.join(line.split())}" for line in lines)])
+
+    parts = [
+        f"# Find out why this fails in Chatwoot {version}: {title}",
+        f"Version: Chatwoot {version}\nTest case: {evidence.case}",
+        "\n".join(["What failed:", *(result["errors"] if result else ["The run crashed, so there is no result."])]),
+        *(["The same test also passed, although nothing changed."] if is_intermittent(evidence) else []),
+        bullets("Ruled out:", outcome["ruledOut"] or ["Nothing yet"]),
+        *([bullets("Still possible:", [f"{cause['route'].replace('-', ' ').capitalize()}: {cause['summary']}" for cause in others])] if others else []),
+        bullets("Missing:", [leading["summary"]]),
+        f"Next check:\n{leading['nextCheck']}",
+    ]
+    return "\n\n".join(parts) + "\n"
 
 
 def bug_text(evidence: Evidence, cause: dict) -> str:

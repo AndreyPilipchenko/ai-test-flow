@@ -127,6 +127,40 @@ class GraphTest(unittest.TestCase):
         for doubt in ("this never happened", "Disproved", "bad format"):
             self.assertIn(doubt, " ".join(finding["doubts"]))
 
+    def texts(self):
+        return {path.name: path.read_text(encoding="utf-8") for path in (self.output / "draft").glob("*.md")}
+
+    def test_an_unknown_cause_gets_a_task_that_says_what_is_known(self):
+        unknown = cause("unknown", "The mail server has no log")
+        self.run_agent(proposal(), review(True, [AGAINST]), proposal(unknown, cause("environment", "Perhaps the mail server was slow")))
+        texts = self.texts()
+        self.assertEqual(list(texts), ["task.md"])
+        task = texts["task.md"]
+        self.assertTrue(task.startswith("# Find out why this fails in Chatwoot v1: The sender is the support address\n\n"))
+        for part in ("Test case: TC-001", 'Received: "agent.private@example.test"',
+                     "Ruled out:\n- Product defect: The wrong sender is shown Reason: It is something else\n",
+                     "Still possible:\n- Environment: Perhaps the mail server was slow\n",
+                     "Missing:\n- The mail server has no log\n", "Next check:\nRun it on the fixed version\n"):  # fmt: skip
+            self.assertIn(part, task)
+
+    def test_a_task_after_three_rounds_names_every_disproved_cause_once(self):
+        self.run_agent(*[proposal(), review(True, [AGAINST])] * 3)
+        self.assertEqual(self.texts()["task.md"].count("The wrong sender is shown"), 1)
+
+    def test_a_task_without_disproved_causes_says_so(self):
+        self.run_agent(proposal(cause("unknown", "Too little evidence")))
+        self.assertIn("Ruled out:\n- Nothing yet\n", self.texts()["task.md"])
+        self.assertNotIn("Still possible", self.texts()["task.md"])
+
+    def test_an_unknown_leading_cause_has_no_bug_text_even_with_a_possible_defect(self):
+        self.run_agent(proposal(cause("unknown", "Too little evidence"), cause()))
+        self.assertEqual(list(self.texts()), ["task.md"])
+
+    def test_a_known_cause_has_no_task(self):
+        for route, files in (("product-defect", ["bug.md"]), ("environment", [])):
+            self.run_agent(proposal(cause(route)), review())
+            self.assertEqual(list(self.texts()), files)
+
     def test_a_failed_review_uses_the_round(self):
         finding = self.run_agent(*[proposal(), WrongAnswer("bad format")] * 3)
         self.assertEqual(finding["causes"][0]["route"], "unknown")

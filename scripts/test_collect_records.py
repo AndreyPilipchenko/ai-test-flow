@@ -110,7 +110,25 @@ class CollectRecords(unittest.TestCase):
         text = collect_records.describe(records)
         self.assertIn(f"| F-002 | Finding accepted, bug 11 filed | Approved in Slack by {OWNER}, [run]({address(11)}) |", text)
         self.assertIn(f"| F-003 | Bug 13 closed | Approved in Slack by {OWNER}, [run]({address(13)}) |", text)
-        self.assertIn("| F-004 | Finding accepted, without a bug: Environment, probable | **Not yet approved.** Merging approves it |", text)
+        self.assertIn("| F-004 | Finding accepted, without a bug or task: Environment, probable | **Not yet approved.** Merging approves it |", text)
+
+    def test_a_task_accepts_a_finding_with_an_unknown_cause(self):
+        files = {"findings/F-002/task.md": "# Title\n\ntext"}
+        self.github.add(14, "F-002", "task", commit=self.draft("F-002", "unknown", files))
+        self.draft("F-003", "unknown", {"findings/F-003/task.md": "# Title\n\ntext"})
+        self.github.add(15, "F-004", "task", expired=True)
+        text = collect_records.describe(self.collect())
+        self.assertIn(f"| F-002 | Finding accepted, task 14 created | Approved in Slack by {OWNER}, [run]({address(14)}) |", text)
+        self.assertIn("| F-003 | Finding accepted, without a bug or task: Unknown, probable | **Not yet approved.** Merging approves it |", text)
+        self.assertRegex(text, r"F-004: the receipt of run 15 \(task\) has expired")
+        self.assertEqual((self.saved("F-002/receipts/task.json")["workItem"], self.saved("F-002/finding.json")["status"]), (14, "open"))
+        self.assertIn("[Task text](task.md), [Task created](receipts/task.json)", (self.root / "findings/F-002/finding.md").read_text())
+
+    def test_a_change_after_a_task_was_approved_is_not_approved(self):
+        commit = self.draft("F-002", "unknown")
+        self.draft("F-002", "unknown", {"findings/F-002/task.md": "other text"})
+        self.github.add(16, "F-002", "task", commit=commit)
+        self.assertIn("| F-002 | Changes to the finding after its task was approved | **Not yet approved.**", collect_records.describe(self.collect()))
 
     def test_adds_a_new_receipt_to_a_finding_on_main(self):
         self.on_main("F-001")

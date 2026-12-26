@@ -1,4 +1,4 @@
-// Files or closes one bug in Azure DevOps after the owner approved its exact text in Slack.
+// Files or closes one bug, or creates one investigation task, in Azure DevOps after the owner approved its exact text in Slack.
 // Contracts: docs/features/001-bug-approval/contracts/publish-command.md and 004-slack-approvals/contracts/approval.md
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -15,6 +15,9 @@ const agentBot = 'ai-test-flow-bot-ap[bot]';
 const maxDraftBytes = 20_000_000;
 const testWorkflow = '.github/workflows/checks.yml';
 const closedState = 'Done';
+const kinds = { file: 'file-bug', close: 'close-bug', task: 'create-task' } as const;
+type Action = keyof typeof kinds;
+const headings = { file: 'File a new bug', close: 'Close the bug', task: 'Create an investigation task' };
 
 export type Context = {
   root: string;
@@ -27,7 +30,7 @@ export type Context = {
 };
 export type Preview = {
   finding: string;
-  action: 'file' | 'close';
+  action: Action;
   title: string;
   text: string;
   testRun: string;
@@ -41,7 +44,7 @@ type Item = { text: string; quote: string; name: string; link: string };
 type Section = { title: string; folded: boolean; items: Item[] };
 export type Receipt = {
   finding: string;
-  action: 'file' | 'close';
+  action: Action;
   fingerprint: string;
   result: 'written' | 'uncertain' | 'not-written';
   reason: string | null;
@@ -82,9 +85,9 @@ function checkStarter({ env }: Context): void {
   if (env['GITHUB_REF'] !== 'refs/heads/main') throw new Stop('Start this from main');
   const startedBy = (login: string | undefined, event: string) =>
     login && env['GITHUB_ACTOR'] === login && env['GITHUB_TRIGGERING_ACTOR'] === login && env['GITHUB_EVENT_NAME'] === event;
-  const byAgent = env['ACTION'] === 'file' && startedBy(agentBot, 'repository_dispatch');
+  const byAgent = ['file', 'task'].includes(env['ACTION']!) && startedBy(agentBot, 'repository_dispatch');
   if (!byAgent && !startedBy(env['GITHUB_REPOSITORY_OWNER'], 'workflow_dispatch')) {
-    throw new Stop('Only the repository owner may start this, or the agent bot to file a bug');
+    throw new Stop('Only the repository owner may start this, or the agent bot to file a bug or create a task');
   }
 }
 
@@ -257,7 +260,7 @@ async function buildPreview(context: Context, drafts: string): Promise<Preview> 
   const action = env['ACTION'];
   const retestRun = env['RETEST_RUN'] ?? '';
   if (!/^F-\d+$/.test(id)) throw new Stop('FINDING must look like F-001');
-  if (action !== 'file' && action !== 'close') throw new Stop('ACTION must be file or close');
+  if (action !== 'file' && action !== 'close' && action !== 'task') throw new Stop('ACTION must be file, close or task');
   await checkGate(context);
 
   // A finding on main was reviewed there. Only a new one is read from its bot branch.
@@ -269,7 +272,10 @@ async function buildPreview(context: Context, drafts: string): Promise<Preview> 
   const problems = checkFinding(folder, finding);
   if (finding.id !== id) problems.push('The id does not match its folder');
   if (problems.length) throw new Stop(`${id} fails the finding check: ${problems.join('; ')}`);
-  if (!finding.causes.some(({ route }: any) => route === 'product-defect')) throw new Stop(`${id} has no product defect as a cause`);
+  const unknown = finding.causes[0].route === 'unknown';
+  if (action === 'task' && !unknown) throw new Stop(`A task is only for an unknown cause, and ${id} has a known one`);
+  if (action === 'file' && unknown) throw new Stop(`The cause of ${id} is unknown. Create a task instead of a bug`);
+  if (action !== 'task' && !finding.causes.some(({ route }: any) => route === 'product-defect')) throw new Stop(`${id} has no product defect as a cause`);
 
   const receipt = (name: string) => {
     const path = join(folder, 'receipts', `${name}.json`);
@@ -286,21 +292,22 @@ async function buildPreview(context: Context, drafts: string): Promise<Preview> 
   let version: string;
   let testRun: string;
 
-  if (action === 'file') {
+  if (action !== 'close') {
     if (retestRun) throw new Stop('Name a retest run only when closing');
-    const filed = receipt('file');
-    if (filed) throw new Stop(`${id} was already filed as bug ${filed.workItem}`);
+    const done = receipt(action);
+    if (done) throw new Stop(action === 'file' ? `${id} was already filed as bug ${done.workItem}` : `${id} already has task ${done.workItem}`);
     const evidence = join(folder, 'evidence');
     testRun = String(existsSync(join(evidence, 'run.json')) ? JSON.parse(readText(join(evidence, 'run.json'))).githubRun : '');
     if (!/^\d+$/.test(testRun)) throw new Stop(`The evidence of ${id} names no GitHub run`);
     // The finding was written by an agent, so its copy must equal the original.
-    if ((await fetchEvidence(context, testRun)).text !== readText(join(evidence, 'outcomes.json'))) {
+    const original = await fetchEvidence(context, testRun);
+    if (!existsSync(join(evidence, 'outcomes.json')) || original.text !== readText(join(evidence, 'outcomes.json'))) {
       throw new Stop(`outcomes.json of ${id} differs from the evidence of run ${testRun}`);
     }
-    version = finding.affectedVersion;
-    const [heading, ...body] = readText(join(folder, 'bug.md')).split('\n');
+    version = original.outcomes.version ?? 'unknown';
+    const [heading, ...body] = readText(join(folder, action === 'file' ? 'bug.md' : 'task.md')).split('\n');
     title = heading!.replace(/^# /, '').trim();
-    text = [body.join('\n').trim(), '', ...lines, `Affected version: ${version}`, `Test run: ${testRunLink(testRun)}`].join('\n');
+    text = [body.join('\n').trim(), '', ...lines, `${action === 'file' ? 'Affected' : 'Tested'} version: ${version}`, `Test run: ${testRunLink(testRun)}`].join('\n');
   } else {
     if (!/^\d+$/.test(retestRun)) throw new Stop('RETEST_RUN must be the number of the passing run');
     if (receipt('close')) throw new Stop(`${id} was already closed`);
@@ -346,8 +353,8 @@ async function buildPreview(context: Context, drafts: string): Promise<Preview> 
   if (redact(`${title}\n${text}`, knownSecrets(env)) !== `${title}\n${text}`) throw new Stop('The text seems to contain a secret');
   const { page, ...explained } = explain(context, folder, finding, commit);
   explained.context.unshift(...warnings);
-  const links = { Finding: page, [action === 'file' ? 'Failed run' : 'Retest']: testRunLink(testRun) };
-  const content = `${JSON.stringify({ kind: `${action}-bug`, source: id, commit, title, text, ...explained, links }, null, 2)}\n`;
+  const links = { Finding: page, [action === 'close' ? 'Retest' : 'Failed run']: testRunLink(testRun) };
+  const content = `${JSON.stringify({ kind: kinds[action], source: id, commit, title, text, ...explained, links }, null, 2)}\n`;
   const fingerprint = createHash('sha256').update(content).digest('hex');
   return { finding: id, action, title, text, testRun: testRunLink(testRun), version, commit, content, fingerprint };
 }
@@ -439,32 +446,33 @@ export async function write(context: Context): Promise<Receipt> {
     if (decision.comment !== `Approved in Slack by ${owner}. Fingerprint: ${request.fingerprint}`) throw new Stop('The text changed after the preview');
     azure = azureClient(context);
     const tag = `ai-test-flow-${request.finding}`;
+    const [type, textField] = request.action === 'task' ? ['Task', 'System.Description'] : ['Bug', 'Microsoft.VSTS.TCM.ReproSteps'];
     const belongs = (item: any) =>
-      item.fields['System.WorkItemType'] === 'Bug' && (item.fields['System.Tags'] ?? '').split(/;\s*/).includes(tag);
+      item.fields['System.WorkItemType'] === type && (item.fields['System.Tags'] ?? '').split(/;\s*/).includes(tag);
     const read = (id: number) => azure('GET', `workitems/${id}`);
     const query = `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.Tags] CONTAINS '${tag}'`;
     const found = [];
     for (const { id } of (await azure('POST', 'wiql', { query })).workItems) found.push(await read(id));
     const existing = found.filter(belongs);
 
-    if (request.action === 'file') {
+    if (request.action !== 'close') {
       const matches = (item: any) =>
-        item.fields['System.Title'] === request.title && fromHtml(item.fields['Microsoft.VSTS.TCM.ReproSteps'] ?? '') === request.text;
+        item.fields['System.Title'] === request.title && fromHtml(item.fields[textField!] ?? '') === request.text;
       if (existing.length) {
         const ids = existing.map(({ id }) => id).join(', ');
-        if (existing.length > 1) throw new Stop(`Several bugs exist for ${request.finding}: ${ids}`);
-        if (!matches(existing[0])) throw new Stop(`Bug ${ids} already exists for ${request.finding}, with different text`);
+        if (existing.length > 1) throw new Stop(`Several work items of type ${type} exist for ${request.finding}: ${ids}`);
+        if (!matches(existing[0])) throw new Stop(`${type} ${ids} already exists for ${request.finding}, with different text`);
         return { ...receipt, result: 'written', workItem: existing[0].id, alreadyExisted: true };
       }
       const fields = [
         add('System.Title', request.title),
-        add('Microsoft.VSTS.TCM.ReproSteps', toHtml(request.text)),
+        add(textField!, toHtml(request.text)),
         add('System.Tags', tag),
       ];
-      await azure('POST', 'workitems/$Bug?validateOnly=true', fields);
-      await change('POST', 'workitems/$Bug', fields);
+      await azure('POST', `workitems/$${type}?validateOnly=true`, fields);
+      await change('POST', `workitems/$${type}`, fields);
       const stored = await read(receipt.workItem!);
-      if (!belongs(stored) || !matches(stored)) throw new Stop(`Bug ${stored.id} was created, but differs from the approved text`);
+      if (!belongs(stored) || !matches(stored)) throw new Stop(`${type} ${stored.id} was created, but differs from the approved text`);
     } else {
       if (existing.length !== 1) throw new Stop(`There must be exactly one bug for ${request.finding}, found ${existing.length}`);
       const [item] = existing;
@@ -497,7 +505,7 @@ function summary(request: Preview): string {
   const longest = Math.max(2, ...(request.text.match(/`+/g) ?? []).map(({ length }) => length));
   const fence = '`'.repeat(longest + 1);
   return [
-    `## ${request.action === 'file' ? 'File a new bug' : 'Close the bug'} for ${request.finding}`,
+    `## ${headings[request.action]} for ${request.finding}`,
     '',
     'Nothing has been written yet. Approve in Slack, and only if this exact text is right.',
     '',
@@ -531,7 +539,7 @@ if (import.meta.main) {
       const receipt = await write(context);
       mkdirSync('receipt', { recursive: true });
       writeFileSync(`receipt/${receipt.action}.json`, `${JSON.stringify(receipt, null, 2)}\n`);
-      report(`Result: **${receipt.result}**${receipt.workItem ? `, bug ${receipt.workItem}` : ''}. ${receipt.reason ?? ''}`);
+      report(`Result: **${receipt.result}**${receipt.workItem ? `, work item ${receipt.workItem}` : ''}. ${receipt.reason ?? ''}`);
       if (receipt.result !== 'written') process.exitCode = 1;
     } else {
       throw new Stop('Usage: publish-bug.ts preview|write');

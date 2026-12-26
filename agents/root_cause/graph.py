@@ -29,6 +29,7 @@ class State(TypedDict, total=False):
     next_check: str
     feedback: list[str]
     doubts: list[str]
+    ruled_out: list[str]
     done: bool
 
 
@@ -100,7 +101,9 @@ def analyse(evidence: Evidence, model: Model, record: RunRecord) -> dict:
         disproved = answer.disproved and bool(against)
         record.write("review", state["round"], "disproved" if disproved else "not disproved", problems=problems)
         if disproved:
-            return {"causes": [], "feedback": [*state["feedback"], f"{leading['route']}: {leading['summary']} Disproved: {answer.reason}"]}
+            ruled_out = f"{leading['route'].replace('-', ' ').capitalize()}: {leading['summary']} Reason: {answer.reason}"
+            feedback = f"{leading['route']}: {leading['summary']} Disproved: {answer.reason}"
+            return {"causes": [], "feedback": [*state["feedback"], feedback], "ruled_out": [*state["ruled_out"], ruled_out]}
         doubts = [*answer.doubts, *([f"The review disagreed, but without a real quote: {answer.reason}"] if answer.disproved else [])]
         known = {(quote["file"], quote["quote"]) for quote in leading["evidence"]}
         leading = {**leading, "evidence": [*leading["evidence"], *(q for q in against if (q["file"], q["quote"]) not in known)]}
@@ -118,7 +121,7 @@ def analyse(evidence: Evidence, model: Model, record: RunRecord) -> dict:
     graph.add_edge("propose", "check")
     graph.add_conditional_edges("check", lambda state: "review" if state["causes"] else after(state), ["propose", "review", END])
     graph.add_conditional_edges("review", after, ["propose", END])
-    start: State = {"round": 0, "evidence": evidence.select(), "feedback": [], "doubts": [], "next_check": "", "done": False}
+    start: State = {"round": 0, "evidence": evidence.select(), "feedback": [], "doubts": [], "ruled_out": [], "next_check": "", "done": False}
     return conclude(graph.compile().invoke(start), evidence)
 
 
@@ -126,13 +129,15 @@ def conclude(state: State, evidence: Evidence) -> dict:
     """Code adds what the model may not decide: "confirmed" or "probable"."""
     causes, doubts = state["causes"], state["doubts"]
     if not state["done"]:
-        doubts = state["feedback"]
         causes = [{
             "route": "unknown",
             "summary": f"No cause passed both checks within {ROUNDS} rounds.",
             "evidence": [evidence.result_quote(evidence.first)],
             "nextCheck": state["next_check"] or "Run the same test again on the same version, and collect its evidence",
         }]  # fmt: skip
+    unknown = causes[0]["route"] == "unknown"
+    if unknown:
+        doubts = state["feedback"]
     for position, cause in enumerate(causes):
         proof, reason = prove(cause["route"], evidence) if position == 0 else (None, "Only the leading cause was reviewed")
         cause["confidence"] = "confirmed" if proof else "probable"
@@ -141,7 +146,8 @@ def conclude(state: State, evidence: Evidence) -> dict:
             del cause["nextCheck"]
         else:
             cause["whyProbable"] = reason
-    return {"result": "unknown" if causes[0]["route"] == "unknown" else "finished", "causes": causes, "doubts": doubts, "rounds": state["round"]}
+    ruled_out = list(dict.fromkeys(state["ruled_out"]))
+    return {"result": "unknown" if unknown else "finished", "causes": causes, "doubts": doubts, "ruledOut": ruled_out, "rounds": state["round"]}
 
 
 def plain(evidence: Evidence, model: Model, record: RunRecord) -> dict:

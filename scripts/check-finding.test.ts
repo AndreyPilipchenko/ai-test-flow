@@ -26,7 +26,12 @@ const ai = { model: 'm', durationSeconds: 1, costUsd: 0.1, result: 'passed' };
 const bug = (text: string) => writeFileSync(join(folder, 'bug.md'), text);
 const check = (change: object = {}, causes: object[] = [{ ...cause, ...change }], fields: object = {}) =>
   checkFinding(folder, { id: 'F-001', case: 'TC-001', affectedVersion: 'v1', causes, ai, ...fields }).join('\n');
-beforeEach(() => bug('# Title\n\nThe probable cause is known.\n'));
+const task = (text: string) => writeFileSync(join(folder, 'task.md'), text);
+beforeEach(() => {
+  bug('# Title\n\nThe probable cause is known.\n');
+  rmSync(join(folder, 'task.md'), { force: true });
+});
+const unknown = { route: 'unknown', confidence: 'probable', proof: undefined };
 
 test('accepts a proven cause with real quotes', () => {
   outcome('failed');
@@ -34,7 +39,12 @@ test('accepts a proven cause with real quotes', () => {
 });
 
 test('accepts an unknown cause without proof', () => {
-  assert.equal(check({ route: 'unknown', confidence: 'probable', proof: undefined }), '');
+  rmSync(join(folder, 'bug.md'));
+  task('# Title\n\nText\n');
+  assert.equal(check(unknown), '');
+  // A possible defect behind it changes nothing.
+  outcome('failed');
+  assert.equal(check({}, [{ ...cause, ...unknown }, { ...cause, confidence: 'probable', proof: undefined }]), '');
 });
 
 for (const [name, change, expected] of [
@@ -94,6 +104,20 @@ test('a product defect needs a bug text with a title', () => {
   rmSync(join(folder, 'bug.md'));
   assert.match(check(), /bug\.md/);
   assert.equal(check({ route: 'environment' }), '');
+});
+
+test('an unknown cause needs a task text with a title, and no bug text', () => {
+  assert.match(check(unknown), /task\.md must start/);
+  task('# Title only\n');
+  assert.match(check(unknown), /task\.md must start/);
+  task('# Title\n\nText\n');
+  assert.match(check(unknown), /must not have a bug\.md/);
+});
+
+test('a known cause must not have a task text', () => {
+  outcome('failed');
+  task('# Title\n\nText\n');
+  assert.match(check(), /must not have a task\.md/);
 });
 
 test('the bug text must say that an unproven cause is probable', () => {
