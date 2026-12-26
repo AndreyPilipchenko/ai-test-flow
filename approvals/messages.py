@@ -3,29 +3,11 @@ import re
 import unicodedata
 from collections.abc import Iterator
 
+import texts
 from github import Refused, Request, run_link
+from inbox import BUTTONS, Message
+from texts import APPROVE, REJECT, TEXT_NAMES, TITLE_NAMES, TITLES
 
-TITLES = {
-    "file-bug": "File a new bug",
-    "close-bug": "Close a bug",
-    "create-task": "Create an investigation task",
-    "merge-spec": "Merge a change of specs or test cases",
-}
-TITLE_NAMES = {"file-bug": "Title of the bug", "close-bug": "What happens", "create-task": "Title of the task", "merge-spec": "Pull request"}
-TEXT_NAMES = {"file-bug": "Exact text of the bug", "close-bug": "Exact closing note", "create-task": "Exact text of the task", "merge-spec": "Exact change"}
-# What each button does. The second text is shown again after a rejection.
-APPROVE = {
-    "file-bug": "accepts the finding and files exactly this bug in Azure DevOps.",
-    "close-bug": "closes the bug in Azure DevOps with exactly this note.",
-    "create-task": "accepts the finding and creates exactly this task in Azure DevOps.",
-    "merge-spec": "merges exactly this commit. It becomes the expected behaviour that tests are checked against.",
-}
-REJECT = {
-    "file-bug": "No bug is filed. The finding stays a draft, and nothing is deleted. You can start the request again later.",
-    "close-bug": "The bug stays open, and nobody writes to it. You can ask again, for example after another retest.",
-    "create-task": "No task is created. The finding stays a draft with an unknown cause. You can start the request again later.",
-    "merge-spec": "Nothing is merged. The pull request stays open. Change it, or close it on GitHub, and ask again when it is ready.",
-}
 # Slack allows 3,000 characters in a text and 50 blocks in a message. The total is kept low, because its limit is not documented.
 MAX_TEXT = 2_900
 MAX_TOTAL = 11_000
@@ -47,7 +29,7 @@ SECRETS = re.compile(
 def check_secrets(text: str, secrets: list[str]) -> None:
     squashed = re.sub(r"\s", "", text)
     if SECRETS.search(text) or any(re.sub(r"\s", "", secret) in squashed for secret in secrets):
-        raise Refused("The text seems to contain a secret or the address of the tracker, so it is not shown")
+        raise Refused(texts.SECRET)
 
 
 def visible(text: str) -> str:
@@ -181,11 +163,11 @@ def exact_text(kind: str, text: str, references: dict[str, str]) -> list[dict]:
             path = visible(file.splitlines()[0]).rpartition(" b/")[2][-80:]
             changes = file.partition("\n@@")[2]
             added, removed = (len(re.findall(rf"^[{sign}]", changes, re.MULTILINE)) for sign in "+-")
-            blocks += fold(f"{path}: {added} lines added, {removed} removed", frame(file, references))
-        return [rich("section", words(f"{name}. Open every file before you approve", bold=True)), *blocks]
+            blocks += fold(texts.FILE.format(path=path, added=added, removed=removed), frame(file, references))
+        return [rich("section", words(texts.OPEN_FILES.format(name=name), bold=True)), *blocks]
     lines = len(visible(text).splitlines())
     if lines > 12 or len(text) > 1_000:
-        return fold(f"{name}, {lines} lines. Open it before you approve", frame(text, references))
+        return fold(texts.OPEN_TEXT.format(name=name, lines=lines), frame(text, references))
     return [rich("section", words(name, bold=True)), *frame(text, references)]
 
 
@@ -196,12 +178,12 @@ def heading(request: Request) -> str:
 def approval(request: Request, secrets: list[str]) -> list[list[dict]]:
     """The blocks of each message. Only the last one has buttons."""
     preview, kind, references = request.preview, request.preview["kind"], request.preview["references"]
-    texts = [preview["title"], preview["text"]]
-    texts += [text for part in preview["context"] for text in (part["title"], *(item[name] for item in part["items"] for name in ("text", "quote")))]
-    for text in (*texts, "\n".join(texts)):
+    shown = [preview["title"], preview["text"]]
+    shown += [text for part in preview["context"] for text in (part["title"], *(item[name] for item in part["items"] for name in ("text", "quote")))]
+    for text in (*shown, "\n".join(shown)):
         check_secrets(text, secrets)
 
-    links = {"Request on GitHub": run_link(request.owner, request.repository, request.run), **preview["links"]}
+    links = {texts.REQUEST_LINK: run_link(request.owner, request.repository, request.run), **preview["links"]}
     row = [element for name, address in links.items() for element in (link(name, address), words("  |  "))][:-1]
     blocks = [
         header(heading(request)),
@@ -212,39 +194,64 @@ def approval(request: Request, secrets: list[str]) -> list[list[dict]]:
     ]
     last = [
         {"type": "divider"},
-        rich("section", words("Nothing has been written yet.\n"), words("Approve", bold=True), words(f" {APPROVE[kind]}\n"),
-             words("Reject", bold=True), words(f": {REJECT[kind]}")),
+        rich("section", words(f"{texts.NOTHING_YET}\n"), words(texts.BUTTONS["approved"], bold=True), words(f" {APPROVE[kind]}\n"),
+             words(texts.BUTTONS["rejected"], bold=True), words(f": {REJECT[kind]}")),
         {"type": "actions", "elements": [
-            {**button(request, "approved", "Approve", "primary"), "confirm": question(request)}, button(request, "rejected", "Reject", "danger")]},
-        note(f"Started by {request.starter} in {request.repository}\nCommit {preview['commit']}\nFingerprint {request.fingerprint}"),
+            {**button(request, "approved", "primary"), "confirm": question(request)}, button(request, "rejected", "danger")]},
+        note(texts.ORIGIN.format(starter=request.starter, repository=request.repository, commit=preview["commit"], fingerprint=request.fingerprint)),
     ]
+    return in_parts(blocks, last, request.run)
+
+
+def in_parts(blocks: list[dict], last: list[dict], run: int) -> list[list[dict]]:
     parts = split([*([block] for block in blocks), last], MAX_BLOCKS, MAX_TOTAL)
     if len(parts) > MAX_MESSAGES:
-        raise Refused(f"The text is too long for {MAX_MESSAGES} messages. Review it on GitHub")
+        raise Refused(texts.TOO_LONG.format(number=MAX_MESSAGES))
     if len(parts) > 1:
-        parts = [[note(f"Run {request.run}, part {number} of {len(parts)}"), *part] for number, part in enumerate(parts, 1)]
+        parts = [[note(texts.PART.format(run=run, number=number, all=len(parts))), *part] for number, part in enumerate(parts, 1)]
     return parts
 
 
-def button(request: Request, state: str, text: str, style: str) -> dict:
+def local(message: Message, address: str, secrets: list[str]) -> list[list[dict]]:
+    """A message of the watcher. Its kind decides about the buttons, never the file."""
+    check_secrets(message.text, secrets)
+    buttons = BUTTONS[message.kind]
+    blocks = [
+        header(texts.LOCAL_TITLES[message.kind].format(run=message.run, finding=message.finding)),
+        *[rich("section", words(piece)) for piece in pieces(message.text)],
+        rich("section", link(texts.RUN_LINK, address)),
+    ]
+    explained = [words(part, bold=number % 2 == 0) for name in buttons
+                 for number, part in enumerate((texts.BUTTONS[name], f" {texts.LOCAL_BUTTONS[name]}\n"))]  # fmt: skip
+    last = [
+        {"type": "divider"},
+        rich("section", *explained),
+        {"type": "actions", "elements": [
+            {"type": "button", "action_id": name, "value": f"{message.id}/{message.checksum}", "text": {"type": "plain_text", "text": texts.BUTTONS[name]}}
+            for name in buttons]},
+    ] if buttons else []
+    return in_parts(blocks, last, message.run)
+
+
+def button(request: Request, state: str, style: str) -> dict:
     # The value lets an old message work after a restart, but only for the text that it shows.
     value = f"{request.repository}/{request.run}/{request.fingerprint}"
-    return {"type": "button", "action_id": state, "value": value, "style": style, "text": {"type": "plain_text", "text": text}}
+    return {"type": "button", "action_id": state, "value": value, "style": style, "text": {"type": "plain_text", "text": texts.BUTTONS[state]}}
 
 
 def question(request: Request) -> dict:
     """Slack asks this itself, and sends the press only after Yes."""
     kind = request.preview["kind"]
-    texts = {"title": f"{TITLES[kind]}?", "text": f"{request.preview['source']}: this {APPROVE[kind]} Slack cannot take it back.",
-             "confirm": "Yes, approve", "deny": "Go back"}
-    return {name: {"type": "plain_text", "text": text} for name, text in texts.items()}
+    parts = {"title": f"{TITLES[kind]}?", "text": texts.ASK_AGAIN.format(source=request.preview["source"], action=APPROVE[kind]),
+             "confirm": texts.YES, "deny": texts.GO_BACK}
+    return {name: {"type": "plain_text", "text": text} for name, text in parts.items()}
 
 
 def warning(repository: str, owner: str, run: int, reason: str) -> list[dict]:
     return [
-        header("A waiting step cannot be approved here"),
+        header(texts.CANNOT_APPROVE),
         *plain(reason),
-        label(f"<{run_link(owner, repository, run)}|Request on GitHub>\nNothing was approved or rejected."),
+        label(f"<{run_link(owner, repository, run)}|{texts.REQUEST_LINK}>\n{texts.NOTHING_DECIDED}"),
     ]
 
 

@@ -12,6 +12,8 @@ import urllib.request
 import zipfile
 from dataclasses import dataclass
 
+import texts
+
 API = "https://api.github.com"
 AGENT_BOT = "ai-test-flow-bot-ap[bot]"
 REPOSITORIES = ["ai-test-flow", "ai-test-flow-tests"]
@@ -53,13 +55,13 @@ def unpack(file: bytes) -> bytes:
     try:
         with zipfile.ZipFile(io.BytesIO(file)) as archive:
             if archive.namelist() != ["preview.json"]:
-                raise Refused("The preview must be the single file preview.json")
+                raise Refused(texts.ONE_FILE)
             with archive.open("preview.json") as content:
                 data = content.read(MAX_BYTES + 1)
     except (zipfile.BadZipFile, NotImplementedError, RuntimeError) as error:
-        raise Refused("The preview cannot be read") from error
+        raise Refused(texts.NOT_READABLE) from error
     if len(data) > MAX_BYTES:
-        raise Refused("The preview is too large")
+        raise Refused(texts.TOO_LARGE)
     return data
 
 
@@ -68,9 +70,9 @@ def parse(data: bytes, owner: str) -> dict:
     try:
         preview = json.loads(data)
     except (ValueError, RecursionError) as error:
-        raise Refused("The preview is not valid JSON") from error
+        raise Refused(texts.NOT_JSON) from error
     if not isinstance(preview, dict) or preview.keys() != FIELDS:
-        raise Refused("The preview does not have exactly the fields of the contract")
+        raise Refused(texts.WRONG_FIELDS)
     links = preview["links"]
     address = re.compile(rf"https://github\.com/{re.escape(owner)}/[\w./#?=-]+", re.ASCII)
 
@@ -98,7 +100,7 @@ def parse(data: bytes, owner: str) -> dict:
         and isinstance(preview["context"], list) and all(map(good_section, preview["context"]))
     )
     if not valid:
-        raise Refused("A field of the preview has a value that the contract does not allow")
+        raise Refused(texts.WRONG_VALUE)
     return preview
 
 
@@ -125,14 +127,14 @@ class GitHub:
         except urllib.error.HTTPError as error:
             return error.code, b""
         except OSError as error:
-            raise Unavailable("GitHub did not answer") from error
+            raise Unavailable(texts.NO_ANSWER) from error
 
     def request(self, method: str, path: str, body: dict | None = None, token: str = "") -> bytes:
         status, data = self.send(method, path, token or self.installation_token(), body)
         if status >= 500 or status in (408, 429):
-            raise Unavailable(f"GitHub answered HTTP {status}")
+            raise Unavailable(texts.HTTP_ERROR.format(status=status))
         if status >= 300:
-            raise Refused(f"GitHub refused the request with HTTP {status}")
+            raise Refused(texts.HTTP_REFUSED.format(status=status))
         return data
 
     def installation_token(self) -> str:
@@ -144,7 +146,7 @@ class GitHub:
             app = jwt.encode({"iat": now - 60, "exp": now + 300, "iss": self.app_id}, self.key, algorithm="RS256")
             installations = json.loads(self.request("GET", "/app/installations", token=app))
             if len(installations) != 1:
-                raise Refused(f"Expected one installation of the app, found {len(installations)}")
+                raise Refused(texts.INSTALLATIONS.format(number=len(installations)))
             answer = self.request("POST", f"/app/installations/{installations[0]['id']}/access_tokens", self.rights, app)
             # The app belongs to the owner and is installed only there.
             self.owner = installations[0]["account"]["login"]
@@ -165,34 +167,34 @@ class GitHub:
     def load(self, repository: str, run_id: int) -> Request:
         """Returns a request that may be approved now, or says why not."""
         if repository not in REPOSITORIES:
-            raise Refused("This repository is not known")
+            raise Refused(texts.UNKNOWN_REPOSITORY)
         run = json.loads(self.actions(repository, f"runs/{run_id}"))
         environments = [item["environment"]["name"] for item in json.loads(self.actions(repository, f"runs/{run_id}/pending_deployments"))]
         if run["status"] != "waiting" or not environments:
-            raise Refused("This request no longer waits")
+            raise Refused(texts.NO_LONGER_WAITS)
         if len(environments) != 1:
-            raise Refused("The run must wait at exactly one environment")
+            raise Refused(texts.ONE_ENVIRONMENT)
         kinds = KNOWN.get((repository, run["path"], environments[0]))
         if not kinds:
-            raise Refused(f"The workflow {run['path']} at {environments[0]} is not known")
+            raise Refused(texts.UNKNOWN_WORKFLOW.format(path=run['path'], environment=environments[0]))
         if run["head_branch"] != "main" or (run["head_repository"] or {}).get("full_name") != f"{self.owner}/{repository}":
-            raise Refused("The run does not come from main")
+            raise Refused(texts.NOT_FROM_MAIN)
 
         artifacts = json.loads(self.actions(repository, f"runs/{run_id}/artifacts?name=preview"))["artifacts"]
         if len(artifacts) != 1 or artifacts[0]["expired"]:
-            raise Refused("The run must have exactly one preview")
+            raise Refused(texts.ONE_PREVIEW)
         if artifacts[0]["size_in_bytes"] > MAX_BYTES:
-            raise Refused("The preview is too large")
+            raise Refused(texts.TOO_LARGE)
         data = unpack(self.actions(repository, f"artifacts/{artifacts[0]['id']}/zip"))
         preview = parse(data, self.owner)
         if preview["kind"] not in kinds:
-            raise Refused("This workflow may not ask for this kind of approval")
+            raise Refused(texts.WRONG_KIND)
         # The second name differs when someone else started the run again.
         starters = {run["actor"]["login"], run["triggering_actor"]["login"]}
         by_owner = starters == {self.owner} and run["event"] == "workflow_dispatch"
         by_agent = starters == {AGENT_BOT} and run["event"] == "repository_dispatch" and preview["kind"] in AGENT_MAY_ASK
         if not by_owner and not by_agent:
-            raise Refused(f"The run was started by {' and '.join(sorted(starters))} with {run['event']}, which is not allowed for this request")
+            raise Refused(texts.WRONG_STARTER.format(starters=' and '.join(sorted(starters)), event=run['event']))
         return Request(repository, run_id, environments[0], self.owner, run["actor"]["login"], preview, hashlib.sha256(data).hexdigest())
 
     def answer(self, request: Request, state: str) -> None:

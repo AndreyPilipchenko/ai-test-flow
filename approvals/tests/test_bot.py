@@ -1,10 +1,12 @@
 import json
 import threading
 import unittest
+from pathlib import Path
 
 from slack_sdk.errors import SlackApiError
 
 import bot
+from inbox import Inbox
 from tests.samples import OWNER, FakeServer, connect
 
 SLACK_OWNER = "U0OWNER"
@@ -36,7 +38,7 @@ class Presses(unittest.TestCase):
         self.bot = self.start()
 
     def start(self) -> bot.Bot:
-        return bot.Bot(connect(self.server), self.slack, SLACK_OWNER, "C1", [])
+        return bot.Bot(connect(self.server), self.slack, SLACK_OWNER, "C1", [], Inbox(Path("no-folder")))
 
     def buttons(self, index=-1) -> list[dict]:
         return [item for block in self.slack.posts[index].get("blocks", []) if block["type"] == "actions" for item in block["elements"]]

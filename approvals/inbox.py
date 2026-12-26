@@ -1,0 +1,93 @@
+"""Reads the messages of the watcher and stores the owner's answers. The files are data; they decide nothing.
+
+Contract: docs/features/004-slack-approvals/contracts/local-messages.md
+"""
+import hashlib
+import json
+import re
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+import texts
+from github import MAX_BYTES, Refused
+
+# The buttons of each kind. Rerun and Request changes are added when something acts on them.
+BUTTONS = {"alert": (), "known": (), "question": ("investigate",), "analysis": ("continue", "keep-private"), "notice": ()}
+REQUIRED = {"id", "kind", "run", "text"}
+
+
+@dataclass(frozen=True)
+class Message:
+    id: str
+    kind: str
+    run: int
+    text: str
+    finding: str
+    fingerprint: str
+    checksum: str
+
+
+class Inbox:
+    def __init__(self, folder: Path):
+        self.folder = folder
+
+    def new(self) -> list[Path]:
+        """Messages that were not shown yet, oldest first."""
+        paths = [path for path in self.folder.glob("*.json") if not path.name.endswith(".answer.json") and not self.mark(path).exists()]
+        return sorted(paths, key=lambda path: (path.stat().st_mtime_ns, path.name))
+
+    def mark(self, path: Path) -> Path:
+        return path.with_name(f"{path.name}.shown")
+
+    def mark_shown(self, path: Path) -> None:
+        self.mark(path).touch()
+
+    def load(self, path: Path) -> Message:
+        with path.open("rb") as file:
+            data = file.read(MAX_BYTES + 1)
+        if len(data) > MAX_BYTES:
+            raise Refused(texts.LOCAL_TOO_LARGE)
+        try:
+            content = json.loads(data)
+        except (ValueError, RecursionError) as error:
+            raise Refused(texts.LOCAL_WRONG) from error
+        # An unknown field is refused, because the owner would not see it.
+        if not isinstance(content, dict) or not REQUIRED <= content.keys() <= REQUIRED | {"finding", "fingerprint"}:
+            raise Refused(texts.LOCAL_WRONG)
+        finding, fingerprint = content.get("finding", ""), content.get("fingerprint", "")
+        valid = (
+            all(isinstance(value, str) for value in (content["id"], content["kind"], content["text"], finding, fingerprint))
+            and re.fullmatch(r"[A-Za-z0-9-]{1,100}", content["id"]) and path.name == f"{content['id']}.json"
+            and content["kind"] in BUTTONS and type(content["run"]) is int and content["run"] > 0 and content["text"].strip()
+            and re.fullmatch(r"F-\d+" if content["kind"] == "analysis" else r"(F-\d+)?", finding, re.ASCII)
+            and re.fullmatch(r"[0-9a-f]{64}" if content["kind"] == "analysis" else "", fingerprint)
+        )
+        if not valid:
+            raise Refused(texts.LOCAL_WRONG)
+        return Message(content["id"], content["kind"], content["run"], content["text"], finding, fingerprint, hashlib.sha256(data).hexdigest())
+
+    def answer(self, name: str, value: str) -> bool:
+        """Stores the first answer, and returns False for every later one. The caller lets in one press at a time."""
+        id, _, checksum = value.partition("/")
+        if not re.fullmatch(r"[A-Za-z0-9-]{1,100}", id):
+            raise Refused(texts.LOCAL_CHANGED)
+        target = self.folder / f"{id}.answer.json"
+        if target.exists():
+            return False
+        try:
+            message = self.load(self.folder / f"{id}.json")
+        except FileNotFoundError as error:
+            raise Refused(texts.LOCAL_CHANGED) from error
+        if message.checksum != checksum:
+            raise Refused(texts.LOCAL_CHANGED)
+        if name not in BUTTONS[message.kind]:
+            raise Refused(texts.LOCAL_NO_BUTTON)
+        content = {"id": id, "answer": name, "time": datetime.now(UTC).isoformat(timespec="seconds")}
+        if message.fingerprint:
+            content["fingerprint"] = message.fingerprint
+        # Under another name first, so that the watcher never reads half a file.
+        unfinished = target.with_name(f"{target.name}.tmp")
+        unfinished.write_text(json.dumps(content, indent=2) + "\n", encoding="utf-8")
+        unfinished.replace(target)
+        return True

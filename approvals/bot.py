@@ -7,11 +7,14 @@ import os
 import threading
 import time
 from collections.abc import Callable
+from pathlib import Path
 
 from slack_sdk.errors import SlackClientError
 
 import messages
-from github import GitHub, Refused, Unavailable, run_link
+import texts
+from github import REPOSITORIES, GitHub, Refused, Unavailable, run_link
+from inbox import Inbox
 
 SECONDS_BETWEEN_POLLS = 15
 log = logging.getLogger("approvals")
@@ -20,12 +23,14 @@ SLACK_ERRORS = (SlackClientError, OSError)
 
 
 class Bot:
-    def __init__(self, github: GitHub, slack, owner_id: str, channel: str, secrets: list[str]):
+    def __init__(self, github: GitHub, slack, owner_id: str, channel: str, secrets: list[str], inbox: Inbox):
         self.github = github
         self.slack = slack
         self.owner_id = owner_id
         self.channel = channel
         self.secrets = secrets
+        self.inbox = inbox
+        self.shown_files: set[str] = set()
         # One press or poll at a time, so that the first press counts.
         self.lock = threading.Lock()
         self.shown: set[tuple[str, int]] = set()
@@ -50,12 +55,61 @@ class Bot:
                 for step, message in list(self.following.items()):
                     if ended := self.github.result(*step):
                         link = run_link(self.github.owner, *step)
-                        self.post(f"The workflow ended with: {ended}. Details: {link}", thread_ts=message)
+                        self.post(texts.ENDED.format(result=ended, link=link), thread_ts=message)
                         del self.following[step]
             except (Refused, Unavailable) as error:
                 log.warning("%s", error)
             except SLACK_ERRORS as error:
                 log.warning("Slack: %s", type(error).__name__)
+            # On its own, so that neither side waits for the other's errors.
+            try:
+                for path in self.inbox.new():
+                    if path.name not in self.shown_files:
+                        self.show_local(path)
+                        self.shown_files.add(path.name)
+                        self.inbox.mark_shown(path)
+            except (Refused, Unavailable) as error:
+                log.warning("%s", error)
+            except SLACK_ERRORS as error:
+                log.warning("A message of the watcher was not shown or marked: %s", type(error).__name__)
+
+    def show_local(self, path: Path) -> None:
+        """A message of the watcher, or only the name of a file that does not fit."""
+        # Makes sure that the owner's name for the links is known.
+        self.github.installation_token()
+        try:
+            message = self.inbox.load(path)
+            for blocks in messages.local(message, run_link(self.github.owner, REPOSITORIES[1], message.run), self.secrets):
+                self.post(texts.LOCAL_TITLES[message.kind].format(run=message.run, finding=message.finding), blocks=blocks)
+            return
+        except Refused as error:
+            reason = str(error)
+        except SLACK_ERRORS as error:
+            log.warning("Slack did not take a message of the watcher: %s", type(error).__name__)
+            reason = texts.SLACK_REFUSED_LOCAL
+        self.post(texts.CANNOT_SHOW, blocks=[messages.header(texts.CANNOT_SHOW), *messages.plain(f"{path.name[:200]}\n{reason}")])
+
+    def answer(self, body: dict, reply: Callable[[str], object]) -> None:
+        """Stores an answer for the watcher. It approves nothing."""
+        if body["user"]["id"] != self.owner_id:
+            reply(texts.ONLY_OWNER)
+            return
+        action, message = body["actions"][0], body["message"]
+        # Not the lock of a poll, so that a press never waits for GitHub.
+        with self.marking:
+            try:
+                stored = self.inbox.answer(action["action_id"], action["value"])
+            except Refused as error:
+                self.close(message, texts.NOT_STORED.format(reason=error))
+                return
+            except OSError as error:
+                log.warning("An answer was not stored: %s", type(error).__name__)
+                reply(texts.STORE_FAILED)
+                return
+        if stored:
+            self.close(message, texts.STORED.format(button=texts.BUTTONS[action["action_id"]]))
+        else:
+            reply(texts.ANSWERED)
 
     def show(self, repository: str, run: int) -> None:
         try:
@@ -67,13 +121,13 @@ class Bot:
             reason = str(error)
         except SLACK_ERRORS as error:
             log.warning("Slack did not take a request: %s", type(error).__name__)
-            reason = "Slack did not take the complete message. Restart the bot to show it again"
-        self.post("A waiting step cannot be approved here", blocks=messages.warning(repository, self.github.owner, run, reason))
+            reason = texts.SLACK_REFUSED
+        self.post(texts.CANNOT_APPROVE, blocks=messages.warning(repository, self.github.owner, run, reason))
 
     def press(self, body: dict, reply: Callable[[str], object]) -> None:
         """Handles Approve and Reject. The reply is visible only to the person who pressed."""
         if body["user"]["id"] != self.owner_id:
-            reply("Only the owner may decide. Nothing was changed.")
+            reply(texts.ONLY_OWNER)
             return
         action, message = body["actions"][0], body["message"]
         state = action["action_id"]
@@ -81,11 +135,11 @@ class Bot:
         step = (repository, int(run))
         with self.marking:
             if step in self.pressed or step in self.answered:
-                reply("This request already has an answer, or it is being sent. This press changed nothing.")
+                reply(texts.ANSWERED)
                 return
             self.pressed.add(step)
         try:
-            self.close(message, f"You pressed {'Approve' if state == 'approved' else 'Reject'}. Waiting for GitHub to confirm.")
+            self.close(message, texts.PRESSED.format(button=texts.BUTTONS[state]))
             self.send(step, state, fingerprint, message, reply)
         finally:
             self.pressed.discard(step)
@@ -95,29 +149,29 @@ class Bot:
             try:
                 request = self.github.load(*step)
                 if request.fingerprint != fingerprint:
-                    raise Refused("The text changed after this message was sent")
+                    raise Refused(texts.TEXT_CHANGED)
             except Unavailable as error:
-                self.update(message, message["blocks"], "Waiting for your answer")
-                reply(f"{error}. Nothing was sent. Press again later.")
+                self.update(message, message["blocks"], texts.WAITING)
+                reply(texts.NOTHING_SENT.format(reason=error))
                 return
             except Refused as error:
-                self.close(message, f"Nothing was approved. {error}.")
+                self.close(message, texts.NOT_APPROVED.format(reason=error))
                 return
             try:
                 self.github.answer(request, state)
             except Unavailable as error:
-                self.update(message, message["blocks"], "Waiting for your answer")
-                reply(f"{error}, so the result is unknown. Look at {run_link(request.owner, *step)}")
+                self.update(message, message["blocks"], texts.WAITING)
+                reply(texts.UNKNOWN_RESULT.format(reason=error, link=run_link(request.owner, *step)))
                 return
             except Refused as error:
-                self.close(message, f"Nothing was approved. {error}.")
+                self.close(message, texts.NOT_APPROVED.format(reason=error))
                 return
             self.answered.add(step)
             if state == "approved":
                 self.following[step] = message["ts"]
-                self.close(message, "Approved. The workflow checks the text again and then does the work. Its result follows in the thread.")
+                self.close(message, texts.APPROVED)
             else:
-                self.close(message, f"Rejected. {messages.REJECT[request.preview['kind']]}")
+                self.close(message, texts.REJECTED.format(result=texts.REJECT[request.preview["kind"]]))
 
     def close(self, message: dict, outcome: str) -> None:
         self.update(message, messages.decided(message["blocks"], outcome), outcome)
@@ -138,12 +192,19 @@ def main() -> None:
     env = os.environ
     app = App(token=env["SLACK_BOT_TOKEN"])
     secrets = [env[name] for name in ("SLACK_APP_TOKEN", "SLACK_BOT_TOKEN", "APPROVAL_APP_PRIVATE_KEY")]
-    bot = Bot(GitHub(env["APPROVAL_APP_ID"], env["APPROVAL_APP_PRIVATE_KEY"]), app.client, env["SLACK_OWNER_ID"], env["SLACK_CHANNEL_ID"], secrets)
+    bot = Bot(GitHub(env["APPROVAL_APP_ID"], env["APPROVAL_APP_PRIVATE_KEY"]), app.client, env["SLACK_OWNER_ID"], env["SLACK_CHANNEL_ID"], secrets,
+              Inbox(Path("/inbox")))
 
     def handle(ack, body, respond):
         ack()
         bot.press(body, lambda text: respond(text, response_type="ephemeral", replace_original=False))
 
+    def handle_local(ack, body, respond):
+        ack()
+        bot.answer(body, lambda text: respond(text, response_type="ephemeral", replace_original=False))
+
+    for name in ("investigate", "continue", "keep-private"):
+        app.action(name)(handle_local)
     app.action("approved")(handle)
     app.action("rejected")(handle)
     SocketModeHandler(app, env["SLACK_APP_TOKEN"]).connect()

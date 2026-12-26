@@ -22,7 +22,9 @@ Both programs run on the owner's computer and share one ignored folder, `agent-r
 | `notice` | Result of an earlier answer | None |
 | `stats` | Answer to `/stats` | None |
 
-The bot takes the buttons from this table, never from the file. A file with an unknown kind, a missing field or more than 1 MB is not shown; the bot reports only its name.
+The bot takes the buttons from this table, never from the file. A file with an unknown kind, a missing or unknown field, a secret or more than 1 MB is not shown; the bot reports only its name and the reason. The bot adds the link to the run itself.
+
+A button is offered only once something acts on it: Rerun follows with T037, Request changes with T043, and the kind `stats` with T036.
 
 **Rerun** is not answered here. The bot looks for the waiting step of `rerun.yml` for the same run and answers GitHub, see [approval.md](./approval.md). If there is none, the button is left out.
 
@@ -35,10 +37,11 @@ The bot takes the buttons from this table, never from the file. A file with an u
 | `finding` | For `stats`: the number, or empty for the last analysis. For the two change answers: the number |
 | `note` | Only for the two change answers: what the owner wrote |
 | `run`, `cases` | Only for `investigate` from a request to close a bug: the retest and its tests without a finding |
-| `fingerprint` | Copied from the message that was shown |
+| `fingerprint` | Copied from the message that was shown, if it had one |
 | `time` | When the owner pressed |
 
 - The bot checks the Slack user ID before it writes an answer.
+- After a message was shown, the bot adds an empty file `<id>.json.shown`, so that a restart does not show it again.
 - An answer file is written once and never replaced. The first press counts. If publishing fails after Continue, the watcher sends a new `analysis` message with a new `id`.
 - Files are written under another name first and then renamed, so that nobody reads half a file.
 

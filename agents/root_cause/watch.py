@@ -21,7 +21,7 @@ from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "agents"), str(ROOT / "approvals")]
-from github import GitHub, Unavailable, run_link  # noqa: E402
+from github import GitHub, Unavailable  # noqa: E402
 from github import Refused as NotAllowed  # noqa: E402
 
 from root_cause import readable, start  # noqa: E402
@@ -219,7 +219,7 @@ class Watcher:
 
     def send(self, kind: str, run: int, text: str, **more) -> str:
         id = f"{run}-{uuid4().hex[:12]}"
-        write_whole(self.runs_folder / "inbox" / f"{id}.json", {"id": id, "kind": kind, "run": run, "text": f"{text}\n\n{run_link(self.github.owner, TESTS, run)}", **more})
+        write_whole(self.runs_folder / "inbox" / f"{id}.json", {"id": id, "kind": kind, "run": run, "text": text, **more})
         print(f"{datetime.now():%Y-%m-%d %H:%M} Run {run}: {kind}. {text.splitlines()[0]}", flush=True)
         return id
 
