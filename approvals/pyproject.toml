@@ -1,0 +1,8 @@
+[project]
+name = "ai-test-flow-approvals"
+version = "0.0.0"
+requires-python = "==3.12.*"
+dependencies = ["pyjwt[crypto]==2.15.1", "slack-bolt==1.31.2"]
+
+[tool.uv]
+package = false

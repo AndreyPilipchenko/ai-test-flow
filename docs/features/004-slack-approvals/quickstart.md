@@ -37,7 +37,7 @@ The owner does part 1 and enters every key. Nothing here has been tried yet: the
    ```
 
    The bot can write messages and receive its buttons and command. It cannot read any channel. With Socket Mode it needs no public address.
-3. **Basic Information → App-Level Tokens**: create a token with only the scope `connections:write`. This is `SLACK_APP_TOKEN`.
+3. **Basic Information → App-Level Tokens**: create a token with only the scope `connections:write`. This is `SLACK_APP_TOKEN`
 4. **Install App**: install it. The bot token is `SLACK_BOT_TOKEN`.
 5. Create a private channel with only yourself, and type `/invite @ai-test-flow approvals` in it.
 6. Copy two IDs: the channel ID from the channel's details, and your member ID from your profile. Names do not work, because they can be changed.
@@ -78,7 +78,7 @@ In `ai-test-flow-tests`, **Settings → Environments → New environment**, name
 
 ### 6. Review rule
 
-In the ruleset of `ai-test-flow-tests` that requires a review, add the spec merger to the bypass list, and choose **For pull requests only**.
+**Settings → Rules → Rulesets** in `ai-test-flow-tests`. Add the spec merger to the bypass list of **two** rulesets, `main` and `main: only the owner merges`, and choose **For pull requests only** in both. Leave `main: checks must pass` as it is, so that the merger cannot skip the checks.
 
 ### 7. Keys in `.env`
 
@@ -106,7 +106,7 @@ A temporary workflow in `ai-test-flow-tests` can be started by hand, by the agen
 | **5** | Start it with the agent bot through `repository_dispatch`, then try to answer it with the same key | It runs from `main` and waits; the answer is refused |
 | **6** | Send a message with a button, press it as the owner and as a second user | Both presses arrive with the right user ID, and no port is open |
 
-Then remove the workflow, the environment and, if row 3 failed, the bypass.
+Then remove the workflow, the environment and, if row 3 failed, the bypass in both rulesets.
 
 ## Part 3: Prove the finished parts
 

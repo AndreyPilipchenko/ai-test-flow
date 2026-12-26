@@ -13,8 +13,10 @@ The preview job saves one file, `preview.json`, as the artifact `preview`:
 | `commit` | Commit of the draft or pull request, or of the tests in the failed run |
 | `title` | Title of the bug or task, of the pull request, or of the failed run |
 | `text` | The exact text that will be written. For a spec: every added and removed line, with file names. For a rerun: version, commit and tests that will run |
-| `context` | What helps to decide: causes, quotes and doubts, or the affected tests |
-| `links` | Addresses built by the workflow, never taken from a draft |
+| `context` | What helps to decide: causes, quotes and doubts, or the affected tests. May be empty |
+| `links` | Names with their addresses, as an object. Built by the workflow, never taken from a draft. Only addresses on GitHub under the owner's account |
+
+All fields are required, and all except `links` are text. The bot refuses a preview with another field, because it could not show it, or with more than 1 MB.
 
 **Fingerprint**: SHA-256 of the whole file. A change in any field, also in `context`, needs a new approval.
 

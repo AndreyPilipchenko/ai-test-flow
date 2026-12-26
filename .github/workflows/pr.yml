@@ -78,6 +78,9 @@ jobs:
       - name: Agent tests
         if: '!cancelled()'
         run: pipx run uv==0.14.0 run --locked --project agents python -m unittest discover -s agents
+      - name: Approval bot tests
+        if: '!cancelled()'
+        run: pipx run uv==0.14.0 run --locked --project approvals python -m unittest discover -s approvals
 
   chatwoot:
     runs-on: ubuntu-24.04

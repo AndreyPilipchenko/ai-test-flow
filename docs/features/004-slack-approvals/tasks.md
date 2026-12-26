@@ -10,24 +10,24 @@
 
 - [x] T001 Write the owner's steps for the Slack app, the approval bot and the spec merger in docs/features/004-slack-approvals/quickstart.md
 - [ ] T002 The owner creates the two GitHub Apps with only the rights listed in the plan (FR-015), the Slack app, a trial environment in `ai-test-flow-tests`, gives the agent bot the right to read runs, and enters the keys
-- [ ] T003 Try questions 1 and 2 with a temporary trial workflow on `main` of `ai-test-flow-tests`: release a waiting step with the app, then read the decision and its comment in the same run
-- [ ] T004 Try question 3 with a trial pull request: the spec merger merges it, and is refused when it pushes to `main` directly
-- [ ] T005 Try a button in Slack without an open port, with the owner and with a second user
+- [x] T003 Try questions 1 and 2 with a temporary trial workflow on `main` of `ai-test-flow-tests`: release a waiting step with the app, then read the decision and its comment in the same run
+- [x] T004 Try question 3 with a trial pull request: the spec merger merges it, and is refused when it pushes to `main` directly
+- [x] T005 Try a button in Slack without an open port, with the owner and with a second user. Result, 2026-12-26: works for the owner. There was no second user, so T012 must cover another user ID
 - [ ] T006 Record the results in docs/features/004-slack-approvals/research.md and remove the trial workflow, environment and rule
-- [ ] T030 Try question 4: a failed run is followed by a waiting run; the failed run stays failed and finished, and a press continues the waiting one
-- [ ] T031 Try question 5: the agent bot starts the trial workflow with `repository_dispatch`, and it runs from `main` and waits
+- [x] T030 Try question 4: a failed run is followed by a waiting run; the failed run stays failed and finished, and a press continues the waiting one
+- [x] T031 Try question 5: the agent bot starts the trial workflow with `repository_dispatch`, and it runs from `main` and waits
 
 ## Phase 2: Foundation (pull request 2)
 
-- [ ] T007 Add approvals/pyproject.toml, uv.lock, Dockerfile and compose.yaml with pinned versions and no port
-- [ ] T008 Add tests for messages in approvals/tests/test_messages.py: complete text, several parts, too long, Slack formatting, mentions and imitated buttons (FR-005 to FR-007)
-- [ ] T009 Write approvals/messages.py, with secrets refused as in FR-019
-- [ ] T010 Add tests for waiting steps in approvals/tests/test_github.py: unknown workflow, other branch, other starter, no longer waiting, no preview or two, no answer from GitHub (FR-008, FR-010, FR-012)
-- [ ] T011 Write approvals/github.py
-- [ ] T012 Add tests for presses in approvals/tests/test_bot.py: another user, the same name with another ID, second press, both buttons, old message, restart (FR-009, FR-012, FR-013)
-- [ ] T013 Write approvals/bot.py
-- [ ] T032 Test, then write scripts/approval_gate.py: loosened gate, wrong approver, no or two approvals, wrong fingerprint (FR-011, FR-014)
-- [ ] T014 Run the bot's tests in .github/workflows/pr.yml, and add `approvals/**` as T3 to policy/risk-tiers.json with its test
+- [x] T007 Add approvals/pyproject.toml, uv.lock, Dockerfile and compose.yaml with pinned versions and no port
+- [x] T008 Add tests for messages in approvals/tests/test_messages.py: complete text, several parts, too long, Slack formatting, mentions and imitated buttons (FR-005 to FR-007)
+- [x] T009 Write approvals/messages.py, with secrets refused as in FR-019
+- [x] T010 Add tests for waiting steps in approvals/tests/test_github.py: unknown workflow, other branch, other starter, no longer waiting, no preview or two, no answer from GitHub (FR-008, FR-010, FR-012)
+- [x] T011 Write approvals/github.py
+- [x] T012 Add tests for presses in approvals/tests/test_bot.py: another user, the same name with another ID, second press, both buttons, old message, restart (FR-009, FR-012, FR-013)
+- [x] T013 Write approvals/bot.py
+- [x] T032 Test, then write scripts/approval_gate.py: loosened gate, wrong approver, no or two approvals, wrong fingerprint (FR-011, FR-014)
+- [x] T014 Run the bot's tests in .github/workflows/pr.yml, and add `approvals/**` as T3 to policy/risk-tiers.json with its test
 
 ## Phase 3: User Story 1 - Approve a bug in Slack (pull request 2)
 
