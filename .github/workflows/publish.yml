@@ -1,6 +1,8 @@
 # Files or closes one bug in Azure DevOps, only after the owner approves its exact text in Slack.
 # Specs: docs/features/001-bug-approval/spec.md and docs/features/004-slack-approvals/spec.md
 name: Publish bug
+# collect_records.py reads this when a receipt has expired.
+run-name: "Publish bug: ${{ inputs.action || 'file' }} ${{ inputs.finding || github.event.client_payload.finding }}"
 
 on:
   workflow_dispatch:

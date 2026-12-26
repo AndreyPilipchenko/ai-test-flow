@@ -38,14 +38,15 @@
 - [x] T016 [US1] Change scripts/publish-bug.ts: build the sections, references and links of the contract, read the draft, save preview.json, check the bot's approval, close by tag, and need no merge before either step (FR-001, FR-002)
 - [x] T017 [US1] Change .github/workflows/publish.yml: fetch the draft apart from the code, save the preview, accept requests of the agent bot, and use one queue per finding (FR-008)
 - [x] T018 [US1] Let agent/open-pr.sh push a draft without a pull request, and describe it in agent/README.md. Add the new keys of `.env` to the names that agent/as-bot.ts keeps back, with a check that the container does not get them (FR-016)
-- [ ] T019 [US1] The owner replaces themselves with the approval bot as approver of the environment `azure-devops`
+- [x] T019 [US1] The owner replaces themselves with the approval bot as approver of the environment `azure-devops`
+- [ ] T046 [US1] Test, then let Approve ask once more in approvals/messages.py, and try Go back in Slack (FR-042)
 
 ## Phase 4: User Story 3 - Merge finished records together (pull request 2)
 
 **Independent Test**: collect two finished findings and one without a product defect
 
-- [ ] T020 [US3] Add tests in scripts/test_collect_records.py: several findings, no product defect, receipt that expires soon, expired receipt (FR-023)
-- [ ] T021 [US3] Write scripts/collect_records.py, and describe the new flow in findings/README.md
+- [x] T020 [US3] Add tests in scripts/test_collect_records.py: several findings, no product defect, receipt that expires soon, expired receipt (FR-023)
+- [x] T021 [US3] Write scripts/collect_records.py, and describe the new flow in findings/README.md
 
 ## Phase 5: User Story 2 - Approve a spec in Slack (pull requests 2 and 3)
 

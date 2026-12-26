@@ -32,9 +32,25 @@ Tried on the same day with the bot, real Slack and simulated GitHub requests, us
 | The owner found long plain text hard to read and missed links to the files | The preview has sections, each quote has its address, and long parts are folded |
 | Slack accepts folded `container` blocks and keeps them when a message is updated | No extra window is needed for details |
 
+## The first real bug requests
+
+On 2026-12-26, with the finding F-002 as a draft on its bot branch, real GitHub and real Azure DevOps.
+
+| Request | Answer | Seen |
+|---|---|---|
+| [First run](https://github.com/AndreyPilipchenko/ai-test-flow/actions/runs/51969440836) | Approve | One new bug. The approval names the approver, and its fingerprint equals the one in the receipt |
+| [Second run](https://github.com/AndreyPilipchenko/ai-test-flow/actions/runs/51969800471) | Reject | The write job ended before its first step, and there is no receipt |
+
+| Finding | Consequence |
+|---|---|
+| The owner pressed Approve by accident, and one press was enough to create the bug | Approve asks once more (FR-042) |
+| A draft copied from Windows into the agent container had only executable files, which Publish bug refuses. The owner's own push was used instead | `open-pr --draft` stores ordinary files |
+| GitHub shows a rejected request as failed | None. The receipt and the approval show the difference |
+
 ## Not tested
 
-- **Reject in real Slack.** Only Approve was pressed. The tests cover Reject.
+- **A draft pushed by the agent bot.** Its first push was refused, because the branch existed already.
+- **Closing a bug from Slack.**
 - **A press by a real second Slack user.** The workspace has only the owner. The tests of the bot must cover another user ID.
 - A merge by the spec merger with a failed check. The refused push shows that the rule for checks applies to the app; the real case follows with SC-004.
 - What happens after 30 days without an answer. GitHub's documentation says that the job fails.

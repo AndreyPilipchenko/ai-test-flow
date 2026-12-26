@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Approved by the owner in #38. Changed on 2026-12-26: messages about failed runs, new buttons, reruns, investigation tasks and `/stats` (User Stories 4 to 6, FR-025 to FR-033). That change was approved in #39. Changed again on 2026-12-26 after the first tests in Slack: folded parts and links (FR-005 to FR-007, FR-034, FR-035), and the button Request changes (User Story 7, FR-036 to FR-041). This change is approved when its pull request is merged, and User Story 7 is not built yet.
+**Status**: Approved by the owner in #38. Changed on 2026-12-26: messages about failed runs, new buttons, reruns, investigation tasks and `/stats` (User Stories 4 to 6, FR-025 to FR-033). That change was approved in #39. Changed again on 2026-12-26 after the first tests in Slack: folded parts and links (FR-005 to FR-007, FR-034, FR-035), and the button Request changes (User Story 7, FR-036 to FR-041). That change was approved in #41, and User Story 7 is not built yet. Changed again on 2026-12-26 after the first real bug request: Approve asks once more (FR-042). This change is approved when its pull request is merged, and it is not built yet.
 
 **Input**: "Approving findings, filing and closing bugs, and approving specs and test cases moves from pull request reviews to our own Slack bot. Every approval is a GitHub workflow that waits; the bot only shows it and passes on the owner's answer. Finished records are collected in one shared pull request. Tests, code, rules and workflows stay in pull requests."
 
@@ -193,6 +193,7 @@ In each case the owner can start a new request later.
 
 **The approval**
 
+- **FR-042**: Approve MUST ask once more before it counts, in a window of Slack. The question MUST name the action and its source, and say that Slack cannot take it back. Go back MUST change nothing, and the request stays open. Reject does not ask, because the owner can start the request again.
 - **FR-009**: The bot MUST accept a decision only from the owner's Slack account, compared by its fixed ID and not by its name.
 - **FR-010**: The approval MUST be recorded by GitHub, with the fingerprint that the bot calculated from the text it showed.
 - **FR-011**: Before it changes anything, the waiting workflow MUST calculate the fingerprint again and stop if it differs from the approved one.
@@ -267,7 +268,7 @@ In each case the owner can start a new request later.
 
 ### Measurable Outcomes
 
-- **SC-001**: From failed run to closed bug, a product defect with up to three new failures needs three presses in Slack (Continue, Approve, Approve) and no pull request of its own. The owner still starts the retest on the fixed version and the request to close. F-001 needed six steps: four pull requests and two approvals.
+- **SC-001**: From failed run to closed bug, a product defect with up to three new failures needs three presses in Slack (Continue, Approve, Approve), each Approve with its question (FR-042), and no pull request of its own. The owner still starts the retest on the fixed version and the request to close. F-001 needed six steps: four pull requests and two approvals.
 - **SC-002**: A changed expectation needs one pull request on GitHub, for its test, instead of two.
 - **SC-003**: In a trial, each of these changes nothing: another Slack user, a rejected request, a second press, an old message, a changed text, and an unknown waiting step.
 - **SC-004**: In a trial, a spec change is merged after approval. The same change with a test, with a deleted file, with a failed check, or with a new commit after the message is not.

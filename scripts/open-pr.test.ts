@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -54,6 +54,8 @@ test('a draft is pushed to its branch, with nothing else and without a pull requ
   git(clone, 'push', '-q', 'origin', 'HEAD:main');
   mkdirSync(join(clone, 'findings', 'F-002'), { recursive: true });
   writeFileSync(join(clone, 'findings', 'F-002', 'finding.json'), '{}');
+  // As after a copy from Windows. Git on Windows itself ignores this.
+  chmodSync(join(clone, 'findings', 'F-002', 'finding.json'), 0o755);
   writeFileSync(join(clone, 'other.txt'), 'not part of the draft');
   mkdirSync(join(clone, 'ai-test-flow-tests', '.git'), { recursive: true });
   // Stands in for GitHub, npm and the clone of the test repository. A call of curl would be a pull request.
@@ -69,4 +71,5 @@ test('a draft is pushed to its branch, with nothing else and without a pull requ
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Pushed bot\/finding-f-002/);
   assert.equal(git(origin, 'diff', '--name-only', 'main', 'bot/finding-f-002'), 'findings/F-002/finding.json');
+  assert.match(git(origin, 'ls-tree', '-r', 'bot/finding-f-002', 'findings'), /^100644 /);
 });
