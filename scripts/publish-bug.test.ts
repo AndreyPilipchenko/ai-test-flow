@@ -51,8 +51,9 @@ const server = createServer(async (request, response) => {
   };
   const base = '/azure/secret-org/secret-project/_apis/wit';
   if (path === `${base}/wiql`) return reply(200, { workItems: items.map(({ id }) => ({ id })) });
-  if (path === `${base}/workitems/$Bug`) {
-    const item: Item = { id: 40 + items.length, rev: 0, fields: { 'System.State': 'New', 'System.WorkItemType': 'Bug' }, comments: [] };
+  const type = path.match(/\/workitems\/\$(Bug|Task)$/)?.[1];
+  if (type) {
+    const item: Item = { id: 40 + items.length, rev: 0, fields: { 'System.State': 'New', 'System.WorkItemType': type }, comments: [] };
     apply(item);
     if (url.searchParams.get('validateOnly') === 'true') return reply(200, item);
     changes.push('create');
@@ -326,6 +327,72 @@ for (const [name, retest, status, reason] of [
     assert.deepEqual(changes, []);
   });
 }
+
+function prepareTask(): void {
+  finding['causes'] = [{ ...finding['causes'][0], route: 'unknown', confidence: 'probable', proof: undefined, summary: 'Too little evidence' }];
+  save('finding.json', finding);
+  rmSync(join(root, 'findings', 'F-001', 'bug.md'));
+  save('task.md', '# Find out why <it> fails\n\nMissing:\n- A log\n');
+  setEnv({ ACTION: 'task' });
+}
+
+test('task: the preview shows the exact text and writes nothing', async () => {
+  prepareTask();
+  const shown = await preview(context);
+  assert.equal(shown.title, 'Find out why <it> fails');
+  assert.equal(
+    shown.text,
+    'Missing:\n- A log\n\nFinding: F-001\nTest case: TC-001\nTested version: v1.0.0\nTest run: https://github.com/owner/ai-test-flow-tests/actions/runs/100',
+  );
+  assert.equal(JSON.parse(shown.content).kind, 'create-task');
+  assert.deepEqual(changes, []);
+});
+
+test('task: creates one task that equals the preview, and never a second one', async () => {
+  prepareTask();
+  // A bug with the same tag is no task.
+  items = [{ id: 39, rev: 1, fields: { 'System.WorkItemType': 'Bug', 'System.Tags': 'ai-test-flow-F-001' }, comments: [] }];
+  const receipt = await approveAndWrite();
+  assert.deepEqual([receipt.action, receipt.result, receipt.workItem, receipt.alreadyExisted], ['task', 'written', 41, false]);
+  assert.equal(items[1]!.fields['System.WorkItemType'], 'Task');
+  assert.equal(items[1]!.fields['System.Title'], 'Find out why <it> fails');
+  assert.ok(items[1]!.fields['System.Description']!.startsWith('Missing:<br>- A log'));
+  const again = await approveAndWrite();
+  assert.deepEqual([changes, again.workItem, again.alreadyExisted], [['create'], 41, true]);
+});
+
+test('task: a stored task that differs from the preview is uncertain', async () => {
+  prepareTask();
+  fault = { on: 'create', how: 'alter' };
+  const receipt = await approveAndWrite();
+  assert.deepEqual([receipt.result, receipt.workItem], ['uncertain', 40]);
+  assert.match(receipt.reason!, /^Task 40/);
+});
+
+test('task: refused with a receipt, a retest run or a known cause', async () => {
+  prepareTask();
+  save('receipts/task.json', { result: 'written', workItem: 40 });
+  await assert.rejects(preview(context), /already has task 40/);
+  rmSync(join(root, 'findings', 'F-001', 'receipts'), { recursive: true });
+  setEnv({ RETEST_RUN: '200' });
+  await assert.rejects(preview(context), /only when closing/);
+  setEnv({ RETEST_RUN: '', ACTION: 'file' });
+  await assert.rejects(preview(context), /cause of F-001 is unknown/);
+});
+
+test('task: refused for a known cause', async () => {
+  setEnv({ ACTION: 'task' });
+  await assert.rejects(preview(context), /only for an unknown cause/);
+});
+
+test('task: the agent bot may ask for a draft, but not to close a bug', async () => {
+  const byAgent = { GITHUB_ACTOR: agentBot, GITHUB_TRIGGERING_ACTOR: agentBot, GITHUB_EVENT_NAME: 'repository_dispatch' };
+  prepareTask();
+  setEnv(byAgent);
+  assert.equal((await approveAndWrite()).result, 'written');
+  setEnv({ ACTION: 'close', RETEST_RUN: '200' });
+  await assert.rejects(preview(context), /owner/);
+});
 
 const later = { id: 'TC-005', title: 'TC-005: a later test', outcome: 'failed', errors: ['Received: 5'], diagnostics: { healthy: true } };
 /** Another test in the retest, which this finding does not name. */

@@ -1,8 +1,8 @@
-# Files or closes one bug in Azure DevOps, only after the owner approves its exact text in Slack.
+# Files or closes one bug, or creates one investigation task, in Azure DevOps, only after the owner approves its exact text in Slack.
 # Specs: docs/features/001-bug-approval/spec.md and docs/features/004-slack-approvals/spec.md
 name: Publish bug
 # collect_records.py reads this when a receipt has expired.
-run-name: "Publish bug: ${{ inputs.action || 'file' }} ${{ inputs.finding || github.event.client_payload.finding }}"
+run-name: "Publish bug: ${{ inputs.action || github.event.client_payload.action || 'file' }} ${{ inputs.finding || github.event.client_payload.finding }}"
 
 on:
   workflow_dispatch:
@@ -11,13 +11,13 @@ on:
         description: Finding, for example F-001
         required: true
       action:
-        description: What to do with its bug
+        description: File or close its bug, or create a task if its cause is unknown
         type: choice
-        options: [file, close]
+        options: [file, close, task]
         required: true
       retest_run:
         description: Only for close, the number of the passing run of Checks in ai-test-flow-tests
-  # From the agent bot, to file the bug of a draft that the owner agreed to publish.
+  # From the agent bot, to file the bug or create the task of a draft that the owner agreed to publish.
   repository_dispatch:
     types: [publish-bug]
 
@@ -32,7 +32,7 @@ concurrency:
 
 env:
   FINDING: ${{ inputs.finding || github.event.client_payload.finding }}
-  ACTION: ${{ inputs.action || 'file' }}
+  ACTION: ${{ inputs.action || github.event.client_payload.action || 'file' }}
   RETEST_RUN: ${{ inputs.retest_run }}
 
 jobs:

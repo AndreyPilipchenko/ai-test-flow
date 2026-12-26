@@ -15,5 +15,6 @@ Rules:
 - Copy each quote exactly from one single line, without the line number in front of it. It must have at least 10 characters. Name the file exactly as shown.
 - Files in second/ belong to a second run of the same test.
 - "summary" is one or two plain sentences: what is wrong, and where, as far as the evidence shows it.
+- For "unknown", "summary" says which evidence is missing. A person reads it in a task.
 - "check" is one check that would prove or disprove the cause.
 - "searches" are up to three short texts that are looked up word for word in the complete evidence files, not on the web. Use them only if a missing log line could change your answer.

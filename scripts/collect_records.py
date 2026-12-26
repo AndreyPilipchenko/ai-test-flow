@@ -23,7 +23,7 @@ WORKFLOW = ".github/workflows/publish.yml"
 SOON = timedelta(days=14)
 MAX_BYTES = 20_000_000
 DRAFTS = "refs/remotes/origin/bot/finding-"
-DONE = {"file": "Finding accepted, bug {} filed", "close": "Bug {} closed"}
+DONE = {"file": "Finding accepted, bug {} filed", "close": "Bug {} closed", "task": "Finding accepted, task {} created"}
 
 
 class Refused(Exception):
@@ -66,7 +66,7 @@ def read_receipts(get: Callable[[str], Any], download: Callable[[int], bytes], m
         if run["path"] != WORKFLOW or run["head_branch"] != "main" or run["head_repository"]["full_name"] != REPOSITORY or run["conclusion"] != "success":
             continue
         if artifact["expired"]:
-            title = re.fullmatch(r"Publish bug: (file|close) (F-\d+)", run["display_title"])
+            title = re.fullmatch(r"Publish bug: (file|close|task) (F-\d+)", run["display_title"])
             if title:
                 result.expired.append((title[2], title[1], number))
             else:
@@ -118,8 +118,8 @@ def collect(root: Path, target: Path, receipts: Receipts) -> Records:
     """Writes the records into target, a checkout of main. root has the branches of the drafts."""
     records = Records(warnings=list(receipts.warnings))
     for finding, action, number in receipts.expired:
-        help = "Start Publish bug again: it finds the bug and writes a new receipt" if action == "file" else "Check the bug by hand"
-        records.warnings.append(f"{finding}: the receipt of run {number} ({action}) has expired, so its bug is not marked. {help}")
+        help = "Start Publish bug again: it finds the work item and writes a new receipt" if action != "close" else "Check the bug by hand"
+        records.warnings.append(f"{finding}: the receipt of run {number} ({action}) has expired, so it is not recorded. {help}")
 
     for ref in git(root, "for-each-ref", "--format=%(refname)", f"{DRAFTS}*").split():
         finding = ref.removeprefix(DRAFTS).upper()
@@ -132,14 +132,17 @@ def collect(root: Path, target: Path, receipts: Receipts) -> Records:
         try:
             check_draft(root, ref, own)
             causes = json.loads(git(root, "show", f"{ref}:{own}finding.json"))["causes"]
-            filed = receipts.found.get((finding, "file"))
-            if any(cause["route"] == "product-defect" for cause in causes):
-                if not filed:
-                    raise Refused("its bug is not filed yet, or the receipt has expired")
-                if changed_since(root, json.loads(filed)["commit"], ref, own):
-                    records.decisions.append((finding, "Changes to the finding after its bug was approved", ""))
+            # An unknown leading cause leads to a task, even if a defect is possible.
+            unknown = causes[0]["route"] == "unknown"
+            defect = not unknown and any(cause["route"] == "product-defect" for cause in causes)
+            approved = receipts.found.get((finding, "task" if unknown else "file"))
+            if defect and not approved:
+                raise Refused("its bug is not filed yet, or the receipt has expired")
+            if approved and (defect or unknown):
+                if changed_since(root, json.loads(approved)["commit"], ref, own):
+                    records.decisions.append((finding, f"Changes to the finding after its {'task' if unknown else 'bug'} was approved", ""))
             else:
-                records.decisions.append((finding, f"Finding accepted, without a bug: {readable.plain(readable.name(causes[0]))}", ""))
+                records.decisions.append((finding, f"Finding accepted, without a bug or task: {readable.plain(readable.name(causes[0]))}", ""))
         except (Refused, ValueError, LookupError, TypeError) as reason:
             records.warnings.append(f"{finding} is left out: {reason}")
             continue

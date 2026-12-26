@@ -70,7 +70,7 @@ def text(folder: Path) -> str:
     results = folder / "evidence" / "outcomes.json"
     tests = json.loads(results.read_text(encoding="utf-8"))["tests"] if results.is_file() else []
     test = next((test for test in tests if test["id"] == finding["case"]), {"title": finding["case"], "errors": []})
-    files = [("Bug text", "bug.md"), ("Filed", "receipts/file.json"), ("Closed", "receipts/close.json"), ("Prevention", "prevention.md")]
+    files = [("Bug text", "bug.md"), ("Task text", "task.md"), ("Task created", "receipts/task.json"), ("Filed", "receipts/file.json"), ("Closed", "receipts/close.json"), ("Prevention", "prevention.md")]
     criteria = read_criteria(folder)
     case, spec = finding["case"], finding["spec"]
     if (folder / "evidence" / "test-cases.md").is_file():
