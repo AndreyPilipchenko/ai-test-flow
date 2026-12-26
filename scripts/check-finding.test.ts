@@ -111,6 +111,47 @@ test('the affected version must match the evidence, and the fixed version must d
   assert.equal(check({}, undefined, { fixedVersion: 'v2' }), '');
 });
 
+const also = { case: 'TC-002', file: 'outcomes.json', quote: 'Received: 500', line: 1 };
+const twoTests = (second: object = {}) =>
+  writeFileSync(join(folder, 'evidence', 'outcomes.json'), JSON.stringify({ version: 'v1', tests: [
+    { id: 'TC-001', outcome: 'failed', diagnostics: healthy, errors: ['Received: "one"'] },
+    { id: 'TC-002', outcome: 'failed', diagnostics: healthy, errors: ['Error: no\n\nReceived: 500'], ...second },
+  ] }));
+
+test('accepts another test with the same cause and a quote from its own errors', () => {
+  twoTests();
+  assert.equal(check({}, undefined, { alsoCases: [also] }), '');
+  assert.equal(check({}, undefined, { alsoCases: [] }), '');
+});
+
+for (const [name, alsoCases, expected] of [
+  ['the quote of another test', [{ ...also, quote: 'Received: "one"' }], /not in the errors of TC-002/],
+  ['a quote that is too short', [{ ...also, quote: '500' }], /too short/],
+  ['no quote', [{ ...also, quote: undefined }], /too short/],
+  ['another file', [{ ...also, file: 'app.log' }], /outcomes\.json/],
+  ['a test that is not in the run', [{ ...also, case: 'TC-009' }], /TC-009 did not fail/],
+  ['the same test twice', [also, also], /twice/],
+  ['the test of the finding itself', [{ ...also, case: 'TC-001', quote: 'Received: "one"' }], /twice/],
+  ['something that is not a list', { also }, /list/],
+] as [string, unknown, RegExp][]) {
+  test(`rejects as other test: ${name}`, () => {
+    twoTests();
+    assert.match(check({}, undefined, { alsoCases }), expected);
+  });
+}
+
+test('rejects other tests that this cause cannot explain', () => {
+  twoTests({ outcome: 'passed' });
+  assert.match(check({}, undefined, { alsoCases: [also] }), /TC-002 did not fail/);
+  for (const second of [{ outcome: 'timeout' }, { diagnostics: { healthy: false } }, { diagnostics: null }]) {
+    twoTests(second);
+    assert.match(check({}, undefined, { alsoCases: [also] }), /cannot be a product defect/);
+    assert.equal(check({ route: 'environment' }, undefined, { alsoCases: [also] }), '');
+  }
+  twoTests();
+  assert.match(check({ route: 'unknown', confidence: 'probable', proof: undefined }, undefined, { alsoCases: [also] }), /unknown cause/);
+});
+
 test('rejects a finding without causes or AI run record', () => {
   assert.match(check({}, []), /no causes/);
   assert.match(checkFinding(folder, { id: 'F-001', case: 'TC-001', causes: [cause] }).join(), /AI run/);

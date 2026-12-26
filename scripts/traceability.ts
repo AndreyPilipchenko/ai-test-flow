@@ -148,6 +148,7 @@ export function checkTraceability(root: string, outcomes?: RunOutcomes, base?: s
     const testCase = cases.get(finding.case);
     if (!testCase) problems.push(`${path} names unknown case ${finding.case}`);
     else if (testCase.spec !== finding.spec) problems.push(`${path}: ${finding.case} does not belong to ${finding.spec}`);
+    for (const { case: id } of finding.alsoCases ?? []) if (!cases.has(id)) problems.push(`${path} names unknown case ${id}`);
     if (!finding.criteria?.length) problems.push(`${path} names no criterion`);
     for (const id of finding.criteria ?? []) {
       if (testCase && !testCase.criteria.includes(id)) problems.push(`${path}: ${id} is not covered by ${finding.case}`);

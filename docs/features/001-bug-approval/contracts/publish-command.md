@@ -30,7 +30,7 @@ A test run counts only if it was started by hand on `main` of `ai-test-flow-test
 | File | Rule |
 |---|---|
 | `run.json` | `githubRun` is this run, and `testsCommit` is the commit GitHub names for it |
-| `outcomes.json` | Filing: equal to the copy in the finding. Closing: the case passed on the fixed version |
+| `outcomes.json` | Filing: equal to the copy in the finding. Closing: every case of the finding, also those in `alsoCases`, passed on the fixed version |
 | `cases.json` | Closing: the case is `automated`, not `outdated` |
 
 Changes sent to Azure DevOps, at most one per approval:

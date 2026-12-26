@@ -31,6 +31,16 @@ class Proposal(Answer):
     searches: list[str] = Field(max_length=3)
 
 
+class Overview(Answer):
+    groups: list[list[str]]
+
+
+class SameCause(Answer):
+    finding: str | None
+    quote: str
+    reason: str = Field(min_length=1)
+
+
 class Review(Answer):
     disproved: bool
     reason: str = Field(min_length=1)
@@ -49,16 +59,23 @@ def check_quotes(quotes: list[Quote], evidence: Evidence) -> tuple[list[dict], l
     return good, problems
 
 
+def not_allowed(route: str, evidence: Evidence) -> str | None:
+    """Why this type of cause cannot explain the failure, whatever the quotes say."""
+    if route == "product-defect":
+        result = evidence.first.result(evidence.case)
+        if not result or result["outcome"] != "failed":
+            return "A product defect needs a failed check. This test did not fail at a check"
+        if not (result["diagnostics"] or {}).get("healthy"):
+            return "A product defect needs a healthy application after the test"
+    return None
+
+
 def check_cause(cause: Cause, evidence: Evidence) -> tuple[dict, list[str]]:
     quotes, problems = check_quotes(cause.evidence, evidence)
     if not any(quote["supports"] for quote in quotes):
         problems.append("No existing quote supports this cause")
-    if cause.route == "product-defect":
-        result = evidence.first.result(evidence.case)
-        if not result or result["outcome"] != "failed":
-            problems.append("A product defect needs a failed check. This test did not fail at a check")
-        elif not (result["diagnostics"] or {}).get("healthy"):
-            problems.append("A product defect needs a healthy application after the test")
+    if problem := not_allowed(cause.route, evidence):
+        problems.append(problem)
     return {"route": cause.route, "summary": cause.summary, "evidence": quotes, "nextCheck": cause.check}, problems
 
 

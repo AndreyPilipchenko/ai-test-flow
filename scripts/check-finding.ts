@@ -45,6 +45,7 @@ export function checkFinding(folder: string, finding: any): string[] {
       }
     }
   }
+  problems.push(...checkAlsoCases(finding, () => JSON.parse(read('outcomes.json')).tests));
   const defects = (finding.causes ?? []).filter(({ route }: any) => route === 'product-defect');
   if (defects.length > 0) {
     const tested = existsSync(join(evidence, 'outcomes.json')) ? JSON.parse(read('outcomes.json')).version : undefined;
@@ -60,6 +61,34 @@ export function checkFinding(folder: string, finding: any): string[] {
   const { model, durationSeconds, costUsd, result } = finding.ai ?? {};
   if (!model || !result || typeof durationSeconds !== 'number' || typeof costUsd !== 'number') {
     problems.push('The AI run record needs model, durationSeconds, costUsd and result');
+  }
+  return problems;
+}
+
+/** Each other test with the same cause needs a quote from its own errors, and a cause that can explain it. */
+function checkAlsoCases(finding: any, readTests: () => any[]): string[] {
+  const also = finding.alsoCases ?? [];
+  if (!Array.isArray(also)) return ['alsoCases must be a list'];
+  if (!also.length) return [];
+  const problems: string[] = [];
+  const tests = readTests();
+  const route = finding.causes?.[0]?.route;
+  if (route === 'unknown') problems.push('An unknown cause cannot explain other tests');
+  const names = [finding.case, ...also.map((entry) => entry.case)];
+  if (new Set(names).size < names.length) problems.push('alsoCases names a test twice');
+  for (const { case: id, file, quote } of also) {
+    const result = tests.find((test) => test.id === id);
+    if (!result || result.outcome === 'passed') {
+      problems.push(`alsoCases: ${id} did not fail in the evidence`);
+      continue;
+    }
+    if (route === 'product-defect' && (result.outcome !== 'failed' || result.diagnostics?.healthy !== true)) {
+      problems.push(`alsoCases: ${id} cannot be a product defect when the outcome is ${result.outcome} or the app was not healthy`);
+    }
+    if (file !== 'outcomes.json') problems.push(`alsoCases: the quote of ${id} must come from outcomes.json`);
+    if (String(quote ?? '').trim().length < minQuote) problems.push(`alsoCases: the quote of ${id} is too short`);
+    // Quotes are kept as they stand in the file, so the errors are compared in the same form.
+    else if (!(result.errors ?? []).some((error: string) => JSON.stringify(error).includes(quote))) problems.push(`alsoCases: quote not in the errors of ${id}`);
   }
   return problems;
 }

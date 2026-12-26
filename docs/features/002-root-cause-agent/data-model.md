@@ -35,6 +35,15 @@ The answer holds 1 to 3 causes, best first, and up to 3 search texts for more ev
 
 `{ disproved, reason, quotes, doubts }`. "Disproved" counts only with at least one real quote. Doubts go into the draft.
 
+## Several failed tests
+
+| Answer | Form | Checked by code |
+|---|---|---|
+| **Overview** | `{ groups }`, lists of test names | Sets only the order. One test of each group comes first. Forgotten tests are added, invented ones ignored |
+| **Same cause** | `{ finding, quote, reason }`; `finding` is null in doubt | The finding was offered, and the quote is in the errors of this test in `outcomes.json`. Otherwise the test gets a full analysis |
+
+Offered are the leading causes found in this run, and the findings of the same Chatwoot version. Never offered: "unknown", and a product defect for a test that did not fail at a check on a healthy application.
+
 ## Rules checked by code
 
 | Rule | If broken |

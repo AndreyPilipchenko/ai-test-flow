@@ -5,7 +5,6 @@ from pathlib import Path
 
 from root_cause.graph import main
 from root_cause.model import Cancelled, WrongAnswer
-from root_cause.rules import Proposal, Review
 from root_cause.tests.samples import CASE, DOWN, write_run, write_spec
 
 GOOD = {"file": "logs/app.log", "quote": "PG::ConnectionBad", "supports": True}
@@ -40,7 +39,7 @@ class FakeModel:
         value = self.answers.pop(0)
         if isinstance(value, Exception):
             raise value
-        assert answer is (Proposal if "causes" in value else Review)
+        # Every format forbids other fields, so a wrong answer for a step cannot pass.
         return answer.model_validate(value)
 
 

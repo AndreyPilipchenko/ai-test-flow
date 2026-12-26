@@ -29,6 +29,24 @@ Nothing is staged, committed or sent.
 | 1 | Cancelled, or the draft did not pass the finding check |
 | 2 | Refused before any use of the model |
 
+## Several failed tests
+
+Runs in the same container. The watcher starts it; there is no command for the owner yet.
+
+```text
+python -m root_cause.group --cases TC-001 TC-002 --finding F-003
+```
+
+| Input or output | Content |
+|---|---|
+| `--finding` | First free number. Each further finding gets the next one |
+| `specs/<case>/` in the evidence | `spec.md` and `test-cases.md` of each case |
+| `known.json` in the evidence | Optional: `{ finding, case, version, route, summary, errors }` for each finding |
+| `<finding>/` in the output | Record and draft of one full analysis |
+| `result.json` in the output | For each test: `analysed`, `same cause` with its quote, or `not analysed` with the reason |
+
+One run costs at most 6 dollars, and each step in it at most 2. Any limit or failed call stops the whole run: finished drafts stay, and the exit code is 1.
+
 ## The container
 - No `.env`, GitHub or Azure DevOps access, repository, or Docker socket
 - Only way out: a proxy that allows the model's sites
