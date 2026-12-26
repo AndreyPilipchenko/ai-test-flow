@@ -50,6 +50,22 @@ class Messages(unittest.TestCase):
         self.assertIn(PREVIEW["text"], plain(parts))
         self.assertEqual(buttons(parts), [["Approve", "Reject"]])
 
+    def test_only_approve_asks_once_more(self):
+        for kind, action in messages.TITLES.items():
+            with self.subTest(kind):
+                approve, reject = build(kind=kind)[-1][-2]["elements"]
+                self.assertNotIn("confirm", reject)
+                question = approve["confirm"]
+                self.assertEqual(question["title"]["text"], f"{action}?")
+                self.assertIn("F-001", question["text"]["text"])
+                self.assertIn(messages.APPROVE[kind], question["text"]["text"])
+                self.assertIn("Slack cannot take it back", question["text"]["text"])
+                self.assertEqual((question["confirm"]["text"], question["deny"]["text"]), ("Yes, approve", "Go back"))
+                self.assertEqual({question[name]["type"] for name in ("title", "text", "confirm", "deny")}, {"plain_text"})
+                # The limits of Slack.
+                self.assertLessEqual(len(question["title"]["text"]), 100)
+                self.assertLessEqual(len(question["text"]["text"]), 300)
+
     def test_names_the_agent_bot_as_starter(self):
         started = github.Request("ai-test-flow", 77, "azure-devops", OWNER, github.AGENT_BOT, PREVIEW, "f" * 64)
         self.assertIn(f"Started by {github.AGENT_BOT}", json.dumps(messages.approval(started, [])))

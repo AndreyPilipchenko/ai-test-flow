@@ -40,6 +40,7 @@ On 2026-12-26, with the finding F-002 as a draft on its bot branch, real GitHub 
 |---|---|---|
 | [First run](https://github.com/AndreyPilipchenko/ai-test-flow/actions/runs/51969440836) | Approve | One new bug. The approval names the approver, and its fingerprint equals the one in the receipt |
 | [Second run](https://github.com/AndreyPilipchenko/ai-test-flow/actions/runs/51969800471) | Reject | The write job ended before its first step, and there is no receipt |
+| [Third run](https://github.com/AndreyPilipchenko/ai-test-flow/actions/runs/51976263593), with the question of FR-042 | Approve, Go back, Reject | GitHub got one answer, the rejection. Go back itself leaves no trace; the owner tried it |
 
 | Finding | Consequence |
 |---|---|

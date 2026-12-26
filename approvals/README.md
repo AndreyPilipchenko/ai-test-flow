@@ -12,7 +12,7 @@ docker compose --env-file .env -f approvals/compose.yaml down
 
 | When | What happens |
 |---|---|
-| **A known request waits** | The complete text arrives, with Approve and Reject under its last part |
+| **A known request waits** | The complete text arrives, with Approve and Reject under its last part. Approve asks once more |
 | **Anything else waits** | One warning without buttons, with the reason |
 | **The bot stops** | Nothing is approved. After a restart, it shows again what still waits. Old messages keep working, but only for the text they show |
 
