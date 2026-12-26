@@ -1,0 +1,37 @@
+{
+  "version": "v4.20.3",
+  "startedAt": "2026-12-25T21:59:19.835Z",
+  "errors": [],
+  "tests": [
+    {
+      "id": null,
+      "title": "Chatwoot is healthy and runs the expected version",
+      "outcome": "passed",
+      "startedAt": "2026-12-25T21:59:20.123Z",
+      "durationMs": 32,
+      "errors": [],
+      "diagnostics": null,
+      "attachments": []
+    },
+    {
+      "id": "TC-001",
+      "title": "TC-001: A transcript shows the support address, not the agent's sign-in address",
+      "outcome": "passed",
+      "startedAt": "2026-12-25T21:59:20.553Z",
+      "durationMs": 12343,
+      "errors": [],
+      "diagnostics": null,
+      "attachments": []
+    },
+    {
+      "id": "TC-002",
+      "title": "TC-002: A transcript from a professional inbox shows the business, not the agent",
+      "outcome": "passed",
+      "startedAt": "2026-12-25T21:59:20.547Z",
+      "durationMs": 12604,
+      "errors": [],
+      "diagnostics": null,
+      "attachments": []
+    }
+  ]
+}

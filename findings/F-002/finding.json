@@ -1,0 +1,107 @@
+{
+  "id": "F-002",
+  "status": "open",
+  "case": "TC-002",
+  "spec": "SPEC-002",
+  "criteria": [
+    "AC-1",
+    "AC-2",
+    "AC-3",
+    "AC-4"
+  ],
+  "causes": [
+    {
+      "route": "product-defect",
+      "summary": "In Chatwoot v4.20.0, the transcript of an inbox with the Professional sender name shows the agent's name (Agent B) above the agent reply instead of the business name (Support B). The email's From header is correct, so the fault appears to be in the transcript body; the same test passes on v4.20.3.",
+      "evidence": [
+        {
+          "file": "outcomes.json",
+          "quote": "Error: Expect the name above the agent reply to be",
+          "line": 45,
+          "supports": true
+        },
+        {
+          "file": "spec.md",
+          "quote": "Each agent reply in the transcript shows the inbox's business name and support address as its sender.",
+          "line": 12,
+          "supports": true
+        },
+        {
+          "file": "test-cases.md",
+          "quote": "and the support address as its sender",
+          "line": 14,
+          "supports": true
+        },
+        {
+          "file": "run.json",
+          "quote": "chatwoot/chatwoot:v4.20.0-ce",
+          "line": 9,
+          "supports": true
+        },
+        {
+          "file": "second/run.json",
+          "quote": "chatwoot/chatwoot:v4.20.3-ce",
+          "line": 9,
+          "supports": true
+        },
+        {
+          "file": "logs/chatwoot-v4-20-0-worker-1.log",
+          "quote": "Email sent from Support B <support@account-b.example.test>",
+          "line": 238,
+          "supports": false
+        }
+      ],
+      "confidence": "confirmed",
+      "proof": {
+        "check": "The same test passed on v4.20.3, and failed on v4.20.0",
+        "evidence": [
+          {
+            "file": "second/outcomes.json",
+            "quote": "\"id\": \"TC-002\",\n      \"title\": \"TC-002: A transcript from a professional inbox shows the business, not the agent\",\n      \"outcome\": \"passed\"",
+            "line": 27,
+            "supports": true
+          }
+        ]
+      }
+    }
+  ],
+  "affectedVersion": "v4.20.0",
+  "fixedVersion": "v4.20.3",
+  "application": {
+    "checkedAt": "2026-12-25T21:59:42.862Z",
+    "healthy": true,
+    "status": 200,
+    "body": "{\"version\":\"4.20.0\",\"timestamp\":\"2026-12-25 21:59:42\",\"queue_services\":\"ok\",\"data_services\":\"ok\",\"mobile_app\":{\"min_version\":{\"ios\":null,\"android\":null}}}"
+  },
+  "doubts": [
+    "The transcript email body is not in the evidence, so the wrong name is known only from the assertion message.",
+    "The test source that extracts the name above the agent reply is not shown, so a parsing error cannot be fully excluded.",
+    "The inbox's Professional setting is not shown directly; it is only inferred from the From header.",
+    "The spec cites the inbox settings of v4.20.3, so it is not shown that v4.20.0 was already meant to hide the name in the transcript body."
+  ],
+  "notRead": {
+    "outcomes.json": 22,
+    "logs/chatwoot-v4-20-0-mailpit-1.log": 4,
+    "logs/chatwoot-v4-20-0-postgres-1.log": 69,
+    "logs/chatwoot-v4-20-0-prepare-1.log": 12,
+    "logs/chatwoot-v4-20-0-rails-1.log": 508,
+    "logs/chatwoot-v4-20-0-redis-1.log": 8,
+    "logs/chatwoot-v4-20-0-worker-1.log": 199,
+    "second/outcomes.json": 10,
+    "second/logs/chatwoot-v4-20-3-mailpit-1.log": 4,
+    "second/logs/chatwoot-v4-20-3-postgres-1.log": 69,
+    "second/logs/chatwoot-v4-20-3-prepare-1.log": 12,
+    "second/logs/chatwoot-v4-20-3-rails-1.log": 683,
+    "second/logs/chatwoot-v4-20-3-redis-1.log": 8,
+    "second/logs/chatwoot-v4-20-3-worker-1.log": 250
+  },
+  "ai": {
+    "model": "claude-opus-5-6",
+    "instructions": "8eeeb9189992",
+    "result": "finished",
+    "rounds": 1,
+    "calls": 2,
+    "durationSeconds": 18.5,
+    "costUsd": 0.5856
+  }
+}
