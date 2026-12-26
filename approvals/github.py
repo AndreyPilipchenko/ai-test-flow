@@ -1,0 +1,189 @@
+"""Reads waiting steps and their previews from GitHub, and passes on the owner's answer.
+
+Contract: docs/features/004-slack-approvals/contracts/approval.md
+"""
+import hashlib
+import io
+import json
+import re
+import time
+import urllib.error
+import urllib.request
+import zipfile
+from dataclasses import dataclass
+
+import jwt
+
+API = "https://api.github.com"
+AGENT_BOT = "ai-test-flow-bot-ap[bot]"
+REPOSITORIES = ["ai-test-flow", "ai-test-flow-tests"]
+# Repository, workflow file and environment, with the kinds of request that may wait there.
+KNOWN = {
+    ("ai-test-flow", ".github/workflows/publish.yml", "azure-devops"): {"file-bug", "close-bug", "create-task"},
+    ("ai-test-flow-tests", ".github/workflows/approve-spec.yml", "spec-approval"): {"merge-spec"},
+}
+AGENT_MAY_ASK = {"file-bug", "create-task"}
+FIELDS = {"kind", "source", "commit", "title", "text", "context", "links"}
+MAX_BYTES = 1_000_000
+
+
+class Refused(Exception):
+    """A plain reason why this step gets no approval. Safe to show."""
+
+
+class Unavailable(Exception):
+    """No clear answer from GitHub, so the result is unknown."""
+
+
+@dataclass(frozen=True)
+class Request:
+    repository: str
+    run: int
+    environment: str
+    owner: str
+    starter: str
+    preview: dict
+    fingerprint: str
+
+
+def run_link(owner: str, repository: str, run: int) -> str:
+    return f"https://github.com/{owner}/{repository}/actions/runs/{run}"
+
+
+def unpack(file: bytes) -> bytes:
+    try:
+        with zipfile.ZipFile(io.BytesIO(file)) as archive:
+            if archive.namelist() != ["preview.json"]:
+                raise Refused("The preview must be the single file preview.json")
+            with archive.open("preview.json") as content:
+                data = content.read(MAX_BYTES + 1)
+    except (zipfile.BadZipFile, NotImplementedError, RuntimeError) as error:
+        raise Refused("The preview cannot be read") from error
+    if len(data) > MAX_BYTES:
+        raise Refused("The preview is too large")
+    return data
+
+
+def parse(data: bytes, owner: str) -> dict:
+    """Every field is shown, so an unknown one is refused instead of hidden."""
+    try:
+        preview = json.loads(data)
+    except (ValueError, RecursionError) as error:
+        raise Refused("The preview is not valid JSON") from error
+    if not isinstance(preview, dict) or preview.keys() != FIELDS:
+        raise Refused("The preview does not have exactly the fields of the contract")
+    links = preview["links"]
+    address = re.compile(rf"https://github\.com/{re.escape(owner)}/[\w./#?=-]+", re.ASCII)
+    valid = (
+        all(isinstance(preview[name], str) for name in FIELDS - {"links"})
+        and preview["title"].strip() and preview["text"].strip()
+        and re.fullmatch(r"F-\d+|\d+", preview["source"], re.ASCII)
+        and re.fullmatch(r"[0-9a-f]{40}", preview["commit"])
+        and isinstance(links, dict)
+        and all(re.fullmatch(r"[\w -]+", name, re.ASCII) and isinstance(link, str) and address.fullmatch(link) for name, link in links.items())
+    )
+    if not valid:
+        raise Refused("A field of the preview has a value that the contract does not allow")
+    return preview
+
+
+class GitHub:
+    def __init__(self, app_id: str, key: str):
+        self.app_id = app_id
+        self.key = key
+        self.owner = ""
+        self.token = ""
+        self.token_until = 0.0
+
+    def send(self, method: str, path: str, token: str, body: dict | None = None) -> tuple[int, bytes]:
+        request = urllib.request.Request(API + path, method=method, data=None if body is None else json.dumps(body).encode())
+        request.add_header("Accept", "application/vnd.github+json")
+        request.add_header("X-GitHub-Api-Version", "2022-11-28")
+        # Files are stored elsewhere, and the token must not follow the redirect.
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return response.status, response.read()
+        except urllib.error.HTTPError as error:
+            return error.code, b""
+        except OSError as error:
+            raise Unavailable("GitHub did not answer") from error
+
+    def request(self, method: str, path: str, body: dict | None = None, token: str = "") -> bytes:
+        status, data = self.send(method, path, token or self.installation_token(), body)
+        if status >= 500 or status in (408, 429):
+            raise Unavailable(f"GitHub answered HTTP {status}")
+        if status >= 300:
+            raise Refused(f"GitHub refused the request with HTTP {status}")
+        return data
+
+    def installation_token(self) -> str:
+        if time.time() > self.token_until:
+            now = int(time.time())
+            app = jwt.encode({"iat": now - 60, "exp": now + 300, "iss": self.app_id}, self.key, algorithm="RS256")
+            installations = json.loads(self.request("GET", "/app/installations", token=app))
+            if len(installations) != 1:
+                raise Refused(f"Expected one installation of the approval bot, found {len(installations)}")
+            limits = {"repositories": REPOSITORIES, "permissions": {"actions": "read", "deployments": "write"}}
+            answer = self.request("POST", f"/app/installations/{installations[0]['id']}/access_tokens", limits, app)
+            # The app belongs to the owner and is installed only there.
+            self.owner = installations[0]["account"]["login"]
+            self.token = json.loads(answer)["token"]
+            # GitHub's tokens work for one hour.
+            self.token_until = now + 3000
+        return self.token
+
+    def actions(self, repository: str, path: str, method: str = "GET", body: dict | None = None) -> bytes:
+        self.installation_token()
+        return self.request(method, f"/repos/{self.owner}/{repository}/actions/{path}", body)
+
+    def waiting(self) -> list[tuple[str, int]]:
+        # shortcut: the newest 100 waiting runs per repository, read further pages when more can wait
+        return [(repository, run["id"]) for repository in REPOSITORIES
+                for run in json.loads(self.actions(repository, "runs?status=waiting&per_page=100"))["workflow_runs"]]
+
+    def load(self, repository: str, run_id: int) -> Request:
+        """Returns a request that may be approved now, or says why not."""
+        if repository not in REPOSITORIES:
+            raise Refused("This repository is not known")
+        run = json.loads(self.actions(repository, f"runs/{run_id}"))
+        environments = [item["environment"]["name"] for item in json.loads(self.actions(repository, f"runs/{run_id}/pending_deployments"))]
+        if run["status"] != "waiting" or not environments:
+            raise Refused("This request no longer waits")
+        if len(environments) != 1:
+            raise Refused("The run must wait at exactly one environment")
+        kinds = KNOWN.get((repository, run["path"], environments[0]))
+        if not kinds:
+            raise Refused(f"The workflow {run['path']} at {environments[0]} is not known")
+        if run["head_branch"] != "main" or (run["head_repository"] or {}).get("full_name") != f"{self.owner}/{repository}":
+            raise Refused("The run does not come from main")
+
+        artifacts = json.loads(self.actions(repository, f"runs/{run_id}/artifacts?name=preview"))["artifacts"]
+        if len(artifacts) != 1 or artifacts[0]["expired"]:
+            raise Refused("The run must have exactly one preview")
+        if artifacts[0]["size_in_bytes"] > MAX_BYTES:
+            raise Refused("The preview is too large")
+        data = unpack(self.actions(repository, f"artifacts/{artifacts[0]['id']}/zip"))
+        preview = parse(data, self.owner)
+        if preview["kind"] not in kinds:
+            raise Refused("This workflow may not ask for this kind of approval")
+        # The second name differs when someone else started the run again.
+        starters = {run["actor"]["login"], run["triggering_actor"]["login"]}
+        by_owner = starters == {self.owner} and run["event"] == "workflow_dispatch"
+        by_agent = starters == {AGENT_BOT} and run["event"] == "repository_dispatch" and preview["kind"] in AGENT_MAY_ASK
+        if not by_owner and not by_agent:
+            raise Refused(f"The run was started by {' and '.join(sorted(starters))} with {run['event']}, which is not allowed for this request")
+        return Request(repository, run_id, environments[0], self.owner, run["actor"]["login"], preview, hashlib.sha256(data).hexdigest())
+
+    def answer(self, request: Request, state: str) -> None:
+        """Returns only if GitHub confirmed the answer. Never sent twice."""
+        self.actions(request.repository, f"runs/{request.run}/deployment_protection_rule", "POST", {
+            "environment_name": request.environment,
+            "state": state,
+            "comment": f"{state.capitalize()} in Slack by {request.owner}. Fingerprint: {request.fingerprint}",
+        })
+
+    def result(self, repository: str, run_id: int) -> str | None:
+        """How the run ended, or None while it still works."""
+        run = json.loads(self.actions(repository, f"runs/{run_id}"))
+        return run["conclusion"] if run["status"] == "completed" else None

@@ -7,7 +7,7 @@
     {
       "tier": "T3",
       "paths": [
-        "policy/**", "scripts/**", "agent/**", "agents/**", ".github/**", "src/core/redact*", "src/core/outcome-reporter*",
+        "policy/**", "scripts/**", "agent/**", "agents/**", "approvals/**", ".github/**", "src/core/redact*", "src/core/outcome-reporter*",
         "playwright.config.ts", "package.json", "package-lock.json", "tsconfig.json",
         "CLAUDE.md", ".claude/*", ".claude/hooks/**", ".specify/**", ".git*", ".env.example"
       ]

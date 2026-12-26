@@ -25,6 +25,8 @@ for (const [path, tier] of [
   ['playwright.config.ts', 'T3'],
   ['package-lock.json', 'T3'],
   ['agent/squid.conf', 'T3'],
+  ['approvals/bot.py', 'T3'],
+  ['approvals/README.md', 'T3'],
   ['CLAUDE.md', 'T3'],
   ['.gitignore', 'T3'],
   ['.gitmodules', 'T3'],

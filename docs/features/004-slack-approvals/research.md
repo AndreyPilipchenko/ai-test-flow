@@ -1,0 +1,29 @@
+# Research: Approvals in Slack
+
+Tried on 2026-12-26 with a temporary workflow on `main` of `ai-test-flow-tests`, the three GitHub Apps and the Slack app of [quickstart.md](./quickstart.md). **All five questions of the plan were answered with yes**, so the design stays as planned.
+
+| # | Question | Answer | Seen |
+|---|---|---|---|
+| **1** | Can our own app release a waiting step in a personal, public repository? | Yes | [Approved](https://github.com/AndreyPilipchenko/ai-test-flow-tests/actions/runs/51871011749): continued. [Rejected](https://github.com/AndreyPilipchenko/ai-test-flow-tests/actions/runs/51871021257): the waiting job ended as failed. A second answer was refused (422) |
+| **2** | Can the workflow read who decided, with the comment? | Yes | The run read the app's name, the decision and the complete comment with 64 characters of fingerprint. `actions: read` is enough |
+| **3** | Can the spec merger merge, but only through a pull request? | Yes | [One run](https://github.com/AndreyPilipchenko/ai-test-flow-tests/actions/runs/51872532112): the direct push was refused by the rules of `main` (422), then [#15](https://github.com/AndreyPilipchenko/ai-test-flow-tests/pull/15) was merged by the app |
+| **4** | Can a workflow wait after a failed run, without changing that run? | Yes | [Checks](https://github.com/AndreyPilipchenko/ai-test-flow-tests/actions/runs/51871014329) failed on v4.20.0. [The trial](https://github.com/AndreyPilipchenko/ai-test-flow-tests/actions/runs/51871289941) started by itself and waited. Result and time of the failed run stayed the same |
+| **5** | Can the agent bot start a waiting request with the rights it has? | Yes | `repository_dispatch` with `contents: write` started the workflow from `main`. The agent bot's own answer to it was refused (403) |
+
+**Slack**: a button and `/stats` arrived through Socket Mode, without an open port and with the owner's user ID.
+
+## Found on the way
+
+| Finding | Consequence |
+|---|---|
+| The workflow can read the approver app, the administrator bypass and the allowed branches with its own token | The gate check of FR-014 needs no further key |
+| GitHub accepts a webhook address that cannot exist | The approval bot needs no server |
+| Two rulesets stop a merge by an app, not one | Both need the exception. The ruleset for checks gets none, so the merger cannot skip them |
+| A new exception starts as "Always allow" | It must be changed to "For pull requests only", or this ruleset does not stop a direct push |
+| `create-github-app-token` 3.5.0 calls `app-id` deprecated | `approve-spec.yml` uses `client-id` |
+
+## Not tested
+
+- **A press by a real second Slack user.** The workspace has only the owner. The tests of the bot must cover another user ID.
+- A merge by the spec merger with a failed check. The refused push shows that the rule for checks applies to the app; the real case follows with SC-004.
+- What happens after 30 days without an answer. GitHub's documentation says that the job fails.

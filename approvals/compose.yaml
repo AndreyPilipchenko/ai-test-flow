@@ -1,0 +1,22 @@
+# The approval bot on the owner's computer. It opens no port: it asks GitHub, and Slack answers through Socket Mode.
+name: ai-test-flow-approvals
+
+services:
+  bot:
+    build: .
+    image: ai-test-flow-approvals
+    init: true
+    restart: unless-stopped
+    # Named one by one, so that no other key from .env gets in.
+    environment:
+      SLACK_APP_TOKEN: ${SLACK_APP_TOKEN:?}
+      SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN:?}
+      SLACK_OWNER_ID: ${SLACK_OWNER_ID:?}
+      SLACK_CHANNEL_ID: ${SLACK_CHANNEL_ID:?}
+      APPROVAL_APP_ID: ${APPROVAL_APP_ID:?}
+      APPROVAL_APP_PRIVATE_KEY: ${APPROVAL_APP_PRIVATE_KEY:?}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    pids_limit: 64
+    mem_limit: 256m
