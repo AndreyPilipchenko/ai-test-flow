@@ -48,6 +48,7 @@ for (const [name, change, expected] of [
   ['no evidence', { evidence: [] }, /no supporting evidence/],
   ['only contrary evidence', { evidence: [{ ...cite, supports: false }] }, /no supporting evidence/],
   ['unknown route', { route: 'gremlins' }, /route/],
+  ['flaky, which says what was seen but not why', { route: 'flaky' }, /route/],
   ['invented confidence', { confidence: 'certain' }, /confidence/],
   ['confirmed unknown', { route: 'unknown' }, /unknown cause cannot be confirmed/],
 ] as [string, object, RegExp][]) {

@@ -4,7 +4,7 @@
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { join, relative, resolve, isAbsolute } from 'node:path';
 
-const routes = ['product-defect', 'test-defect', 'flaky', 'environment', 'requirement-changed', 'unknown'];
+const routes = ['product-defect', 'test-defect', 'environment', 'requirement-changed', 'unknown'];
 const minQuote = 10;
 
 type Cite = { file: string; quote: string; supports?: boolean };
