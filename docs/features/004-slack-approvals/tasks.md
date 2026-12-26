@@ -39,7 +39,7 @@
 - [x] T017 [US1] Change .github/workflows/publish.yml: fetch the draft apart from the code, save the preview, accept requests of the agent bot, and use one queue per finding (FR-008)
 - [x] T018 [US1] Let agent/open-pr.sh push a draft without a pull request, and describe it in agent/README.md. Add the new keys of `.env` to the names that agent/as-bot.ts keeps back, with a check that the container does not get them (FR-016)
 - [x] T019 [US1] The owner replaces themselves with the approval bot as approver of the environment `azure-devops`
-- [ ] T046 [US1] Test, then let Approve ask once more in approvals/messages.py, and try Go back in Slack (FR-042)
+- [x] T046 [US1] Test, then let Approve ask once more in approvals/messages.py, and try Go back in Slack (FR-042)
 
 ## Phase 4: User Story 3 - Merge finished records together (pull request 2)
 

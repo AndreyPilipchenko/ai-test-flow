@@ -214,7 +214,8 @@ def approval(request: Request, secrets: list[str]) -> list[list[dict]]:
         {"type": "divider"},
         rich("section", words("Nothing has been written yet.\n"), words("Approve", bold=True), words(f" {APPROVE[kind]}\n"),
              words("Reject", bold=True), words(f": {REJECT[kind]}")),
-        {"type": "actions", "elements": [button(request, "approved", "Approve", "primary"), button(request, "rejected", "Reject", "danger")]},
+        {"type": "actions", "elements": [
+            {**button(request, "approved", "Approve", "primary"), "confirm": question(request)}, button(request, "rejected", "Reject", "danger")]},
         note(f"Started by {request.starter} in {request.repository}\nCommit {preview['commit']}\nFingerprint {request.fingerprint}"),
     ]
     parts = split([*([block] for block in blocks), last], MAX_BLOCKS, MAX_TOTAL)
@@ -229,6 +230,14 @@ def button(request: Request, state: str, text: str, style: str) -> dict:
     # The value lets an old message work after a restart, but only for the text that it shows.
     value = f"{request.repository}/{request.run}/{request.fingerprint}"
     return {"type": "button", "action_id": state, "value": value, "style": style, "text": {"type": "plain_text", "text": text}}
+
+
+def question(request: Request) -> dict:
+    """Slack asks this itself, and sends the press only after Yes."""
+    kind = request.preview["kind"]
+    texts = {"title": f"{TITLES[kind]}?", "text": f"{request.preview['source']}: this {APPROVE[kind]} Slack cannot take it back.",
+             "confirm": "Yes, approve", "deny": "Go back"}
+    return {name: {"type": "plain_text", "text": text} for name, text in texts.items()}
 
 
 def warning(repository: str, owner: str, run: int, reason: str) -> list[dict]:
