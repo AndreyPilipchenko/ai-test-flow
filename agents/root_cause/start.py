@@ -35,9 +35,10 @@ def copy_run(source: Path, target: Path) -> None:
         shutil.copyfile(log, target / "logs" / log.name)
 
 
-def add_spec(target: Path, case: str) -> None:
+def add_spec(evidence: Path, case: str, target: Path | None = None) -> None:
     """The approved spec and case as they were when the test ran."""
-    commit = str(json.loads((target / "run.json").read_text(encoding="utf-8")).get("testsCommit"))
+    target = target or evidence
+    commit = str(json.loads((evidence / "run.json").read_text(encoding="utf-8")).get("testsCommit"))
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise Refused("run.json does not name the commit of the tests")
 
@@ -64,14 +65,20 @@ def check_secrets(evidence: Path) -> None:
         raise Refused("The check for secrets failed. Nothing was sent to the model")
 
 
-def run_container(evidence: Path, output: Path, arguments: list[str]) -> None:
+def new_folder() -> Path:
+    runs = ROOT / "agent-runs"
+    runs.mkdir(exist_ok=True)
+    return Path(tempfile.mkdtemp(prefix=f"{datetime.now(UTC):%Y%m%d-%H%M%S}-", dir=runs))
+
+
+def run_container(evidence: Path, output: Path, arguments: list[str], module: str = "root_cause.graph", seconds: int = CONTAINER_SECONDS) -> None:
     # A project of its own, so that runs at the same time do not stop each other.
     compose = ["docker", "compose", "-p", f"root-cause-{output.parent.name.lower()}", "-f", str(ROOT / "agents" / "compose.yaml")]
     environment = {**os.environ, "EVIDENCE": evidence.as_posix(), "OUTPUT": output.as_posix()}
     try:
         subprocess.run([*compose, "build", "--quiet", "agent"], env=environment, check=True)
-        command = [*compose, "run", "--rm", "-T", "agent", "python", "-m", "root_cause.graph", *arguments]
-        subprocess.run(command, env=environment, timeout=CONTAINER_SECONDS)
+        command = [*compose, "run", "--rm", "-T", "agent", "python", "-m", module, *arguments]
+        subprocess.run(command, env=environment, timeout=seconds)
     finally:
         subprocess.run([*compose, "down", "--timeout", "2"], env=environment, capture_output=True)
 
@@ -95,8 +102,7 @@ def start(arguments: list[str]) -> int:
     if findings.exists() and not options.plain:
         raise Refused(f"{options.finding} exists already")
 
-    (ROOT / "agent-runs").mkdir(exist_ok=True)
-    folder = Path(tempfile.mkdtemp(prefix=f"{datetime.now(UTC):%Y%m%d-%H%M%S}-", dir=ROOT / "agent-runs"))
+    folder = new_folder()
     evidence, output = folder / "evidence", folder / "output"
     try:
         copy_run(options.run, evidence)

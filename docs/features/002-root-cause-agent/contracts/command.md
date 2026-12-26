@@ -31,7 +31,7 @@ Nothing is staged, committed or sent.
 
 ## Several failed tests
 
-Runs in the same container. The watcher starts it; there is no command for the owner yet.
+Runs in the same container. `watch.py` starts it, see [agents/README.md](../../../../agents/README.md).
 
 ```text
 python -m root_cause.group --cases TC-001 TC-002 --finding F-003

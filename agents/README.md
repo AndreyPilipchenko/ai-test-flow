@@ -20,6 +20,18 @@ Add `--second <folder>` with a run that separates the possible causes, for examp
 | `findings/F-001/` | The draft. Read `finding.md` first. Nothing is committed |
 | `agent-runs/<time>/` | Record, requests, answers and a copy of the evidence. Ignored by Git; delete it when you like |
 
+### Start by itself after a failed run
+
+```text
+uv run --locked --project approvals python agents/root_cause/watch.py
+```
+
+It checks once a minute for finished runs of **Checks** that were started by hand on `main`, and writes a message to `agent-runs/inbox/` for each failed one: an alert, the known findings, a finished analysis or a question. Up to three new failures start the agent at once, more only after an answer. It needs the agent bot's app with the right **Actions: Read-only**, and gives its token no other right.
+
+- Runs that ended before the first start are left alone. `--run <number>` handles one of them.
+- `agent-runs/watch.json` holds what was handled. After a stop during an analysis, the watcher asks before it spends money again.
+- Drafts stay in `agent-runs/<time>/output/F-xxx/draft/`. Nothing is published.
+
 **Limits:** 3 rounds, 15 minutes and 2 US dollars per run. Claude Code checks its spending limit only after an answer, so an unusually expensive answer can go slightly over. A normal run cost about $0.54.
 
 **Please check in each draft:** do the quotes really show the cause? "Confirmed" means that the second run fits, not that the explanation is complete. A possible new vulnerability is reported privately and never committed.
