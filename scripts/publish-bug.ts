@@ -2,7 +2,7 @@
 // Contracts: docs/features/001-bug-approval/contracts/publish-command.md and 004-slack-approvals/contracts/approval.md
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import type { RunOutcomes } from '../src/core/outcome-reporter.ts';
@@ -163,6 +163,28 @@ function copyDraft({ root, repositoryUrl }: Context, id: string, target: string)
   return commit;
 }
 
+type OtherFailure = { id: string; what: string; errors: string[]; finding: string | undefined };
+
+/** Tests of the retest that did not pass and do not belong to this finding, with the finding on main that describes exactly this failure. */
+function otherFailures(root: string, own: string[], outcomes: RunOutcomes, cases: { id: string; status: string }[]): OtherFailure[] {
+  const described = globSync('findings/F-*/finding.json', { cwd: root }).flatMap((path) => {
+    const finding = JSON.parse(readText(join(root, path)));
+    const evidence = join(root, dirname(path), 'evidence', 'outcomes.json');
+    const run = existsSync(evidence) ? JSON.parse(readText(evidence)) : { tests: [] };
+    const names = [finding.case, ...(finding.alsoCases ?? []).map((also: any) => also.case)];
+    return run.version === outcomes.version ? run.tests.filter(({ id }: any) => names.includes(id)).map((test: any) => ({ ...test, finding: finding.id })) : [];
+  });
+  const failed = outcomes.tests.filter(({ id, outcome }) => outcome !== 'passed' && !own.includes(id!)).map(({ id, outcome, errors }) => ({
+    id: id!,
+    what: outcome === 'failed' ? 'failed' : `ended with ${outcome}`,
+    errors,
+    // Two failures without an error text are not known to be the same.
+    finding: described.find((test: any) => errors.length > 0 && test.id === id && JSON.stringify(test.errors) === JSON.stringify(errors))?.finding,
+  }));
+  const missing = cases.filter(({ id, status }) => status !== 'planned' && !outcomes.tests.some((test) => test.id === id));
+  return [...failed, ...missing.map(({ id }) => ({ id, what: 'has no result', errors: [], finding: undefined }))];
+}
+
 const routeName = (cause: any) => `${String(cause.route).replaceAll('-', ' ').replace(/^./, (first) => first.toUpperCase())}, ${cause.confidence}`;
 
 /** What helps to decide, with an address for every quote and file. All addresses are made here. */
@@ -257,6 +279,8 @@ async function buildPreview(context: Context, drafts: string): Promise<Preview> 
   const testRunLink = (run: string) => runLink(context, run, testRepository(env));
   const alsoCases: string[] = (finding.alsoCases ?? []).map((also: any) => also.case);
   const lines = [`Finding: ${id}`, `Test case: ${finding.case}`, ...(alsoCases.length ? [`Other tests with this cause: ${alsoCases.join(', ')}`] : [])];
+  const notes: string[] = [];
+  const warnings: Section[] = [];
   let title: string;
   let text: string;
   let version: string;
@@ -295,12 +319,33 @@ async function buildPreview(context: Context, drafts: string): Promise<Preview> 
       if (!status) throw new Stop(`The evidence of run ${testRun} does not say whether the test of ${testCase} was up to date`);
       if (status !== 'automated') throw new Stop(`${testCase} was ${status} in run ${testRun}`);
     }
+    // Tests without a number check the application itself.
+    if (outcomes.tests.some(({ id, outcome }) => id === null && outcome !== 'passed')) throw new Stop(`The application was not healthy in run ${testRun}`);
+    // The owner decides whether another failure is a different problem. Code cannot know it.
+    for (const other of otherFailures(context.root, [finding.case, ...alsoCases], outcomes, cases)) {
+      notes.push(`Not part of this bug: ${other.id} ${other.what}, ${other.finding ? `see ${other.finding}` : 'no finding yet'}`);
+      const page = `findings/${other.finding}/${existsSync(join(context.root, 'findings', String(other.finding), 'finding.md')) ? 'finding.md' : 'finding.json'}`;
+      warnings.push({
+        title: other.finding ? `${other.id} also ${other.what}. ${other.finding} describes it` : `Warning: ${other.id} also ${other.what}, and no finding describes it`,
+        folded: false,
+        items: [
+          other.finding
+            ? { text: '', quote: '', name: other.finding, link: `${env['GITHUB_SERVER_URL']}/${env['GITHUB_REPOSITORY']}/blob/${env['GITHUB_SHA']}/${page}` }
+            : {
+                text: `Approve only if this is a different problem. To find the cause, start the root cause agent for ${other.id} with the evidence of run ${testRun}.`,
+                quote: '', name: '', link: '',
+              },
+          ...other.errors.map((error) => ({ text: '', quote: error, name: `Retest, run ${testRun}`, link: testRunLink(testRun) })),
+        ],
+      });
+    }
     title = `Close the bug of ${id}`;
-    text = ['Retest passed.', '', ...lines, `Fixed version: ${version}`, `Test run: ${testRunLink(testRun)}`].join('\n');
+    text = ['Retest passed.', '', ...lines, `Fixed version: ${version}`, ...notes, `Test run: ${testRunLink(testRun)}`].join('\n');
   }
 
   if (redact(`${title}\n${text}`, knownSecrets(env)) !== `${title}\n${text}`) throw new Stop('The text seems to contain a secret');
   const { page, ...explained } = explain(context, folder, finding, commit);
+  explained.context.unshift(...warnings);
   const links = { Finding: page, [action === 'file' ? 'Failed run' : 'Retest']: testRunLink(testRun) };
   const content = `${JSON.stringify({ kind: `${action}-bug`, source: id, commit, title, text, ...explained, links }, null, 2)}\n`;
   const fingerprint = createHash('sha256').update(content).digest('hex');
