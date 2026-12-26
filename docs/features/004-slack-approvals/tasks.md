@@ -13,7 +13,7 @@
 - [x] T003 Try questions 1 and 2 with a temporary trial workflow on `main` of `ai-test-flow-tests`: release a waiting step with the app, then read the decision and its comment in the same run
 - [x] T004 Try question 3 with a trial pull request: the spec merger merges it, and is refused when it pushes to `main` directly
 - [x] T005 Try a button in Slack without an open port, with the owner and with a second user. Result, 2026-12-26: works for the owner. There was no second user, so T012 must cover another user ID
-- [ ] T006 Record the results in docs/features/004-slack-approvals/research.md and remove the trial workflow, environment and rule
+- [x] T006 Record the results in docs/features/004-slack-approvals/research.md and remove the trial workflow, environment and rule
 - [x] T030 Try question 4: a failed run is followed by a waiting run; the failed run stays failed and finished, and a press continues the waiting one
 - [x] T031 Try question 5: the agent bot starts the trial workflow with `repository_dispatch`, and it runs from `main` and waits
 
@@ -52,8 +52,8 @@
 
 **Only if T004 worked. Independent Test**: approve one small spec change, then try it together with a test
 
-- [ ] T022 [US2] Add tests in scripts/test_spec_approval.py: other file, deleted or renamed file, a file that is not a document, failed or unfinished check, new commit, same spec changed on `main`, a wrong approver, a wrong fingerprint and a loosened gate (FR-003, FR-011, FR-014, FR-018)
-- [ ] T023 [US2] Write scripts/spec_approval.py: build the preview, check the approval, merge the exact commit
+- [x] T022 [US2] Add tests in scripts/test_spec_approval.py: other file, deleted or renamed file, a file that is not a document, failed or unfinished check, new commit, same spec changed on `main`, a wrong approver, a wrong fingerprint and a loosened gate (FR-003, FR-011, FR-014, FR-018)
+- [x] T023 [US2] Write scripts/spec_approval.py: build the preview, check the approval, merge the exact commit
 - [ ] T024 [US2] Add .github/workflows/approve-spec.yml in `ai-test-flow-tests`
 - [ ] T025 [US2] The owner creates the environment `spec-approval` with the merger's key, for `main` only (FR-017), and allows the merger to pass the review rule through pull requests only
 

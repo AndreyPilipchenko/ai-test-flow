@@ -1,6 +1,8 @@
 import copy
 import hashlib
 import unittest
+import urllib.error
+from unittest import mock
 
 import approval_gate
 
@@ -69,6 +71,18 @@ class ApprovalGate(unittest.TestCase):
         self.refused("fingerprint", {APPROVALS: [approval(owner="someone")]})
         self.refused("fingerprint", {APPROVALS: [{**approval(), "comment": None}]})
         self.refused("fingerprint", {APPROVALS: [{**approval(), "comment": approval()["comment"] + " and more"}]})
+
+    def test_a_change_without_a_clear_answer_is_unknown_and_not_refused(self):
+        def http(code):
+            return urllib.error.HTTPError("https://api.test", code, "", None, None)
+
+        for error, body, expected in (
+            (http(409), {"sha": "a"}, approval_gate.Refused), (http(502), {"sha": "a"}, approval_gate.Unknown), (TimeoutError(), {"sha": "a"}, approval_gate.Unknown),
+            (http(502), None, approval_gate.Refused), (TimeoutError(), None, approval_gate.Refused),
+        ):
+            with (self.subTest(error=error, body=body), mock.patch.dict("os.environ", GITHUB_API_URL="https://api.test", GITHUB_REPOSITORY="o/r"),
+                  mock.patch("urllib.request.urlopen", side_effect=error), self.assertRaises(expected)):
+                approval_gate.call("/pulls/7/merge", "synthetic", body)
 
 
 if __name__ == "__main__":
