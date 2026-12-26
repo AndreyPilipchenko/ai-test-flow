@@ -30,6 +30,9 @@ class Bot:
         self.lock = threading.Lock()
         self.shown: set[tuple[str, int]] = set()
         self.answered: set[tuple[str, int]] = set()
+        # Has its own lock, because a poll can hold the other one for seconds.
+        self.marking = threading.Lock()
+        self.pressed: set[tuple[str, int]] = set()
         # shortcut: lost at a restart, then only GitHub shows how an approved run ended
         self.following: dict[tuple[str, int], str] = {}
 
@@ -76,15 +79,25 @@ class Bot:
         state = action["action_id"]
         repository, run, fingerprint = action["value"].split("/")
         step = (repository, int(run))
-        with self.lock:
-            if step in self.answered:
-                reply("This request already has an answer. Nothing was changed.")
+        with self.marking:
+            if step in self.pressed or step in self.answered:
+                reply("This request already has an answer, or it is being sent. This press changed nothing.")
                 return
+            self.pressed.add(step)
+        try:
+            self.close(message, f"You pressed {'Approve' if state == 'approved' else 'Reject'}. Waiting for GitHub to confirm.")
+            self.send(step, state, fingerprint, message, reply)
+        finally:
+            self.pressed.discard(step)
+
+    def send(self, step: tuple[str, int], state: str, fingerprint: str, message: dict, reply: Callable[[str], object]) -> None:
+        with self.lock:
             try:
                 request = self.github.load(*step)
                 if request.fingerprint != fingerprint:
                     raise Refused("The text changed after this message was sent")
             except Unavailable as error:
+                self.update(message, message["blocks"], "Waiting for your answer")
                 reply(f"{error}. Nothing was sent. Press again later.")
                 return
             except Refused as error:
@@ -93,6 +106,7 @@ class Bot:
             try:
                 self.github.answer(request, state)
             except Unavailable as error:
+                self.update(message, message["blocks"], "Waiting for your answer")
                 reply(f"{error}, so the result is unknown. Look at {run_link(request.owner, *step)}")
                 return
             except Refused as error:
@@ -106,7 +120,14 @@ class Bot:
                 self.close(message, f"Rejected. {messages.REJECT[request.preview['kind']]}")
 
     def close(self, message: dict, outcome: str) -> None:
-        self.slack.chat_update(channel=self.channel, ts=message["ts"], text=outcome, blocks=messages.decided(message["blocks"], outcome))
+        self.update(message, messages.decided(message["blocks"], outcome), outcome)
+
+    def update(self, message: dict, blocks: list[dict], text: str) -> None:
+        """Only changes what is shown, so a failure must not stop the answer."""
+        try:
+            self.slack.chat_update(channel=self.channel, ts=message["ts"], text=text, blocks=blocks)
+        except SLACK_ERRORS as error:
+            log.warning("Slack did not update a message: %s", type(error).__name__)
 
 
 def main() -> None:

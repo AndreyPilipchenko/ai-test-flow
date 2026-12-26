@@ -54,8 +54,8 @@
 
 - [x] T022 [US2] Add tests in scripts/test_spec_approval.py: other file, deleted or renamed file, a file that is not a document, failed or unfinished check, new commit, same spec changed on `main`, a wrong approver, a wrong fingerprint and a loosened gate (FR-003, FR-011, FR-014, FR-018)
 - [x] T023 [US2] Write scripts/spec_approval.py: build the preview, check the approval, merge the exact commit
-- [ ] T024 [US2] Add .github/workflows/approve-spec.yml in `ai-test-flow-tests`
-- [ ] T025 [US2] The owner creates the environment `spec-approval` with the merger's key, for `main` only (FR-017), and allows the merger to pass the review rule through pull requests only
+- [x] T024 [US2] Add .github/workflows/approve-spec.yml in `ai-test-flow-tests`
+- [x] T025 [US2] The owner creates the environment `spec-approval` with the merger's key, for `main` only (FR-017), and allows the merger to pass the review rule through pull requests only
 
 ## Phase 6: User Stories 4 and 6 - Failed runs and statistics (pull request 4)
 

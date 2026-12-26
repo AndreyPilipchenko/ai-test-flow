@@ -1,4 +1,5 @@
 import json
+import threading
 import unittest
 
 from slack_sdk.errors import SlackApiError
@@ -22,6 +23,8 @@ class FakeSlack:
         return {"ts": str(len(self.posts))}
 
     def chat_update(self, **message):
+        if self.refuse(message):
+            raise SlackApiError("refused", {"error": "ratelimited"})
         self.updates.append(message)
 
 
@@ -80,6 +83,43 @@ class Presses(unittest.TestCase):
             self.assertEqual(len(self.slack.posts), 2)
             self.assertEqual(self.slack.posts[1]["thread_ts"], "1")
             self.assertIn(conclusion, self.slack.posts[1]["text"])
+
+    def test_the_buttons_disappear_before_github_is_asked(self):
+        for name, label in (("approved", "Approve"), ("rejected", "Reject")):
+            with self.subTest(name):
+                self.server.add(1)
+                self.bot, self.slack = self.start(), FakeSlack()
+                self.bot.slack = self.slack
+                self.bot.poll()
+                seen, send = [], self.bot.github.send
+                self.bot.github.send = lambda *call: (seen.append(self.shown()), send(*call))[1]
+                self.press(name)
+                self.assertIn(f"You pressed {label}", seen[0])
+                self.assertNotIn('"actions"', seen[0])
+                self.assertNotIn("You pressed", self.shown())
+
+    def test_the_buttons_disappear_while_the_bot_is_busy(self):
+        self.server.add(1)
+        self.bot.poll()
+        with self.bot.lock:
+            first = threading.Thread(target=self.press)
+            first.start()
+            for _ in range(500):
+                if self.slack.updates:
+                    break
+                first.join(0.01)
+            self.assertNotIn('"actions"', self.shown())
+            self.press("rejected")
+            self.assertIn("already", self.replies[-1])
+        first.join()
+        self.assertEqual([body["state"] for _, body in self.server.answers], ["approved"])
+
+    def test_slack_refusing_an_update_does_not_stop_the_answer(self):
+        self.server.add(1)
+        self.bot.poll()
+        self.slack.refuse = lambda message: True
+        self.press()
+        self.assertEqual(len(self.server.answers), 1)
 
     def test_another_user_changes_nothing(self):
         self.server.add(1)
@@ -143,7 +183,8 @@ class Presses(unittest.TestCase):
         self.server.answer_status = 502
         self.press()
         self.assertIn("unknown", self.replies[-1])
-        self.assertEqual(self.slack.updates, [])
+        # The buttons are back, without a claim.
+        self.assertEqual(self.slack.updates[-1]["blocks"], self.slack.posts[0]["blocks"])
         self.server.answer_status = 403
         self.press()
         self.assertNotIn("Approved", self.shown())
@@ -155,6 +196,7 @@ class Presses(unittest.TestCase):
         self.server.down = True
         self.press()
         self.assertIn("Nothing was sent", self.replies[-1])
+        self.assertEqual(self.slack.updates[-1]["blocks"], self.slack.posts[0]["blocks"])
         self.server.down = False
         self.press()
         self.assertEqual(len(self.server.answers), 1)
