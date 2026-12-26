@@ -143,7 +143,7 @@ The owner reads an analysis or the text of a bug or task and is not satisfied. T
 
 - **The bot is not running:** steps keep waiting and nothing is approved. When the bot starts again, it shows what still waits.
 - **The bot restarts:** a decision that was already given is not asked again. An old message that no longer waits says so when pressed.
-- **The owner presses a button twice, or presses both:** only the first press counts.
+- **The owner presses a button twice, or presses both:** only the first press counts. The buttons disappear at once, and the message says that it waits for GitHub. They come back only if GitHub gave no clear answer.
 - **GitHub does not answer after a press:** the message says that the result is unknown. It never shows "approved" without GitHub's confirmation.
 - **The text is too long for one message:** it continues in further messages. The buttons come only after the last part. If it does not fit in ten messages, there are no buttons, and the change is reviewed on GitHub.
 - **The text contains something that looks like a button, a link, a mention or Slack formatting:** it is shown as plain text.

@@ -48,10 +48,32 @@ On 2026-12-26, with the finding F-002 as a draft on its bot branch, real GitHub 
 | A draft copied from Windows into the agent container had only executable files, which Publish bug refuses. The owner's own push was used instead | `open-pr --draft` stores ordinary files |
 | GitHub shows a rejected request as failed | None. The receipt and the approval show the difference |
 
+## The first spec approval
+
+On 2026-12-26, with a small change of SPEC-002 in [#18](https://github.com/AndreyPilipchenko/ai-test-flow-tests/pull/18) of the test repository.
+
+| Question | Seen |
+|---|---|
+| Is exactly the shown commit merged, by the app, after Approve? | Yes, in [this run](https://github.com/AndreyPilipchenko/ai-test-flow-tests/actions/runs/52012934768). The files on `main` are the same as in the approved commit |
+| Does the merge name the approval? | Yes. The [merge commit](https://github.com/AndreyPilipchenko/ai-test-flow-tests/commit/a5232c51ff48813898098edb4cfff3037504e8d5) has the approver, the fingerprint and the run. The fingerprint equals that of the stored preview |
+
+| Finding | Consequence |
+|---|---|
+| For a few seconds after a press, nothing seemed to happen | The buttons disappear at once, and the message says that it waits for GitHub |
+
+The refusals of SC-004, tried with the throwaway pull request [#19](https://github.com/AndreyPilipchenko/ai-test-flow-tests/pull/19). Nothing was merged:
+
+| Case | Seen |
+|---|---|
+| A new commit after the message, then Approve | [Refused before the merge](https://github.com/AndreyPilipchenko/ai-test-flow-tests/actions/runs/52014036190), because the fingerprint no longer fits. The checks of the new commit had passed |
+| The same change with a test. Its check failed for that reason | [Stopped before the message](https://github.com/AndreyPilipchenko/ai-test-flow-tests/actions/runs/52014889983), because of the failed check. The rule for other files was not reached |
+| The same change with a deleted file. All checks passed | [Stopped before the message](https://github.com/AndreyPilipchenko/ai-test-flow-tests/actions/runs/52015786201), because of the deleted file |
+
+In the first case, the buttons disappeared at once after the press.
+
 ## Not tested
 
 - **A draft pushed by the agent bot.** Its first push was refused, because the branch existed already.
-- **Closing a bug from Slack.**
 - **A press by a real second Slack user.** The workspace has only the owner. The tests of the bot must cover another user ID.
-- A merge by the spec merger with a failed check. The refused push shows that the rule for checks applies to the app; the real case follows with SC-004.
+- A merge by the spec merger with a failed check. The refused push shows that the rule for checks applies to the app; in the trial of SC-004, our own script stopped the request before that rule was needed.
 - What happens after 30 days without an answer. GitHub's documentation says that the job fails.
