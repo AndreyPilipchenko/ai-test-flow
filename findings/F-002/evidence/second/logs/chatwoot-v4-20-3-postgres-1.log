@@ -1,0 +1,69 @@
+2026-12-25T21:58:40.939014951Z The files belonging to this database system will be owned by user "postgres".
+2026-12-25T21:58:40.939038536Z This user must also own the server process.
+2026-12-25T21:58:40.939040299Z 
+2026-12-25T21:58:40.939041639Z The database cluster will be initialized with locale "en_US.utf8".
+2026-12-25T21:58:40.939043036Z The default database encoding has accordingly been set to "UTF8".
+2026-12-25T21:58:40.939044488Z The default text search configuration will be set to "english".
+2026-12-25T21:58:40.939045673Z 
+2026-12-25T21:58:40.939046734Z Data page checksums are disabled.
+2026-12-25T21:58:40.939047859Z 
+2026-12-25T21:58:40.939052968Z fixing permissions on existing directory /var/lib/postgresql/data ... ok
+2026-12-25T21:58:40.939318232Z creating subdirectories ... ok
+2026-12-25T21:58:40.939367333Z selecting dynamic shared memory implementation ... posix
+2026-12-25T21:58:40.951283883Z selecting default max_connections ... 100
+2026-12-25T21:58:40.964751158Z selecting default shared_buffers ... 128MB
+2026-12-25T21:58:40.973651412Z selecting default time zone ... Etc/UTC
+2026-12-25T21:58:40.974036304Z creating configuration files ... ok
+2026-12-25T21:58:41.040732613Z running bootstrap script ... ok
+2026-12-25T21:58:41.240198764Z performing post-bootstrap initialization ... ok
+2026-12-25T21:58:41.482373133Z syncing data to disk ... ok
+2026-12-25T21:58:41.482395240Z 
+2026-12-25T21:58:41.482399028Z 
+2026-12-25T21:58:41.482400333Z Success. You can now start the database server using:
+2026-12-25T21:58:41.482401735Z 
+2026-12-25T21:58:41.482419838Z     pg_ctl -D /var/lib/postgresql/data -l logfile start
+2026-12-25T21:58:41.482421873Z 
+2026-12-25T21:58:41.512770975Z waiting for server to start....2026-12-25 21:58:41.512 UTC [49] LOG:  starting PostgreSQL 16.16 (Debian 16.16-1.pgdg12+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+2026-12-25T21:58:41.513508606Z 2026-12-25 21:58:41.513 UTC [49] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-12-25T21:58:41.515777714Z 2026-12-25 21:58:41.515 UTC [52] LOG:  database system was shut down at 2026-12-25 21:58:41 UTC
+2026-12-25T21:58:41.519388935Z 2026-12-25 21:58:41.519 UTC [49] LOG:  database system is ready to accept connections
+2026-12-25T21:58:41.600326711Z  done
+2026-12-25T21:58:41.600347427Z server started
+2026-12-25T21:58:41.625378082Z 
+2026-12-25T21:58:41.625399086Z /usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+2026-12-25T21:58:41.625401772Z 
+2026-12-25T21:58:41.626142153Z waiting for server to shut down....2026-12-25 21:58:41.626 UTC [49] LOG:  received fast shutdown request
+2026-12-25T21:58:41.628271796Z 2026-12-25 21:58:41.626 UTC [49] LOG:  aborting any active transactions
+2026-12-25T21:58:41.628288023Z 2026-12-25 21:58:41.628 UTC [49] LOG:  background worker "logical replication launcher" (PID 55) exited with exit code 1
+2026-12-25T21:58:41.629612872Z 2026-12-25 21:58:41.629 UTC [50] LOG:  shutting down
+2026-12-25T21:58:41.630043647Z 2026-12-25 21:58:41.629 UTC [50] LOG:  checkpoint starting: shutdown immediate
+2026-12-25T21:58:41.632971059Z 2026-12-25 21:58:41.632 UTC [50] LOG:  checkpoint complete: wrote 3 buffers (0.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.004 s; sync files=2, longest=0.001 s, average=0.001 s; distance=0 kB, estimate=0 kB; lsn=0/14FBF68, redo lsn=0/14FBF68
+2026-12-25T21:58:41.636099971Z 2026-12-25 21:58:41.636 UTC [49] LOG:  database system is shut down
+2026-12-25T21:58:41.726329361Z  done
+2026-12-25T21:58:41.726358287Z server stopped
+2026-12-25T21:58:41.727320534Z 
+2026-12-25T21:58:41.727327352Z PostgreSQL init process complete; ready for start up.
+2026-12-25T21:58:41.727329083Z 
+2026-12-25T21:58:40.922748583Z ********************************************************************************
+2026-12-25T21:58:40.922786131Z WARNING: POSTGRES_HOST_AUTH_METHOD has been set to "trust". This will allow
+2026-12-25T21:58:40.922787971Z          anyone with access to the Postgres port to access your database without
+2026-12-25T21:58:40.922789174Z          a password, even if POSTGRES_PASSWORD is set. See PostgreSQL
+2026-12-25T21:58:40.922790118Z          documentation about "trust":
+2026-12-25T21:58:40.922791073Z          https://www.postgresql.org/docs/current/auth-trust.html
+2026-12-25T21:58:40.922792157Z          In Docker's default configuration, this is effectively any other
+2026-12-25T21:58:40.922793036Z          container on the same system.
+2026-12-25T21:58:40.922793883Z 
+2026-12-25T21:58:40.922794713Z          It is not recommended to use POSTGRES_HOST_AUTH_METHOD=trust. Replace
+2026-12-25T21:58:40.922795755Z          it with "-e POSTGRES_PASSWORD=[REDACTED]" instead to set a password in
+2026-12-25T21:58:40.922796897Z          "docker run".
+2026-12-25T21:58:40.922797815Z ********************************************************************************
+2026-12-25T21:58:41.482373136Z initdb: warning: enabling "trust" authentication for local connections
+2026-12-25T21:58:41.482427580Z initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-12-25T21:58:41.742171992Z 2026-12-25 21:58:41.742 UTC [1] LOG:  starting PostgreSQL 16.16 (Debian 16.16-1.pgdg12+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+2026-12-25T21:58:41.742316863Z 2026-12-25 21:58:41.742 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-12-25T21:58:41.742330424Z 2026-12-25 21:58:41.742 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-12-25T21:58:41.743345101Z 2026-12-25 21:58:41.743 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-12-25T21:58:41.745561802Z 2026-12-25 21:58:41.745 UTC [63] LOG:  database system was shut down at 2026-12-25 21:58:41 UTC
+2026-12-25T21:58:41.749031215Z 2026-12-25 21:58:41.748 UTC [1] LOG:  database system is ready to accept connections
+2026-12-25T21:58:48.305359655Z 2026-12-25 21:58:48.305 UTC [89] FATAL:  database "chatwoot_production" does not exist
+2026-12-25T21:58:48.455947336Z 2026-12-25 21:58:48.455 UTC [90] FATAL:  database "chatwoot_production" does not exist
