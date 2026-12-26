@@ -126,6 +126,19 @@ class GroupTest(unittest.TestCase):
         self.assertEqual((skipped["file"], skipped["quote"]), ("outcomes.json", SHARED))
         self.assertIn("text of TC-002", lines[skipped["line"] - 1])
 
+    def test_the_finding_names_every_added_test_with_its_quote(self):
+        self.go(proposal(), review(), same("F-003"), same("F-003"))
+        also = self.drafts()["F-003"]["alsoCases"]
+        self.assertEqual([entry["case"] for entry in also], ["TC-002", "TC-003"])
+        for entry in also:
+            skipped = self.result["tests"][entry["case"]]
+            self.assertEqual(entry, {"case": entry["case"], **{key: skipped[key] for key in ("file", "quote", "line")}})
+
+    def test_a_finding_without_other_tests_says_so(self):
+        self.answers = []
+        self.go(proposal(), review(), cases=("TC-001",))
+        self.assertEqual(self.drafts()["F-003"]["alsoCases"], [])
+
     def test_unknown_is_never_the_cause_of_another_test(self):
         self.answers = [groups(["TC-001", "TC-002"])]
         unknown = proposal(cause("unknown", "Too little evidence"))

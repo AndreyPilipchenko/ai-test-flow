@@ -77,6 +77,7 @@ def write_draft(folder: Path, finding: str, evidence: Evidence, outcome: dict, a
         "id": finding,
         "status": "open",
         "case": evidence.case,
+        "alsoCases": [],
         "spec": spec and spec[1],
         "criteria": broken_criteria(evidence, causes[0]),
         "causes": causes,
@@ -93,7 +94,18 @@ def write_draft(folder: Path, finding: str, evidence: Evidence, outcome: dict, a
         "notRead": evidence.not_read(),
         "ai": ai,
     }
+    write_finding(folder, content)
+
+
+def write_finding(folder: Path, content: dict) -> None:
     (folder / "finding.json").write_text(json.dumps(content, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+
+
+def add_case(folder: Path, case: str, quote: dict) -> None:
+    """Adds a test with the same cause to a draft of this run."""
+    content = json.loads((folder / "finding.json").read_text(encoding="utf-8"))
+    content["alsoCases"].append({"case": case, **{key: quote[key] for key in ("file", "quote", "line")}})
+    write_finding(folder, content)
 
 
 def broken_criteria(evidence: Evidence, leading: dict) -> list[str]:

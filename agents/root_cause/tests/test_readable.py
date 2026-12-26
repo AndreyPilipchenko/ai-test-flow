@@ -50,6 +50,13 @@ class ReadableTest(unittest.TestCase):
         self.finding["intermittent"] = True
         self.assertIn("| **Behaviour** | Intermittent:", self.text())
 
+    def test_names_the_other_tests_with_the_same_cause(self):
+        self.assertNotIn("Other tests", self.text())
+        self.finding["alsoCases"] = [{"case": "TC-005", "file": "outcomes.json", "quote": "Received: 5", "line": 9}]
+        text = self.text()
+        self.assertIn("| **Also fails** | TC-005 |", text)
+        self.assertIn("## Other tests with this cause\n\n**TC-005**\n\n[outcomes.json, line 9](evidence/outcomes.json#L9)\n\n```text\nReceived: 5\n```", text)
+
     def test_text_from_the_evidence_or_model_cannot_become_markup(self):
         text = self.text()
         self.assertIn("````text\na ``` b\nsecond line\n````", text)

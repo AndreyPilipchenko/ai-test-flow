@@ -179,8 +179,8 @@ function explain({ env }: Context, folder: string, finding: any, commit: string)
   const lineOf = (text: string, found: number) => (found < 0 ? undefined : text.slice(0, found).split('\n').length);
 
   const say = (text: unknown): Item => ({ text: String(text), quote: '', name: '', link: '' });
-  const cite = ({ file, quote }: any): Item => {
-    const line = lineOf(read(file), read(file).indexOf(quote));
+  const cite = ({ file, quote }: any, from = 0): Item => {
+    const line = lineOf(read(file), read(file).indexOf(quote, from));
     return { text: '', quote: String(quote), name: `${short(file)}, line ${line}`, link: address(file, line) };
   };
   const show = (file: string): Item => ({ text: '', quote: '', name: `${short(file)}, ${read(file).trimEnd().split('\n').length} lines`, link: address(file) });
@@ -191,14 +191,17 @@ function explain({ env }: Context, folder: string, finding: any, commit: string)
     ...section('What the test reported', (test?.errors ?? []).map((error: unknown) => ({ ...say(''), quote: String(error) })), false),
     ...finding.causes.flatMap((cause: any, index: number) => [
       ...section(`Cause ${index + 1}: ${routeName(cause)}`, [say(cause.summary)], false),
-      ...(cause.proof ? section('Why it is confirmed', [say(cause.proof.check), ...cause.proof.evidence.map(cite)], false) : []),
+      ...(cause.proof ? section('Why it is confirmed', [say(cause.proof.check), ...cause.proof.evidence.map((quote: any) => cite(quote))], false) : []),
       ...(cause.whyProbable ? section('Why it is only probable', [say(cause.whyProbable)], false) : []),
       ...(cause.nextCheck ? section('What would prove or disprove it', [say(cause.nextCheck)], false) : []),
       ...[true, false].flatMap((supports) => {
         const quotes = cause.evidence.filter((quote: any) => (quote.supports === true) === supports);
-        return section(`Speaks ${supports ? 'for' : 'against'} it: ${quotes.length}`, quotes.map(cite));
+        return section(`Speaks ${supports ? 'for' : 'against'} it: ${quotes.length}`, quotes.map((quote: any) => cite(quote)));
       }),
     ]),
+    // Another test may have failed with the same text, so the search starts at the result of this one.
+    ...(finding.alsoCases ?? []).flatMap((also: any) =>
+      section(`Same cause: ${also.case}`, [cite(also, Math.max(0, read(also.file).search(new RegExp(`"id": ?"${also.case}"`))))], false)),
     ...section(`Remaining doubts: ${finding.doubts?.length}`, (finding.doubts ?? []).map(say)),
     ...section('Logs', files.filter((file) => file.endsWith('.log')).map(show)),
     ...section('Other evidence', files.filter((file) => !file.endsWith('.log')).map(show)),
@@ -252,7 +255,8 @@ async function buildPreview(context: Context, drafts: string): Promise<Preview> 
     return value?.result === 'written' && Number.isInteger(value.workItem) ? value : undefined;
   };
   const testRunLink = (run: string) => runLink(context, run, testRepository(env));
-  const lines = [`Finding: ${id}`, `Test case: ${finding.case}`];
+  const alsoCases: string[] = (finding.alsoCases ?? []).map((also: any) => also.case);
+  const lines = [`Finding: ${id}`, `Test case: ${finding.case}`, ...(alsoCases.length ? [`Other tests with this cause: ${alsoCases.join(', ')}`] : [])];
   let title: string;
   let text: string;
   let version: string;
@@ -281,14 +285,16 @@ async function buildPreview(context: Context, drafts: string): Promise<Preview> 
     version = finding.fixedVersion;
     const { outcomes, cases } = await fetchEvidence(context, testRun);
     if (outcomes.version !== version) throw new Stop(`Run ${testRun} tested ${outcomes.version}, but the fixed version is ${version}`);
-    const results = outcomes.tests.filter((test) => test.id === finding.case);
-    if (!results.length || results.some(({ outcome }) => outcome !== 'passed')) {
-      throw new Stop(`${finding.case} did not pass in run ${testRun}`);
+    for (const testCase of [finding.case, ...alsoCases]) {
+      const results = outcomes.tests.filter((test) => test.id === testCase);
+      if (!results.length || results.some(({ outcome }) => outcome !== 'passed')) {
+        throw new Stop(`${testCase} did not pass in run ${testRun}`);
+      }
+      // A test of an earlier text of the case may pass although the approved case would fail.
+      const status = cases.find(({ id }) => id === testCase)?.status;
+      if (!status) throw new Stop(`The evidence of run ${testRun} does not say whether the test of ${testCase} was up to date`);
+      if (status !== 'automated') throw new Stop(`${testCase} was ${status} in run ${testRun}`);
     }
-    // A test of an earlier text of the case may pass although the approved case would fail.
-    const status = cases.find(({ id }) => id === finding.case)?.status;
-    if (!status) throw new Stop(`The evidence of run ${testRun} does not say whether the test of ${finding.case} was up to date`);
-    if (status !== 'automated') throw new Stop(`${finding.case} was ${status} in run ${testRun}`);
     title = `Close the bug of ${id}`;
     text = ['Retest passed.', '', ...lines, `Fixed version: ${version}`, `Test run: ${testRunLink(testRun)}`].join('\n');
   }

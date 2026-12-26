@@ -282,6 +282,51 @@ for (const [name, how] of [['the closing note is missing', 'alter'], ['the conne
   });
 }
 
+/** A second test with the same cause, in the failed run and in the retest. */
+function addCase(retest: string | null = 'passed', status: string | null = 'automated'): void {
+  const extend = (id: string, outcome: string | null, state: string | null) => {
+    const run = JSON.parse(artifacts[id]!['outcomes.json']!);
+    const second = { id: 'TC-002', outcome, errors: outcome === 'passed' ? [] : ['Received: 500 again'], diagnostics: { healthy: true } };
+    artifacts[id]!['outcomes.json'] = JSON.stringify({ ...run, tests: outcome ? [...run.tests, second] : run.tests });
+    const cases = JSON.parse(artifacts[id]!['cases.json']!);
+    artifacts[id]!['cases.json'] = JSON.stringify(state ? [...cases, { id: 'TC-002', status: state }] : cases);
+  };
+  extend('100', 'failed', 'automated');
+  extend('200', retest, status);
+  finding['alsoCases'] = [{ case: 'TC-002', file: 'outcomes.json', quote: 'Received: 500 again', line: 1 }];
+  save('evidence/outcomes.json', artifacts['100']!['outcomes.json']!);
+  save('finding.json', finding);
+}
+
+test('file: the bug names every test of the finding, and the owner sees its quote', async () => {
+  addCase();
+  const shown = await preview(context);
+  assert.match(shown.text, /Test case: TC-001\nOther tests with this cause: TC-002\n/);
+  const section = JSON.parse(shown.content).context.find(({ title }: any) => title === 'Same cause: TC-002');
+  assert.equal(section.items[0].quote, 'Received: 500 again');
+  assert.match(section.items[0].link, /evidence\/outcomes\.json#L1$/);
+});
+
+test('close: every test of the finding passed', async () => {
+  addCase();
+  prepareClose();
+  assert.equal((await approveAndWrite()).result, 'written');
+});
+
+for (const [name, retest, status, reason] of [
+  ['failed', 'failed', 'automated', /TC-002 did not pass/],
+  ['is missing', null, null, /TC-002 did not pass/],
+  ['was outdated', 'passed', 'outdated', /TC-002 was outdated/],
+  ['has no recorded state', 'passed', null, /TC-002 was up to date/],
+] as const) {
+  test(`close: refused when another test of the finding ${name} in the retest`, async () => {
+    addCase(retest, status);
+    prepareClose();
+    await assert.rejects(preview(context), reason);
+    assert.deepEqual(changes, []);
+  });
+}
+
 const edit = (path: string, value: object) => Object.assign(github[path], value);
 const customRules = () => github[`${repo}/environments/azure-devops/deployment_protection_rules`].custom_deployment_protection_rules;
 const agentBot = 'ai-test-flow-bot-ap[bot]';

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from root_cause.draft import RunRecord, write_draft
+from root_cause.draft import RunRecord, add_case, write_draft
 from root_cause.evidence import Evidence
 from root_cause.graph import BUDGET_USD, SECONDS, analyse, ask_model, recorded, request
 from root_cause.model import Cancelled, Model, WrongAnswer
@@ -130,6 +130,10 @@ def explain(tests: dict[str, Evidence], known: list[Found], first: int, output: 
             order = overview(tests, spending, record)
         for case in order:
             results[case] = same_cause(tests[case], causes, spending, record) or full_analysis(case, tests[case])
+            draft = output / results[case]["finding"] / "draft"
+            # An earlier finding is not here and stays as it is; result.json names the test.
+            if results[case]["result"] == "same cause" and draft.is_dir():
+                add_case(draft, case, results[case])
             record.write("test", 0, results[case]["result"], case=case, finding=results[case]["finding"])
     except Cancelled as error:
         # Also after the limit of a single analysis: the owner decides whether it goes on.

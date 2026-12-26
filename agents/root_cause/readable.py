@@ -79,11 +79,13 @@ def text(folder: Path) -> str:
         heading = (folder / "evidence" / "spec.md").read_text(encoding="utf-8").split("\n")[0]
         spec = f"[{plain(heading.removeprefix('# '))}](evidence/spec.md)"
     healthy = (finding.get("application") or {}).get("healthy")
+    also = finding.get("alsoCases", [])
     rows = [
         ("Status", finding["status"]),
         ("Leading cause", name(finding["causes"][0])),
         ("Behaviour", finding.get("intermittent") and "Intermittent: the same test also passed, although nothing changed"),
         ("Test case", f"{case} of {spec}"),
+        ("Also fails", ", ".join(plain(item["case"]) for item in also)),
         ("Fails on", finding.get("affectedVersion")),
         ("Passes on", finding.get("fixedVersion")),
         ("Application after the test", HEALTH.get(healthy, "not known")),
@@ -100,6 +102,8 @@ def text(folder: Path) -> str:
         parts += ["## What the test reported", *(block(error) for error in test["errors"])]
     for number, cause in enumerate(finding["causes"], 1):
         parts += cause_parts(number, cause, criteria)
+    if also:
+        parts += ["## Other tests with this cause", *(part for item in also for part in quotes(plain(item["case"]), [item]))]
     if finding["doubts"]:
         parts += ["## Doubts from the review", "\n".join(f"- {linked(doubt, criteria)}" for doubt in finding["doubts"])]
     if finding["notRead"]:

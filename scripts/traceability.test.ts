@@ -73,6 +73,7 @@ for (const [name, changes, expected] of [
   ['finding names an unknown case', { [f]: JSON.stringify({ ...finding, case: 'TC-009' }) }, /unknown case TC-009/],
   ['finding names the wrong spec', { [f]: JSON.stringify({ ...finding, spec: 'SPEC-009' }) }, /SPEC-009/],
   ['finding names an uncovered criterion', { [f]: JSON.stringify({ ...finding, criteria: ['AC-9'] }) }, /AC-9/],
+  ['finding names an unknown other case', { [f]: JSON.stringify({ ...finding, alsoCases: [{ case: 'TC-009' }] }) }, /unknown case TC-009/],
   ['finding names no criterion', { [f]: JSON.stringify({ ...finding, criteria: [] }) }, /no criterion/],
   ['finding is not JSON', { [f]: '{' }, /not valid JSON/],
   ['finding has an unknown status', { [f]: JSON.stringify({ ...finding, status: 'done' }) }, /status/],
