@@ -62,15 +62,18 @@ class Run:
 
 
 class Evidence:
-    def __init__(self, folder: Path, case: str):
+    def __init__(self, folder: Path, case: str, spec_folder: Path | None = None):
+        """The spec and case stand next to the results, or in a folder of their own when several cases share the results."""
         self.case = case
         self.files: dict[str, str] = {}
         for prefix in ("", "second/"):
-            paths = [folder / prefix / name for name in (*RUN_FILES, *SPEC_FILES)]
-            paths += sorted((folder / prefix / "logs").glob("*.log"))
-            for path in paths:
+            paths = {prefix + name: folder / prefix / name for name in RUN_FILES}
+            if not prefix:
+                paths |= {name: (spec_folder or folder) / name for name in SPEC_FILES}
+            paths |= {f"{prefix}logs/{path.name}": path for path in sorted((folder / prefix / "logs").glob("*.log"))}
+            for name, path in paths.items():
                 if path.is_file():
-                    self.files[path.relative_to(folder).as_posix()] = path.read_text(encoding="utf-8", errors="replace")
+                    self.files[name] = path.read_text(encoding="utf-8", errors="replace")
         self.lines = {name: text.split("\n") for name, text in self.files.items()}
         for lines in self.lines.values():
             if lines[-1] == "":
@@ -115,6 +118,20 @@ class Evidence:
             if position >= 0:
                 return form, self.files[file].count("\n", 0, position) + 1
         return f"This quote is not in {file}: {quote}"
+
+    def find_in_failure(self, quote: str) -> tuple[str, int] | str:
+        """Like find, but only in the errors of this case, because another case may have failed with the same text."""
+        file = "outcomes.json"
+        result = self.first.result(self.case)
+        if len(quote.strip()) < SHORTEST_QUOTE:
+            return f"The quote {quote!r} is shorter than {SHORTEST_QUOTE} characters"
+        if not result or not any(quote in error for error in result["errors"]):
+            return f"This quote is not in the errors of {self.case}: {quote}"
+        text, form = self.files[file], json.dumps(quote, ensure_ascii=False)[1:-1]
+        position = text.find(form, text.find('"errors"', text.find(f'"id": "{self.case}"')))
+        if position < 0:
+            return f"This quote is not in {file} as it is stored: {quote}"
+        return form, text.count("\n", 0, position) + 1
 
     def result_quote(self, run: Run) -> dict:
         """Points to the result of the case. After a crash there is none, so it points to the run."""

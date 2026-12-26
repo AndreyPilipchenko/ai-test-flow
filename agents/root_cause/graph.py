@@ -38,16 +38,21 @@ def request(evidence_text: str, *parts: str) -> str:
     return "\n\n".join([f"{mark}\n{evidence_text}\n{mark}", *(part for part in parts if part)])
 
 
+def ask_model(model: Model, record: RunRecord, prompts: list[str], round: int, text: str, answer):
+    """One recorded model call. The first prompt gives the step its name."""
+    instructions = "\n".join((PROMPTS / f"{name}.md").read_text(encoding="utf-8") for name in prompts)
+    with record.step(prompts[0], round, model, text) as entry:
+        result = model.ask(instructions, text, answer)
+        entry["answer"] = result.model_dump()
+        return result
+
+
 def analyse(evidence: Evidence, model: Model, record: RunRecord) -> dict:
     case = f"The test that did not pass: {evidence.case}"
     extra = ["intermittent"] if is_intermittent(evidence) else []
 
     def ask(step: str, state: State, text: str, answer):
-        instructions = "\n".join((PROMPTS / f"{name}.md").read_text(encoding="utf-8") for name in [step, *extra])
-        with record.step(step, state["round"], model, text) as entry:
-            result = model.ask(instructions, text, answer)
-            entry["answer"] = result.model_dump()
-            return result
+        return ask_model(model, record, [step, *extra], state["round"], text, answer)
 
     def propose(state: State) -> State:
         state = {**state, "round": state["round"] + 1}
@@ -149,6 +154,20 @@ def plain(evidence: Evidence, model: Model, record: RunRecord) -> dict:
     return {"result": "plain", "causes": [cause.model_dump() for cause in answer.causes], "wrongQuotes": problems, "rounds": 1}
 
 
+def recorded(output: Path, model, work) -> dict:
+    """Does the work and leaves its record and result.json, however it ends."""
+    record = RunRecord(output)
+    try:
+        outcome = work(record)
+    except (Refused, Cancelled) as error:
+        outcome = {"result": "refused" if isinstance(error, Refused) else "cancelled", "reason": str(error)}
+    except Exception as error:
+        record.finish({"result": "cancelled", "reason": f"Unexpected error: {type(error).__name__}: {error}"}, model)
+        raise
+    record.finish(outcome, model)
+    return outcome
+
+
 def main(arguments: list[str], model: Model | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--case", required=True)
@@ -159,18 +178,15 @@ def main(arguments: list[str], model: Model | None = None) -> int:
     options = parser.parse_args(arguments)
 
     model = model or Model(BUDGET_USD, SECONDS)
-    record = RunRecord(options.output)
-    try:
+
+    def work(record: RunRecord) -> dict:
         evidence = Evidence(options.evidence, options.case)
         outcome = (plain if options.plain else analyse)(evidence, model, record)
         if not options.plain:
             write_draft(options.output / "draft", options.finding, evidence, outcome, record.summary(model, outcome))
-    except (Refused, Cancelled) as error:
-        outcome = {"result": "refused" if isinstance(error, Refused) else "cancelled", "reason": str(error)}
-    except Exception as error:
-        record.finish({"result": "cancelled", "reason": f"Unexpected error: {type(error).__name__}: {error}"}, model)
-        raise
-    record.finish(outcome, model)
+        return outcome
+
+    outcome = recorded(options.output, model, work)
     return {"cancelled": 1, "refused": 2}.get(outcome["result"], 0)
 
 
