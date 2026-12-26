@@ -22,8 +22,19 @@ Tried on 2026-12-26 with a temporary workflow on `main` of `ai-test-flow-tests`,
 | A new exception starts as "Always allow" | It must be changed to "For pull requests only", or this ruleset does not stop a direct push |
 | `create-github-app-token` 3.5.0 calls `app-id` deprecated | `approve-spec.yml` uses `client-id` |
 
+## The messages in Slack
+
+Tried on the same day with the bot, real Slack and simulated GitHub requests, using the texts of F-001 and SPEC-002.
+
+| Finding | Consequence |
+|---|---|
+| Approve, a changed text, a long text in six messages, and old messages after a restart work as planned. The result arrives in the thread | None |
+| The owner found long plain text hard to read and missed links to the files | The preview has sections, each quote has its address, and long parts are folded |
+| Slack accepts folded `container` blocks and keeps them when a message is updated | No extra window is needed for details |
+
 ## Not tested
 
+- **Reject in real Slack.** Only Approve was pressed. The tests cover Reject.
 - **A press by a real second Slack user.** The workspace has only the owner. The tests of the bot must cover another user ID.
 - A merge by the spec merger with a failed check. The refused push shows that the rule for checks applies to the app; the real case follows with SC-004.
 - What happens after 30 days without an answer. GitHub's documentation says that the job fails.

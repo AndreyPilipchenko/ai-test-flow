@@ -23,7 +23,8 @@ KNOWN = {
     ("ai-test-flow-tests", ".github/workflows/approve-spec.yml", "spec-approval"): {"merge-spec"},
 }
 AGENT_MAY_ASK = {"file-bug", "create-task"}
-FIELDS = {"kind", "source", "commit", "title", "text", "context", "links"}
+FIELDS = {"kind", "source", "commit", "title", "text", "context", "references", "links"}
+ITEM_FIELDS = {"text", "quote", "name", "link"}
 MAX_BYTES = 1_000_000
 
 
@@ -74,13 +75,29 @@ def parse(data: bytes, owner: str) -> dict:
         raise Refused("The preview does not have exactly the fields of the contract")
     links = preview["links"]
     address = re.compile(rf"https://github\.com/{re.escape(owner)}/[\w./#?=-]+", re.ASCII)
+
+    def good_link(name: object, link: object) -> bool:
+        return isinstance(name, str) and isinstance(link, str) and bool(re.fullmatch(r"[\w ,./-]{1,150}", name, re.ASCII) and address.fullmatch(link))
+
+    def good_item(item: object) -> bool:
+        return (isinstance(item, dict) and item.keys() == ITEM_FIELDS and all(isinstance(value, str) for value in item.values())
+                and any(value.strip() for value in item.values())
+                and (item["name"] == item["link"] == "" or good_link(item["name"], item["link"])))
+
+    def good_section(section: object) -> bool:
+        return (isinstance(section, dict) and section.keys() == {"title", "folded", "items"} and isinstance(section["folded"], bool)
+                and isinstance(section["title"], str) and 0 < len(section["title"].strip()) and len(section["title"]) <= 100
+                and isinstance(section["items"], list) and all(map(good_item, section["items"])))
+
     valid = (
-        all(isinstance(preview[name], str) for name in FIELDS - {"links"})
+        all(isinstance(preview[name], str) for name in FIELDS - {"links", "references", "context"})
         and preview["title"].strip() and preview["text"].strip()
         and re.fullmatch(r"F-\d+|\d+", preview["source"], re.ASCII)
         and re.fullmatch(r"[0-9a-f]{40}", preview["commit"])
-        and isinstance(links, dict)
-        and all(re.fullmatch(r"[\w -]+", name, re.ASCII) and isinstance(link, str) and address.fullmatch(link) for name, link in links.items())
+        and isinstance(links, dict) and all(good_link(name, link) for name, link in links.items())
+        and isinstance(preview["references"], dict)
+        and all(re.fullmatch(r"(AC|TC|SPEC|F)-\d+", name, re.ASCII) and good_link(name, link) for name, link in preview["references"].items())
+        and isinstance(preview["context"], list) and all(map(good_section, preview["context"]))
     )
     if not valid:
         raise Refused("A field of the preview has a value that the contract does not allow")

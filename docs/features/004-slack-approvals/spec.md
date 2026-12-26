@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Approved by the owner in #38. Changed on 2026-12-26: messages about failed runs, new buttons, reruns, investigation tasks and `/stats` (User Stories 4 to 6, FR-025 to FR-033). This change is approved when its pull request is merged. Nothing is built yet.
+**Status**: Approved by the owner in #38. Changed on 2026-12-26: messages about failed runs, new buttons, reruns, investigation tasks and `/stats` (User Stories 4 to 6, FR-025 to FR-033). That change was approved in #39. Changed again on 2026-12-26 after the first tests in Slack: folded parts and links (FR-005 to FR-007, FR-034, FR-035), and the button Request changes (User Story 7, FR-036 to FR-041). This change is approved when its pull request is merged, and User Story 7 is not built yet.
 
 **Input**: "Approving findings, filing and closing bugs, and approving specs and test cases moves from pull request reviews to our own Slack bot. Every approval is a GitHub workflow that waits; the bot only shows it and passes on the owner's answer. Finished records are collected in one shared pull request. Tests, code, rules and workflows stay in pull requests."
 
@@ -120,6 +120,25 @@ The owner types `/stats` for the last analysis or `/stats F-003` for one finding
 
 ---
 
+### User Story 7 - Ask for changes instead of only yes or no (Priority: P2)
+
+The owner reads an analysis or the text of a bug or task and is not satisfied. They press **Request changes**, choose what they want and write a note. The agent answers with a new version.
+
+**Why this priority**: without it, the only answer to a small mistake is Reject, and then the owner has to edit files. It needs the watcher of User Story 4.
+
+**Independent Test**: ask for another wording of one bug, then for a new analysis with a hint.
+
+**Acceptance Scenarios**:
+
+1. **Given** a request to file a bug, **When** the owner presses Request changes, **Then** a window offers **Change the text** and **Analyse again**, with a field for a note. Closing the window changes nothing.
+2. **Given** a sent note, **When** the request was waiting on GitHub, **Then** it is rejected there first, so that the old text can no longer be approved.
+3. **Given** Change the text, **When** the new version arrives, **Then** only the title and text differ. Causes, quotes and confidence are the same.
+4. **Given** Analyse again, **When** the new version arrives, **Then** it went through the same checks as the first one, and the message shows the note and what changed.
+5. **Given** a note that claims a cause without evidence, **When** the agent analyses again, **Then** the claim is not used as a quote, and the agent may come to another result.
+6. **Given** a new version, **When** the owner wants to file it, **Then** they press Continue and Approve again.
+
+---
+
 ### Edge Cases
 
 - **The bot is not running:** steps keep waiting and nothing is approved. When the bot starts again, it shows what still waits.
@@ -134,6 +153,10 @@ The owner types `/stats` for the last analysis or `/stats F-003` for one finding
 - **The watcher is not running when a button is pressed:** the answer is kept, and the message says that it waits.
 - **Publishing after Continue fails:** the message says so. The draft stays on the computer, and the owner can press Continue again.
 - **Several requests at once:** each finding has its own request. None cancels another.
+- **The owner asks for changes a fourth time:** the button is no longer offered for this finding. The owner can edit the draft or start the agent with the existing command.
+- **GitHub does not confirm the rejection after Request changes:** the note is not passed on, and the message says so.
+- **The note contains a secret:** it is refused and not stored.
+- **The new analysis is cancelled or fails:** the earlier version stays on the computer, and the message offers Continue for it again.
 - **Nobody presses Rerun:** the waiting step ends by itself after 30 days. The first run keeps its result.
 - **Slack is unavailable for long, or the bot's keys are lost:** the owner puts GitHub's own approval button back in the repository settings.
 - **A case is removed together with its test:** this stays a normal pull request, because it deletes a test.
@@ -151,10 +174,22 @@ The owner types `/stats` for the last analysis or `/stats F-003` for one finding
 
 **The message**
 
-- **FR-005**: The message MUST show the complete text that the approval covers, the kind of action, its source and the fingerprint. Text that does not fit MUST NOT be shortened silently.
-- **FR-006**: For a finding, the message MUST show each cause with its confidence, the quotes for and against, and the remaining doubts, and link the readable page.
-- **FR-007**: Text from agents, tests, logs and pull requests MUST be shown as plain text and MUST NOT become a button, link, mention or command.
+- **FR-005**: The message MUST show the complete text that the approval covers, the kind of action, its source and the fingerprint. Text that does not fit MUST NOT be shortened silently. Long parts may be folded. If the exact text is folded, its title MUST say that it has to be opened before approving.
+- **FR-006**: For a finding, the message MUST show each cause with its confidence, the quotes for and against, and the remaining doubts, and link the readable page. Each quote MUST link to its line, and the message MUST link every log and evidence file.
+- **FR-007**: Text from agents, tests, logs and pull requests MUST be shown as plain text and MUST NOT become a button, link, mention or command. One exception: the number of a criterion, case, spec or finding may link to its text, if the workflow built the address.
 - **FR-008**: The bot MUST offer approval buttons only for a waiting step of a known workflow that runs from the main branch and was started by the owner, by the agent bot for a published draft, or by GitHub after a failed run that the owner started. The message MUST name who started it.
+
+- **FR-034**: Where a message mentions a criterion or test case, the same words MUST link to its text.
+- **FR-035**: Each request MUST explain what Approve and Reject do for its kind. After a rejection, the message MUST say what happens now:
+
+| Request | After Reject |
+|---|---|
+| File a bug | No bug is filed. The finding stays a draft, and nothing is deleted |
+| Close a bug | The bug stays open, and nobody writes to it |
+| Create a task | No task is created. The finding stays a draft with an unknown cause |
+| Merge a spec change | Nothing is merged. The pull request stays open |
+
+In each case the owner can start a new request later.
 
 **The approval**
 
@@ -191,7 +226,7 @@ The owner types `/stats` for the last analysis or `/stats F-003` for one finding
 | Every failure is known | None |
 | More than three new failures | Investigate, Rerun |
 | The cost limit was reached and tests are left | Investigate |
-| Finished analysis | Continue, Keep private, Rerun |
+| Finished analysis | Continue, Request changes, Keep private, Rerun |
 
 - **FR-026**: Investigate, Continue and Keep private are answers to the watcher, not approvals. The only thing they may change outside the owner's computer is this: Continue publishes exactly the shown draft on a bot branch. The answers MUST be kept in the run record.
 - **FR-027**: After Continue, a draft with a product defect MUST lead to a request to file its bug, and a draft with an unknown cause to a request to create its task. Both still need Approve on the exact text. For other causes nothing more is requested.
@@ -202,6 +237,15 @@ The owner types `/stats` for the last analysis or `/stats F-003` for one finding
 **Reruns**
 
 - **FR-031**: A rerun MUST start only after the owner presses Rerun, use the same version and the same commit of the tests, and need no secrets. It MUST NOT change the first run or its finding, and MUST NOT be accepted for closing a bug.
+
+**Requested changes**
+
+- **FR-036**: Request changes MUST be offered for a finished analysis and for requests to file a bug or create a task. It is not offered for closing a bug, whose text is fixed, or for a spec, which is changed in its pull request.
+- **FR-037**: The owner MUST choose between Change the text and Analyse again, and write a note of at most 2,000 characters. The window MUST show the cost limit. FR-009 and FR-019 apply to it.
+- **FR-038**: A request that waits on GitHub MUST be rejected there before the note is passed to the watcher.
+- **FR-039**: Change the text MUST change only the title and text of the bug or task. Code MUST check that causes, quotes and confidence are unchanged.
+- **FR-040**: Analyse again MUST be a full analysis with all checks and limits of spec 002. The note is a hint from the owner. It MUST NOT count as evidence, and MUST NOT loosen a check.
+- **FR-041**: Each new version MUST need Continue and Approve again. Earlier versions and notes MUST stay in the run record on the owner's computer and MUST NOT be published. A finding MUST NOT get more than three new versions.
 
 **Statistics and language**
 
@@ -232,6 +276,8 @@ The owner types `/stats` for the last analysis or `/stats F-003` for one finding
 - **SC-007**: Someone who sees only GitHub can name the approver, the time and the exact text of a decision within 2 minutes.
 - **SC-008**: In a trial, each button of FR-025 does what its message says and nothing else. The same press by another user, or a second press, changes nothing.
 - **SC-009**: In a trial, a failed run without a press is not repeated. After a press and a passed rerun, the first failure and its finding are unchanged.
+
+- **SC-010**: In a trial, a reworded bug keeps its causes and quotes, a new analysis shows the note and what changed, and the old text can no longer be approved in either case.
 
 ## Assumptions
 

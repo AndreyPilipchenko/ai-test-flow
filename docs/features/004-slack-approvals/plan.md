@@ -52,6 +52,22 @@ failed run ─► rerun.yml waits by itself ─► Rerun ─► bot answers GitH
 - **One queue per finding.** Publish bug has one queue for all requests today, and GitHub cancels all but the newest waiting run in a queue. Several findings of one run would cancel each other. The tag search already prevents two bugs for one finding.
 - **`/stats`** goes the same way: the bot writes the question, the watcher runs `stats.py` and writes the answer. The bot never sees the stored requests of the agent.
 
+## Change of 2026-12-26: readable messages and Request changes
+
+- **Folded parts** use Slack's `container` block, which can be closed at first. Tried in Slack with the texts of F-001 and SPEC-002.
+- **Structured preview.** The first version sent causes, quotes and doubts as one long text, so nothing in it could be linked or folded. The workflow now sends sections with an address for every quote.
+- **Request changes** opens a window in Slack (`views.open`), which needs no further right. This is the only part that has not been tried; the first task does that.
+
+```text
+Request changes ─► window: Change the text / Analyse again + note
+        └─► bot rejects the waiting request on GitHub ─► answer file ─► watcher ─► agent
+                                                                                     │
+        Slack ◄── new analysis: note, what changed ◄── same checks as before ◄───────┘
+```
+
+- **The bot still has no AI.** It only passes on the note. The agent gets it marked as a hint of the owner, apart from the evidence.
+- **Until the watcher exists**, the button is not shown, because nobody could act on the note.
+
 ## Constitution Check
 
 | Principle | How the design meets it | Result |
@@ -119,7 +135,7 @@ I report the results and stop before writing code if any answer is no.
 | **1** | main | This spec, plan and tasks | T3, because of `CLAUDE.md` and the constitution |
 | **2** | main | Results of the trial, bot, Publish bug, records command, spec checks | T3 |
 | **3** | tests | `approve-spec.yml` | T3 |
-| **4** | main | Messages about failed runs and `/stats`, together with phase 7 of spec 002 | T3 |
+| **4** | main | Messages about failed runs, `/stats` and Request changes, together with phase 7 of spec 002 | T3 |
 | **5** | tests | `rerun.yml` | T3 |
 
 The temporary trial workflow needs two small pull requests in the test repository: one to add it, and one to remove it.

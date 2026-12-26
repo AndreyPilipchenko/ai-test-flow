@@ -56,8 +56,9 @@ class Bot:
 
     def show(self, repository: str, run: int) -> None:
         try:
-            for blocks in messages.approval(self.github.load(repository, run), self.secrets):
-                self.post("A request waits for your approval", blocks=blocks)
+            request = self.github.load(repository, run)
+            for blocks in messages.approval(request, self.secrets):
+                self.post(messages.heading(request), blocks=blocks)
             return
         except Refused as error:
             reason = str(error)
@@ -102,7 +103,7 @@ class Bot:
                 self.following[step] = message["ts"]
                 self.close(message, "Approved. The workflow checks the text again and then does the work. Its result follows in the thread.")
             else:
-                self.close(message, "Rejected. Nothing was written.")
+                self.close(message, f"Rejected. {messages.REJECT[request.preview['kind']]}")
 
     def close(self, message: dict, outcome: str) -> None:
         self.slack.chat_update(channel=self.channel, ts=message["ts"], text=outcome, blocks=messages.decided(message["blocks"], outcome))

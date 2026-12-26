@@ -1,20 +1,25 @@
-// Files or closes one bug in Azure DevOps after the owner approved its exact text.
-// Contract: docs/features/001-bug-approval/contracts/publish-command.md
+// Files or closes one bug in Azure DevOps after the owner approved its exact text in Slack.
+// Contracts: docs/features/001-bug-approval/contracts/publish-command.md and 004-slack-approvals/contracts/approval.md
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import type { RunOutcomes } from '../src/core/outcome-reporter.ts';
 import { knownSecrets, redact } from '../src/core/redact.ts';
 import { checkFinding } from './check-finding.ts';
 
 const gate = 'azure-devops';
+const approvalBot = 'ai-test-flow-approvals';
+const agentBot = 'ai-test-flow-bot-ap[bot]';
+const maxDraftBytes = 20_000_000;
 const testWorkflow = '.github/workflows/checks.yml';
 const closedState = 'Done';
 
 export type Context = {
   root: string;
+  /** Where drafts are fetched from. */
+  repositoryUrl: string;
   githubApi: string;
   azureApi: string;
   env: Record<string, string | undefined>;
@@ -23,13 +28,17 @@ export type Context = {
 export type Preview = {
   finding: string;
   action: 'file' | 'close';
-  workItem: number | null;
   title: string;
   text: string;
   testRun: string;
   version: string;
+  commit: string;
+  /** The file preview.json, and its SHA-256. */
+  content: string;
   fingerprint: string;
 };
+type Item = { text: string; quote: string; name: string; link: string };
+type Section = { title: string; folded: boolean; items: Item[] };
 export type Receipt = {
   finding: string;
   action: 'file' | 'close';
@@ -71,9 +80,11 @@ async function github(context: Context, path: string, repository = context.env['
 
 function checkStarter({ env }: Context): void {
   if (env['GITHUB_REF'] !== 'refs/heads/main') throw new Stop('Start this from main');
-  const owner = env['GITHUB_REPOSITORY_OWNER'];
-  if (!owner || env['GITHUB_ACTOR'] !== owner || env['GITHUB_TRIGGERING_ACTOR'] !== owner) {
-    throw new Stop('Only the repository owner may start this');
+  const startedBy = (login: string | undefined, event: string) =>
+    login && env['GITHUB_ACTOR'] === login && env['GITHUB_TRIGGERING_ACTOR'] === login && env['GITHUB_EVENT_NAME'] === event;
+  const byAgent = env['ACTION'] === 'file' && startedBy(agentBot, 'repository_dispatch');
+  if (!byAgent && !startedBy(env['GITHUB_REPOSITORY_OWNER'], 'workflow_dispatch')) {
+    throw new Stop('Only the repository owner may start this, or the agent bot to file a bug');
   }
 }
 
@@ -81,18 +92,18 @@ function checkStarter({ env }: Context): void {
 async function checkGate(context: Context): Promise<void> {
   const settings = await github(context, `/environments/${gate}`);
   const branches = await github(context, `/environments/${gate}/deployment-branch-policies`);
-  const rules = settings.protection_rules ?? [];
-  const reviewers = rules
-    .filter(({ type }: any) => type === 'required_reviewers')
-    .flatMap((rule: any) => rule.reviewers.map(({ reviewer }: any) => reviewer.login ?? reviewer.slug));
+  const custom = await github(context, `/environments/${gate}/deployment_protection_rules`);
+  const apps = custom.custom_deployment_protection_rules.filter(({ enabled }: any) => enabled).map(({ app }: any) => app.slug);
   const strict =
     settings.can_admins_bypass === false &&
-    reviewers.length === 1 &&
-    reviewers[0] === context.env['GITHUB_REPOSITORY_OWNER'] &&
+    settings.protection_rules.every(({ type }: any) => type === 'branch_policy') &&
+    apps.length === 1 &&
+    apps[0] === approvalBot &&
     settings.deployment_branch_policy?.custom_branch_policies === true &&
     branches.branch_policies.length === 1 &&
-    branches.branch_policies[0].name === 'main';
-  if (!strict) throw new Stop(`The approval gate "${gate}" must have the owner as only reviewer, allow only main, and not let admins skip it`);
+    branches.branch_policies[0].name === 'main' &&
+    branches.branch_policies[0].type === 'branch';
+  if (!strict) throw new Stop(`The approval gate "${gate}" must have the approval bot as only approver, allow only main, and not let admins skip it`);
 }
 
 /** Returns the evidence of a manual run on main of the test repository, straight from GitHub. */
@@ -123,7 +134,98 @@ async function fetchEvidence(context: Context, id: string): Promise<{ text: stri
   }
 }
 
+/** Copies a draft from its bot branch into a folder of its own. Git reads it as data; nothing in it is run. */
+function copyDraft({ root, repositoryUrl }: Context, id: string, target: string): string {
+  const branch = `bot/finding-${id.toLowerCase()}`;
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: root, stdio: 'pipe', maxBuffer: 2 * maxDraftBytes });
+  const list = (...args: string[]) => git(...args).toString('utf8').split('\0').filter(Boolean);
+  try {
+    git('fetch', '--quiet', '--no-tags', repositoryUrl, `refs/heads/${branch}`);
+  } catch {
+    throw new Stop(`${id} is neither on main nor on the branch ${branch}`);
+  }
+  const commit = git('rev-parse', 'FETCH_HEAD').toString('utf8').trim();
+  const own = `findings/${id}/`;
+  const foreign = list('diff', '--name-only', '--no-renames', '-z', `HEAD...${commit}`).filter((path) => !path.startsWith(own));
+  if (foreign.length) throw new Stop(`The draft changes files outside ${own}`);
+
+  const files = list('ls-tree', '-r', '-l', '-z', commit, '--', own).map((line) => {
+    const [, mode, type, blob, size, path] = line.match(/^(\d+) (\w+) (\w+) +(\S+)\t([^]+)$/)!;
+    return { ordinary: mode === '100644' && type === 'blob' && /^[\w./-]+$/.test(path!), blob: blob!, size: Number(size), path: path! };
+  });
+  if (files.some(({ ordinary }) => !ordinary)) throw new Stop('The draft may contain only ordinary files with simple names');
+  if (files.some(({ path }) => path.startsWith(`${own}receipts/`))) throw new Stop('A draft cannot bring its own receipt');
+  if (files.reduce((sum, { size }) => sum + size, 0) > maxDraftBytes) throw new Stop('The draft is too large');
+  for (const { blob, path } of files) {
+    mkdirSync(dirname(join(target, path)), { recursive: true });
+    writeFileSync(join(target, path), git('cat-file', 'blob', blob));
+  }
+  return commit;
+}
+
+const routeName = (cause: any) => `${String(cause.route).replaceAll('-', ' ').replace(/^./, (first) => first.toUpperCase())}, ${cause.confidence}`;
+
+/** What helps to decide, with an address for every quote and file. All addresses are made here. */
+function explain({ env }: Context, folder: string, finding: any, commit: string) {
+  const evidence = join(folder, 'evidence');
+  const base = `${env['GITHUB_SERVER_URL']}/${env['GITHUB_REPOSITORY']}/blob/${commit}/findings/${finding.id}`;
+  const files = readdirSync(evidence, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(evidence, join(entry.parentPath, entry.name)).replaceAll('\\', '/'))
+    .sort();
+  const read = (file: string) => (files.includes(file) ? readText(join(evidence, file)) : '');
+  const address = (file: string, line?: number) => `${base}/evidence/${file}${line ? `${file.endsWith('.md') ? '?plain=1' : ''}#L${line}` : ''}`;
+  const short = (file: string) => file.replace(/(^|\/)logs\//, '$1');
+  const lineOf = (text: string, found: number) => (found < 0 ? undefined : text.slice(0, found).split('\n').length);
+
+  const say = (text: unknown): Item => ({ text: String(text), quote: '', name: '', link: '' });
+  const cite = ({ file, quote }: any): Item => {
+    const line = lineOf(read(file), read(file).indexOf(quote));
+    return { text: '', quote: String(quote), name: `${short(file)}, line ${line}`, link: address(file, line) };
+  };
+  const show = (file: string): Item => ({ text: '', quote: '', name: `${short(file)}, ${read(file).trimEnd().split('\n').length} lines`, link: address(file) });
+  const section = (title: string, items: Item[], folded = true): Section[] => (items.length ? [{ title, folded, items }] : []);
+
+  const test = JSON.parse(read('outcomes.json')).tests.find(({ id }: any) => id === finding.case);
+  const context = [
+    ...section('What the test reported', (test?.errors ?? []).map((error: unknown) => ({ ...say(''), quote: String(error) })), false),
+    ...finding.causes.flatMap((cause: any, index: number) => [
+      ...section(`Cause ${index + 1}: ${routeName(cause)}`, [say(cause.summary)], false),
+      ...(cause.proof ? section('Why it is confirmed', [say(cause.proof.check), ...cause.proof.evidence.map(cite)], false) : []),
+      ...(cause.whyProbable ? section('Why it is only probable', [say(cause.whyProbable)], false) : []),
+      ...(cause.nextCheck ? section('What would prove or disprove it', [say(cause.nextCheck)], false) : []),
+      ...[true, false].flatMap((supports) => {
+        const quotes = cause.evidence.filter((quote: any) => (quote.supports === true) === supports);
+        return section(`Speaks ${supports ? 'for' : 'against'} it: ${quotes.length}`, quotes.map(cite));
+      }),
+    ]),
+    ...section(`Remaining doubts: ${finding.doubts?.length}`, (finding.doubts ?? []).map(say)),
+    ...section('Logs', files.filter((file) => file.endsWith('.log')).map(show)),
+    ...section('Other evidence', files.filter((file) => !file.endsWith('.log')).map(show)),
+  ];
+
+  const references: Record<string, string> = {};
+  const spec = read('spec.md');
+  for (const match of spec.matchAll(/^- \*\*(AC-\d+):\*\*/gm)) references[match[1]!] = address('spec.md', lineOf(spec, match.index));
+  const caseLine = /^TC-\d+$/.test(finding.case) ? lineOf(read('test-cases.md'), read('test-cases.md').search(new RegExp(`\\b${finding.case}\\b`))) : undefined;
+  if (caseLine) references[finding.case] = address('test-cases.md', caseLine);
+  const specId = spec.match(/^# (SPEC-\d+)\b/)?.[1];
+  if (specId) references[specId] = address('spec.md');
+  const page = `${base}/${existsSync(join(folder, 'finding.md')) ? 'finding.md' : 'finding.json'}`;
+  references[finding.id] = page;
+  return { context, references, page };
+}
+
 export async function preview(context: Context): Promise<Preview> {
+  const drafts = mkdtempSync(join(tmpdir(), 'draft-'));
+  try {
+    return await buildPreview(context, drafts);
+  } finally {
+    rmSync(drafts, { recursive: true, force: true });
+  }
+}
+
+async function buildPreview(context: Context, drafts: string): Promise<Preview> {
   const { env } = context;
   checkStarter(context);
   const id = env['FINDING'] ?? '';
@@ -133,8 +235,11 @@ export async function preview(context: Context): Promise<Preview> {
   if (action !== 'file' && action !== 'close') throw new Stop('ACTION must be file or close');
   await checkGate(context);
 
-  const folder = join(context.root, 'findings', id);
-  if (!existsSync(join(folder, 'finding.json'))) throw new Stop(`${id} does not exist on main`);
+  // A finding on main was reviewed there. Only a new one is read from its bot branch.
+  const onMain = existsSync(join(context.root, 'findings', id, 'finding.json'));
+  const commit = onMain ? env['GITHUB_SHA'] ?? '' : copyDraft(context, id, drafts);
+  const folder = join(onMain ? context.root : drafts, 'findings', id);
+  if (!existsSync(join(folder, 'finding.json'))) throw new Stop(`${id} has no finding.json`);
   const finding = JSON.parse(readText(join(folder, 'finding.json')));
   const problems = checkFinding(folder, finding);
   if (finding.id !== id) problems.push('The id does not match its folder');
@@ -146,7 +251,6 @@ export async function preview(context: Context): Promise<Preview> {
     const value = existsSync(path) ? JSON.parse(readText(path)) : undefined;
     return value?.result === 'written' && Number.isInteger(value.workItem) ? value : undefined;
   };
-  const filed = receipt('file');
   const testRunLink = (run: string) => runLink(context, run, testRepository(env));
   const lines = [`Finding: ${id}`, `Test case: ${finding.case}`];
   let title: string;
@@ -156,6 +260,7 @@ export async function preview(context: Context): Promise<Preview> {
 
   if (action === 'file') {
     if (retestRun) throw new Stop('Name a retest run only when closing');
+    const filed = receipt('file');
     if (filed) throw new Stop(`${id} was already filed as bug ${filed.workItem}`);
     const evidence = join(folder, 'evidence');
     testRun = String(existsSync(join(evidence, 'run.json')) ? JSON.parse(readText(join(evidence, 'run.json'))).githubRun : '');
@@ -170,7 +275,6 @@ export async function preview(context: Context): Promise<Preview> {
     text = [body.join('\n').trim(), '', ...lines, `Affected version: ${version}`, `Test run: ${testRunLink(testRun)}`].join('\n');
   } else {
     if (!/^\d+$/.test(retestRun)) throw new Stop('RETEST_RUN must be the number of the passing run');
-    if (!filed) throw new Stop(`${id} has no receipt for a filed bug on main`);
     if (receipt('close')) throw new Stop(`${id} was already closed`);
     if (!finding.fixedVersion) throw new Stop(`${id} names no fixedVersion`);
     testRun = retestRun;
@@ -185,14 +289,16 @@ export async function preview(context: Context): Promise<Preview> {
     const status = cases.find(({ id }) => id === finding.case)?.status;
     if (!status) throw new Stop(`The evidence of run ${testRun} does not say whether the test of ${finding.case} was up to date`);
     if (status !== 'automated') throw new Stop(`${finding.case} was ${status} in run ${testRun}`);
-    title = `Close bug ${filed.workItem}`;
+    title = `Close the bug of ${id}`;
     text = ['Retest passed.', '', ...lines, `Fixed version: ${version}`, `Test run: ${testRunLink(testRun)}`].join('\n');
   }
 
   if (redact(`${title}\n${text}`, knownSecrets(env)) !== `${title}\n${text}`) throw new Stop('The text seems to contain a secret');
-  const workItem = action === 'close' ? filed.workItem : null;
-  const fingerprint = createHash('sha256').update(JSON.stringify([action, id, workItem, title, text])).digest('hex');
-  return { finding: id, action, workItem, title, text, testRun: testRunLink(testRun), version, fingerprint };
+  const { page, ...explained } = explain(context, folder, finding, commit);
+  const links = { Finding: page, [action === 'file' ? 'Failed run' : 'Retest']: testRunLink(testRun) };
+  const content = `${JSON.stringify({ kind: `${action}-bug`, source: id, commit, title, text, ...explained, links }, null, 2)}\n`;
+  const fingerprint = createHash('sha256').update(content).digest('hex');
+  return { finding: id, action, title, text, testRun: testRunLink(testRun), version, commit, content, fingerprint };
 }
 
 // Azure DevOps stores HTML; plain text with line breaks can be compared exactly after reading it back.
@@ -247,15 +353,16 @@ export async function write(context: Context): Promise<Receipt> {
   await checkGate(context);
   const owner = env['GITHUB_REPOSITORY_OWNER']!;
   const reviews = await github(context, `/actions/runs/${env['GITHUB_RUN_ID']}/approvals`);
-  const approved = reviews.some(
-    (review: any) => review.state === 'approved' && review.user?.login === owner && review.environments.some(({ name }: any) => name === gate),
-  );
-  if (!approved) throw new Stop('This run was not approved by the owner');
+  const decisions = reviews.filter((review: any) => review.environments.some(({ name }: any) => name === gate));
+  const [decision] = decisions;
+  if (decisions.length !== 1 || decision.state !== 'approved' || decision.user?.login !== `${approvalBot}[bot]`) {
+    throw new Stop('This run was not approved exactly once by the approval bot');
+  }
 
   const receipt: Receipt = {
     finding: env['FINDING'] ?? '',
     action: env['ACTION'] as Receipt['action'],
-    fingerprint: env['FINGERPRINT'] ?? '',
+    fingerprint: '',
     result: 'not-written',
     reason: null,
     workItem: null,
@@ -277,21 +384,21 @@ export async function write(context: Context): Promise<Receipt> {
 
   try {
     const request = await preview(context);
-    receipt.testRun = request.testRun;
-    if (request.fingerprint !== receipt.fingerprint) throw new Stop('The text changed after the preview');
+    Object.assign(receipt, { testRun: request.testRun, commit: request.commit, fingerprint: request.fingerprint });
+    if (decision.comment !== `Approved in Slack by ${owner}. Fingerprint: ${request.fingerprint}`) throw new Stop('The text changed after the preview');
     azure = azureClient(context);
     const tag = `ai-test-flow-${request.finding}`;
     const belongs = (item: any) =>
       item.fields['System.WorkItemType'] === 'Bug' && (item.fields['System.Tags'] ?? '').split(/;\s*/).includes(tag);
     const read = (id: number) => azure('GET', `workitems/${id}`);
+    const query = `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.Tags] CONTAINS '${tag}'`;
+    const found = [];
+    for (const { id } of (await azure('POST', 'wiql', { query })).workItems) found.push(await read(id));
+    const existing = found.filter(belongs);
 
     if (request.action === 'file') {
       const matches = (item: any) =>
         item.fields['System.Title'] === request.title && fromHtml(item.fields['Microsoft.VSTS.TCM.ReproSteps'] ?? '') === request.text;
-      const query = `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.Tags] CONTAINS '${tag}'`;
-      const found = [];
-      for (const { id } of (await azure('POST', 'wiql', { query })).workItems) found.push(await read(id));
-      const existing = found.filter(belongs);
       if (existing.length) {
         const ids = existing.map(({ id }) => id).join(', ');
         if (existing.length > 1) throw new Stop(`Several bugs exist for ${request.finding}: ${ids}`);
@@ -308,10 +415,11 @@ export async function write(context: Context): Promise<Receipt> {
       const stored = await read(receipt.workItem!);
       if (!belongs(stored) || !matches(stored)) throw new Stop(`Bug ${stored.id} was created, but differs from the approved text`);
     } else {
-      const id = request.workItem!;
-      const item = await read(id);
+      if (existing.length !== 1) throw new Stop(`There must be exactly one bug for ${request.finding}, found ${existing.length}`);
+      const [item] = existing;
+      const { id } = item;
       const state = item.fields['System.State'];
-      if (!belongs(item)) throw new Stop(`Work item ${id} does not belong to ${request.finding}`);
+      receipt.workItem = id;
       if (state === closedState || state === 'Removed') throw new Stop(`Bug ${id} is already ${state}`);
       await change('PATCH', `workitems/${id}`, [
         { op: 'test', path: '/rev', value: item.rev },
@@ -338,9 +446,9 @@ function summary(request: Preview): string {
   const longest = Math.max(2, ...(request.text.match(/`+/g) ?? []).map(({ length }) => length));
   const fence = '`'.repeat(longest + 1);
   return [
-    `## ${request.action === 'file' ? 'File a new bug' : `Close bug ${request.workItem}`} for ${request.finding}`,
+    `## ${request.action === 'file' ? 'File a new bug' : 'Close the bug'} for ${request.finding}`,
     '',
-    'Nothing has been written yet. Approve only if this exact text is right.',
+    'Nothing has been written yet. Approve in Slack, and only if this exact text is right.',
     '',
     '**Title**', '', `${fence}text`, request.title, fence, '',
     '**Text**', '', `${fence}text`, request.text, fence, '',
@@ -352,6 +460,7 @@ if (import.meta.main) {
   const { env } = process;
   const context: Context = {
     root: process.cwd(),
+    repositoryUrl: `${env['GITHUB_SERVER_URL']}/${env['GITHUB_REPOSITORY']}.git`,
     githubApi: env['GITHUB_API_URL'] ?? 'https://api.github.com',
     azureApi: 'https://dev.azure.com',
     env,
@@ -366,7 +475,7 @@ if (import.meta.main) {
     if (process.argv[2] === 'preview') {
       const request = await preview(context);
       report(summary(request));
-      if (env['GITHUB_OUTPUT']) appendFileSync(env['GITHUB_OUTPUT'], `fingerprint=${request.fingerprint}\n`);
+      writeFileSync('preview.json', request.content);
     } else if (process.argv[2] === 'write') {
       const receipt = await write(context);
       mkdirSync('receipt', { recursive: true });

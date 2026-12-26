@@ -93,6 +93,18 @@ APPROVAL_APP_PRIVATE_KEY=""
 
 The key of the spec merger does not belong here. Delete the downloaded key files afterwards.
 
+### 8. Switch Publish bug to the approval bot
+
+Only after the pull request with the new Publish bug is merged. Until this is done, Publish bug refuses every request.
+
+In `ai-test-flow`, **Settings → Environments → azure-devops**:
+
+- Switch **Required reviewers** off
+- Under the deployment protection rules, enable the approval bot
+- Leave **Allow administrators to bypass** off, and only `main` as deployment branch
+
+Then start the bot ([approvals/README.md](../../../approvals/README.md)), and rebuild the agent container, which has its own copy of `open-pr`. To go back to GitHub's own button, revert the pull request as well: the new workflow accepts no other approver.
+
 ## Part 2: The trial
 
 A temporary workflow in `ai-test-flow-tests` can be started by hand, by the agent bot, and after a failed run. It waits at `trial` and then prints who approved and with which comment.

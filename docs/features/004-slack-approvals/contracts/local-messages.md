@@ -18,7 +18,7 @@ Both programs run on the owner's computer and share one ignored folder, `agent-r
 | `alert` | Application not healthy, or evidence missing | Rerun |
 | `known` | Every failure has a finding | None |
 | `question` | More than three new failures, or tests left at the cost limit | Investigate, and Rerun if nothing was analysed yet |
-| `analysis` | Finished analysis | Continue, Keep private, Rerun |
+| `analysis` | Finished analysis | Continue, Request changes, Keep private, Rerun |
 | `notice` | Result of an earlier answer | None |
 | `stats` | Answer to `/stats` | None |
 
@@ -30,9 +30,10 @@ The bot takes the buttons from this table, never from the file. A file with an u
 
 | Field | Content |
 |---|---|
-| `id` | The message that was answered. For `/stats` a new one |
-| `answer` | `investigate`, `continue`, `keep-private` or `stats` |
-| `finding` | Only for `stats`: the number, or empty for the last analysis |
+| `id` | The message that was answered. For `/stats`, and for changes to a request on GitHub, a new one |
+| `answer` | `investigate`, `continue`, `keep-private`, `change-text`, `analyse-again` or `stats` |
+| `finding` | For `stats`: the number, or empty for the last analysis. For the two change answers: the number |
+| `note` | Only for the two change answers: what the owner wrote |
 | `fingerprint` | Copied from the message that was shown |
 | `time` | When the owner pressed |
 
@@ -42,6 +43,6 @@ The bot takes the buttons from this table, never from the file. A file with an u
 
 ## What the watcher does with an answer
 
-1. It accepts only an answer that fits an open message of its own. `/stats` is the exception, because it changes nothing.
+1. It accepts only an answer that fits an open message of its own. `/stats` is one exception, because it changes nothing. The other is a change to a request on GitHub: the fingerprint is then the one of that preview, and the watcher accepts it only for a finding it published itself and after GitHub shows that request as rejected.
 2. For `continue`, it calculates the fingerprint of the draft again. If it differs, nothing is published, and a new message follows.
 3. It writes the answer to the run record, then acts, then sends a `notice`.

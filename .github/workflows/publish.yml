@@ -1,5 +1,5 @@
-# Files or closes one bug in Azure DevOps, only after the owner approves its exact text.
-# Spec: docs/features/001-bug-approval/spec.md
+# Files or closes one bug in Azure DevOps, only after the owner approves its exact text in Slack.
+# Specs: docs/features/001-bug-approval/spec.md and docs/features/004-slack-approvals/spec.md
 name: Publish bug
 
 on:
@@ -15,42 +15,50 @@ on:
         required: true
       retest_run:
         description: Only for close, the number of the passing run of Checks in ai-test-flow-tests
+  # From the agent bot, to file the bug of a draft that the owner agreed to publish.
+  repository_dispatch:
+    types: [publish-bug]
 
 permissions:
   contents: read
   actions: read
 
-# One at a time, so that two requests cannot create the same bug.
+# One at a time for each finding, so that two requests cannot create the same bug.
 concurrency:
-  group: azure-devops
+  group: azure-devops-${{ inputs.finding || github.event.client_payload.finding }}
   cancel-in-progress: false
 
 env:
-  FINDING: ${{ inputs.finding }}
-  ACTION: ${{ inputs.action }}
+  FINDING: ${{ inputs.finding || github.event.client_payload.finding }}
+  ACTION: ${{ inputs.action || 'file' }}
   RETEST_RUN: ${{ inputs.retest_run }}
 
 jobs:
   preview:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    outputs:
-      fingerprint: ${{ steps.preview.outputs.fingerprint }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # A draft is compared with main, which needs the history.
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.24.0
-      - id: preview
-        env:
+      - env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/publish-bug.ts preview
+      # The approval bot shows this file in Slack.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preview
+          path: preview.json
+          if-no-files-found: error
 
   write:
     needs: preview
-    # Waits here for the owner. The secrets below do not exist before the approval.
+    # Waits here for the approval bot. The secrets below do not exist before the approval.
     environment: azure-devops
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -58,12 +66,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # A draft is compared with main, which needs the history.
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.24.0
       - env:
           GH_TOKEN: ${{ github.token }}
-          FINGERPRINT: ${{ needs.preview.outputs.fingerprint }}
           AZURE_DEVOPS_ORG: ${{ secrets.AZURE_DEVOPS_ORG }}
           AZURE_DEVOPS_PROJECT: ${{ secrets.AZURE_DEVOPS_PROJECT }}
           AZURE_DEVOPS_TOKEN: ${{ secrets.AZURE_DEVOPS_TOKEN }}

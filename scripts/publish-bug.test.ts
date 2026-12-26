@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -99,6 +101,7 @@ const run = (id: string) => ({
   path: '.github/workflows/checks.yml', head_repository: { full_name: 'owner/ai-test-flow-tests' },
 });
 
+const commit = 'c'.repeat(40);
 let count = 0;
 let root: string;
 let finding: Record<string, any>;
@@ -133,17 +136,20 @@ beforeEach(() => {
   github = {
     [`${testRepo}/actions/runs/100`]: run('100'),
     [`${testRepo}/actions/runs/200`]: run('200'),
-    [`${repo}/actions/runs/900/approvals`]: [{ state: 'approved', user: { login: 'owner' }, environments: [{ name: 'azure-devops' }] }],
     [`${repo}/environments/azure-devops`]: {
       can_admins_bypass: false,
       deployment_branch_policy: { custom_branch_policies: true, protected_branches: false },
-      protection_rules: [{ type: 'required_reviewers', reviewers: [{ reviewer: { login: 'owner' } }] }, { type: 'branch_policy' }],
+      protection_rules: [{ type: 'branch_policy' }],
+    },
+    [`${repo}/environments/azure-devops/deployment_protection_rules`]: {
+      custom_deployment_protection_rules: [{ enabled: true, app: { slug: 'ai-test-flow-approvals' } }],
     },
     [`${repo}/environments/azure-devops/deployment-branch-policies`]: { branch_policies: [{ name: 'main', type: 'branch' }] },
   };
   context = {
     root,
     githubApi: `${base}/github`,
+    repositoryUrl: join(scratch, 'none'),
     azureApi: `${base}/azure`,
     downloadEvidence: (id, folder) => {
       if (!artifacts[id]) throw new Error('no artifact');
@@ -152,7 +158,7 @@ beforeEach(() => {
     env: {
       FINDING: 'F-001', ACTION: 'file', RETEST_RUN: '', GH_TOKEN: 'gh-secret-token',
       GITHUB_REPOSITORY: 'owner/repo', GITHUB_REPOSITORY_OWNER: 'owner', GITHUB_ACTOR: 'owner', GITHUB_TRIGGERING_ACTOR: 'owner',
-      GITHUB_REF: 'refs/heads/main', GITHUB_RUN_ID: '900', GITHUB_SHA: 'abc', GITHUB_SERVER_URL: 'https://github.com',
+      GITHUB_REF: 'refs/heads/main', GITHUB_RUN_ID: '900', GITHUB_SHA: commit, GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_SERVER_URL: 'https://github.com',
       AZURE_DEVOPS_ORG: 'secret-org', AZURE_DEVOPS_PROJECT: 'secret-project', AZURE_DEVOPS_TOKEN: 'ado-secret-token',
     },
   };
@@ -161,13 +167,20 @@ beforeEach(() => {
 function prepareClose(): void {
   const fields = { 'System.State': 'New', 'System.WorkItemType': 'Bug', 'System.Tags': 'other; ai-test-flow-F-001', 'System.Title': 'Edited by a person' };
   items = [{ id: 40, rev: 5, fields, comments: [] }];
-  save('receipts/file.json', { finding: 'F-001', action: 'file', result: 'written', workItem: 40 });
   save('finding.json', { ...finding, status: 'filed' });
   context.env = { ...context.env, ACTION: 'close', RETEST_RUN: '200' };
 }
 async function approveAndWrite() {
-  context.env = { ...context.env, FINGERPRINT: (await preview(context)).fingerprint };
+  approve((await preview(context)).fingerprint);
   return write(context);
+}
+/** What GitHub keeps after the approval bot passed on the owner's press. */
+const approval = (fingerprint: string, values: object = {}) => ({
+  state: 'approved', user: { login: 'ai-test-flow-approvals[bot]' }, environments: [{ name: 'azure-devops' }],
+  comment: `Approved in Slack by owner. Fingerprint: ${fingerprint}`, ...values,
+});
+function approve(fingerprint: string): void {
+  github[`${repo}/actions/runs/900/approvals`] = [approval(fingerprint)];
 }
 
 test('file: the preview shows the exact text and writes nothing', async () => {
@@ -245,7 +258,9 @@ test('close: closes the bug with a note and keeps other edits', async () => {
 for (const [name, change, reason] of [
   ['already closed', () => (items[0]!.fields['System.State'] = 'Done'), /already Done/],
   ['removed', () => (items[0]!.fields['System.State'] = 'Removed'), /Removed/],
-  ['of another finding', () => (items[0]!.fields['System.Tags'] = 'ai-test-flow-F-002'), /does not belong/],
+  ['of another finding', () => (items[0]!.fields['System.Tags'] = 'ai-test-flow-F-002'), /exactly one bug.*found 0/],
+  ['a task', () => (items[0]!.fields['System.WorkItemType'] = 'Task'), /exactly one bug.*found 0/],
+  ['one of two', () => items.push({ ...structuredClone(items[0]!), id: 41 }), /exactly one bug.*found 2/],
   ['edited at the same moment', () => (beforeClose = () => items[0]!.rev++), /412/],
 ] as [string, () => unknown, RegExp][]) {
   test(`close: writes nothing when the bug is ${name}`, async () => {
@@ -268,12 +283,16 @@ for (const [name, how] of [['the closing note is missing', 'alter'], ['the conne
 }
 
 const edit = (path: string, value: object) => Object.assign(github[path], value);
+const customRules = () => github[`${repo}/environments/azure-devops/deployment_protection_rules`].custom_deployment_protection_rules;
+const agentBot = 'ai-test-flow-bot-ap[bot]';
 const setEnv = (values: Record<string, string>) => (context.env = { ...context.env, ...values });
 const saveFinding = (values: object) => save('finding.json', { ...finding, ...values });
 
 for (const [name, change, reason] of [
   ['another branch', () => setEnv({ GITHUB_REF: 'refs/heads/bot/x' }), /main/],
-  ['the bot as starter', () => setEnv({ GITHUB_ACTOR: 'bot[bot]' }), /owner/],
+  ['another bot as starter', () => setEnv({ GITHUB_ACTOR: 'bot[bot]', GITHUB_TRIGGERING_ACTOR: 'bot[bot]', GITHUB_EVENT_NAME: 'repository_dispatch' }), /owner/],
+  ['the agent bot starting it by hand', () => setEnv({ GITHUB_ACTOR: agentBot, GITHUB_TRIGGERING_ACTOR: agentBot }), /owner/],
+  ['the owner through another event', () => setEnv({ GITHUB_EVENT_NAME: 'repository_dispatch' }), /owner/],
   ['the bot as re-runner', () => setEnv({ GITHUB_TRIGGERING_ACTOR: 'bot[bot]' }), /owner/],
   ['a path as finding', () => setEnv({ FINDING: '../F-001' }), /FINDING/],
   ['an unknown finding', () => setEnv({ FINDING: 'F-999' }), /F-999/],
@@ -296,8 +315,10 @@ for (const [name, change, reason] of [
   ['evidence from another commit', () => edit(`${testRepo}/actions/runs/100`, { head_sha: 'other' }), /commit/],
   ['a token in the bug text', () => save('bug.md', '# Title\n\naccess-token: abcdef123456\n'), /secret/],
   ['a gate that admins can skip', () => edit(`${repo}/environments/azure-devops`, { can_admins_bypass: true }), /gate/],
-  ['a gate with another reviewer', () => (github[`${repo}/environments/azure-devops`].protection_rules[0].reviewers.push({ reviewer: { login: 'x' } })), /gate/],
-  ['a gate without reviewers', () => edit(`${repo}/environments/azure-devops`, { protection_rules: [] }), /gate/],
+  ['a gate with the owner as second approver', () => (github[`${repo}/environments/azure-devops`].protection_rules.push({ type: 'required_reviewers' })), /gate/],
+  ['a gate without the approval bot', () => edit(`${repo}/environments/azure-devops/deployment_protection_rules`, { custom_deployment_protection_rules: [] }), /gate/],
+  ['a gate whose approval bot is switched off', () => (customRules()[0].enabled = false), /gate/],
+  ['a gate with another app', () => customRules().push({ enabled: true, app: { slug: 'other' } }), /gate/],
   ['a gate open to other branches', () => (github[`${repo}/environments/azure-devops/deployment-branch-policies`].branch_policies.push({ name: 'bot/*' })), /gate/],
 ] as [string, () => unknown, RegExp][]) {
   test(`file: the preview refuses ${name}`, async () => {
@@ -316,8 +337,7 @@ for (const [name, change, reason] of [
   ['a retest without the case', () => (artifacts['200']!['outcomes.json'] = '{"version":"v1.0.1","tests":[]}'), /did not pass/],
   ['a retest on the affected version', () => (artifacts['200'] = evidence('200', 'v1.0.0', 'passed')), /v1\.0\.1/],
   ['a finding without a fixed version', () => saveFinding({ status: 'filed', fixedVersion: undefined }), /fixedVersion/],
-  ['a bug that was never filed', () => rmSync(join(root, 'findings/F-001/receipts'), { recursive: true }), /receipt/],
-  ['an uncertain filing', () => save('receipts/file.json', { result: 'uncertain', workItem: 40 }), /receipt/],
+  ['the agent bot as starter', () => setEnv({ GITHUB_ACTOR: agentBot, GITHUB_TRIGGERING_ACTOR: agentBot, GITHUB_EVENT_NAME: 'repository_dispatch' }), /owner/],
   ['a finding that is already closed', () => save('receipts/close.json', { result: 'written', workItem: 40 }), /already closed/],
 ] as [string, () => unknown, RegExp][]) {
   test(`close: the preview refuses ${name}`, async () => {
@@ -329,7 +349,7 @@ for (const [name, change, reason] of [
 }
 
 test('write: refuses text that changed after the preview', async () => {
-  setEnv({ FINGERPRINT: (await preview(context)).fingerprint });
+  approve((await preview(context)).fingerprint);
   save('bug.md', '# Another title\n\nOther text\n');
   const receipt = await write(context);
   assert.equal(receipt.result, 'not-written');
@@ -339,13 +359,15 @@ test('write: refuses text that changed after the preview', async () => {
 
 for (const [name, approvals] of [
   ['no approval', []],
-  ['a rejection', [{ state: 'rejected', user: { login: 'owner' }, environments: [{ name: 'azure-devops' }] }]],
-  ['an approval by someone else', [{ state: 'approved', user: { login: 'bot[bot]' }, environments: [{ name: 'azure-devops' }] }]],
-  ['an approval of another environment', [{ state: 'approved', user: { login: 'owner' }, environments: [{ name: 'other' }] }]],
+  ['a rejection', [{ state: 'rejected' }]],
+  ['an approval by someone else', [{ user: { login: 'bot[bot]' } }]],
+  ['an approval by the owner without the bot', [{ user: { login: 'owner' } }]],
+  ['an approval of another environment', [{ environments: [{ name: 'other' }] }]],
+  ['two approvals', [{}, {}]],
 ] as [string, object[]][]) {
   test(`write: refuses ${name}`, async () => {
-    setEnv({ FINGERPRINT: (await preview(context)).fingerprint });
-    github[`${repo}/actions/runs/900/approvals`] = approvals;
+    const { fingerprint } = await preview(context);
+    github[`${repo}/actions/runs/900/approvals`] = approvals.map((values) => approval(fingerprint, values));
     await assert.rejects(write(context), /not approved/);
     assert.deepEqual(changes, []);
   });
@@ -356,8 +378,8 @@ test('receipt: names approver, runs, commit and fingerprint', async () => {
   assert.ok(Math.abs(Date.now() - Date.parse(writeStartedAt)) < 60_000);
   assert.deepEqual(receipt, {
     finding: 'F-001', action: 'file', result: 'written', reason: null, workItem: 40, alreadyExisted: false,
-    fingerprint: context.env['FINGERPRINT'], approvedBy: 'owner', approvalRun: 'https://github.com/owner/repo/actions/runs/900',
-    testRun: 'https://github.com/owner/ai-test-flow-tests/actions/runs/100', commit: 'abc',
+    fingerprint: (await preview(context)).fingerprint, approvedBy: 'owner', approvalRun: 'https://github.com/owner/repo/actions/runs/900',
+    testRun: 'https://github.com/owner/ai-test-flow-tests/actions/runs/100', commit,
   });
 });
 
@@ -371,3 +393,128 @@ test('receipt: contains no secret and no project address, also after errors', as
     assert.doesNotMatch(text, /secret-org|secret-project|secret-token|dev\.azure/);
   }
 });
+
+for (const comment of [null, 'Approved in Slack by owner.', `Approved in Slack by owner. Fingerprint: ${'0'.repeat(64)}`]) {
+  test(`write: refuses the comment ${comment}`, async () => {
+    github[`${repo}/actions/runs/900/approvals`] = [approval('', { comment })];
+    const receipt = await write(context);
+    assert.equal(receipt.result, 'not-written');
+    assert.match(receipt.reason!, /changed after the preview/);
+    assert.deepEqual(changes, []);
+  });
+}
+
+test('preview file: has the fields of the contract, and its fingerprint covers every byte', async () => {
+  save('evidence/spec.md', '# SPEC-001: Privacy\n\n- **AC-1:** No private address\n');
+  save('evidence/test-cases.md', '# Cases\n\n| TC-001 | Private | AC-1 |\n');
+  save('evidence/logs/rails.log', 'first line\nsecond line\n');
+  finding['causes'][0].summary = 'Breaks AC-1';
+  finding['causes'][0].evidence.push({ file: 'logs/rails.log', quote: 'first line\nsecond', supports: false });
+  finding['doubts'] = ['The raw email is missing'];
+  save('finding.json', finding);
+  const { content, fingerprint } = await preview(context);
+  assert.equal(fingerprint, createHash('sha256').update(content).digest('hex'));
+  assert.equal((await preview(context)).content, content);
+  const file = JSON.parse(content);
+  assert.deepEqual(Object.keys(file).sort(), ['commit', 'context', 'kind', 'links', 'references', 'source', 'text', 'title']);
+  assert.deepEqual([file.kind, file.source, file.commit], ['file-bug', 'F-001', commit]);
+  const evidenceUrl = `https://github.com/owner/repo/blob/${commit}/findings/F-001/evidence`;
+  assert.deepEqual(file.references, {
+    'AC-1': `${evidenceUrl}/spec.md?plain=1#L3`, 'TC-001': `${evidenceUrl}/test-cases.md?plain=1#L3`,
+    'SPEC-001': `${evidenceUrl}/spec.md`, 'F-001': `https://github.com/owner/repo/blob/${commit}/findings/F-001/finding.json`,
+  });
+  const titles = file.context.map(({ title, folded }: any) => [title, folded]);
+  assert.deepEqual(titles, [
+    ['Cause 1: Product defect, confirmed', false], ['Why it is confirmed', false], ['Speaks for it: 1', true], ['Speaks against it: 1', true],
+    ['Remaining doubts: 1', true], ['Logs', true], ['Other evidence', true],
+  ]);
+  const against = file.context[3].items[0];
+  assert.deepEqual(against, { text: '', quote: 'first line\nsecond', name: 'rails.log, line 1', link: `${evidenceUrl}/logs/rails.log#L1` });
+  for (const { items: list } of file.context) for (const item of list) assert.deepEqual(Object.keys(item).sort(), ['link', 'name', 'quote', 'text']);
+});
+
+test('close: the preview names the retest and needs no bug number', async () => {
+  prepareClose();
+  const file = JSON.parse((await preview(context)).content);
+  assert.deepEqual([file.kind, file.title], ['close-bug', 'Close the bug of F-001']);
+  assert.match(file.links['Retest'], /ai-test-flow-tests\/actions\/runs\/200$/);
+});
+
+// A draft on a bot branch, in a real Git repository. The checkout in root is main.
+function makeDraft(change: (folder: string, work: string) => void = () => {}): string {
+  const work = join(scratch, `work-${count}`);
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.test', '-c', 'core.autocrlf=false', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8', stdio: 'pipe' }).trim();
+  mkdirSync(work);
+  writeFileSync(join(work, 'README.md'), 'main\n');
+  git(work, 'init', '-q', '-b', 'main');
+  git(work, 'add', '.');
+  git(work, 'commit', '-qm', 'main');
+  const source = join(root, 'findings', 'F-001');
+  const checkout = join(scratch, `checkout-${count}`);
+  git(scratch, 'clone', '-q', work, checkout);
+  git(work, 'switch', '-qc', 'bot/finding-f-002');
+  const folder = join(work, 'findings', 'F-002');
+  cpSync(source, folder, { recursive: true });
+  writeFileSync(join(folder, 'finding.json'), JSON.stringify({ ...finding, id: 'F-002' }));
+  change(folder, work);
+  git(work, 'add', '-A');
+  git(work, 'commit', '-qm', 'draft', '--allow-empty');
+  context.root = checkout;
+  context.repositoryUrl = work;
+  setEnv({ FINDING: 'F-002' });
+  return git(work, 'rev-parse', 'HEAD');
+}
+
+test('draft: files the bug of a draft that is only on a bot branch', async () => {
+  const head = makeDraft();
+  const shown = await preview(context);
+  assert.equal(JSON.parse(shown.content).commit, head);
+  assert.match(shown.text, /Finding: F-002/);
+  const receipt = await approveAndWrite();
+  assert.deepEqual([receipt.result, receipt.commit], ['written', head]);
+  assert.match(items[0]!.fields['System.Tags']!, /ai-test-flow-F-002/);
+});
+
+test('draft: the agent bot may ask for it', async () => {
+  makeDraft();
+  setEnv({ GITHUB_ACTOR: agentBot, GITHUB_TRIGGERING_ACTOR: agentBot, GITHUB_EVENT_NAME: 'repository_dispatch' });
+  assert.equal((await approveAndWrite()).result, 'written');
+});
+
+test('draft: a new commit after the message stops the write', async () => {
+  makeDraft();
+  approve((await preview(context)).fingerprint);
+  const work = context.repositoryUrl;
+  writeFileSync(join(work, 'findings', 'F-002', 'bug.md'), '# Other\n\nOther text\n');
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.test', '-c', 'commit.gpgsign=false', 'commit', '-qam', 'later'], { cwd: work });
+  const receipt = await write(context);
+  assert.match(receipt.reason!, /changed after the preview/);
+  assert.deepEqual(changes, []);
+});
+
+const gitIn = (work: string, ...args: string[]) => execFileSync('git', args, { cwd: work, encoding: 'utf8', input: 'finding.json' }).trim();
+for (const [name, change, reason] of [
+  ['a file outside its folder', (_, work) => writeFileSync(join(work, 'README.md'), 'changed\n'), /outside/],
+  ['a file of another finding', (_, work) => (mkdirSync(join(work, 'findings/F-003')), writeFileSync(join(work, 'findings/F-003/x.md'), 'x')), /outside/],
+  ['a deleted file of main', (_, work) => rmSync(join(work, 'README.md')), /outside/],
+  ['a receipt', (folder) => (mkdirSync(join(folder, 'receipts')), writeFileSync(join(folder, 'receipts/file.json'), '{}')), /receipt/],
+  ['a file name that could be misread', (folder) => writeFileSync(join(folder, 'evidence/a b.md'), 'x'), /ordinary/],
+  ['too much data', (folder) => writeFileSync(join(folder, 'evidence/big.log'), 'x'.repeat(21_000_000)), /large/],
+] as [string, (folder: string, work: string) => unknown, RegExp][]) {
+  test(`draft: refuses ${name}`, async () => {
+    makeDraft(change);
+    await assert.rejects(preview(context), reason);
+  });
+}
+
+for (const [name, mode] of [['a link', '120000'], ['a program', '100755'], ['another repository', '160000']] as const) {
+  test(`draft: refuses ${name}`, async () => {
+    makeDraft();
+    const work = context.repositoryUrl;
+    const id = mode === '160000' ? gitIn(work, 'rev-parse', 'HEAD') : gitIn(work, 'hash-object', '-w', '--stdin');
+    gitIn(work, 'update-index', '--add', '--cacheinfo', `${mode},${id},findings/F-002/evidence/extra`);
+    gitIn(work, '-c', 'user.name=t', '-c', 'user.email=t@example.test', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'x');
+    await assert.rejects(preview(context), /ordinary/);
+  });
+}

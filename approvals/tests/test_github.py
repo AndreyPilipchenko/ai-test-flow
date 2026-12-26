@@ -19,6 +19,9 @@ class WaitingSteps(unittest.TestCase):
         with self.assertRaisesRegex(github.Refused, reason):
             self.github.load(repository, 1)
 
+    def item(self, **changes) -> dict:
+        return {"context": [{"title": "x", "folded": False, "items": [{"text": "", "quote": "", "name": "", "link": "", **changes}]}]}
+
     def test_loads_a_request_of_the_owner(self):
         self.server.add(1)
         self.assertEqual(self.github.waiting(), [("ai-test-flow", 1)])
@@ -83,7 +86,12 @@ class WaitingSteps(unittest.TestCase):
                 self.refused("preview", raw=raw)
         for change in ({"text": 1}, {"text": " "}, {"title": ""}, {"commit": "main"}, {"source": "F-1 <!here>"}, {"kind": "delete"},
                        {"links": []}, {"links": {"Finding": "https://evil.example/"}}, {"links": {"a|b>": PREVIEW["links"]["Finding"]}},
-                       {"links": {"Finding": f"https://github.com/{OWNER}/x|y>"}}, {"links": {"Finding": 1}}):
+                       {"links": {"Finding": f"https://github.com/{OWNER}/x|y>"}}, {"links": {"Finding": 1}},
+                       {"references": []}, {"references": {"AC-1": "https://evil.example/"}}, {"references": {"the": PREVIEW["links"]["Finding"]}},
+                       {"context": "text"}, {"context": [{"title": "x"}]}, {"context": [{"title": "", "folded": False, "items": []}]},
+                       {"context": [{"title": "x" * 200, "folded": False, "items": []}]}, {"context": [{"title": "x", "folded": "no", "items": []}]},
+                       self.item(name="Log", link="https://evil.example/"), self.item(name="", link=PREVIEW["links"]["Finding"]),
+                       self.item(name="Log"), self.item(text=1), self.item(extra="hidden"), self.item()):
             with self.subTest(change):
                 self.refused("preview|kind", preview=change)
 

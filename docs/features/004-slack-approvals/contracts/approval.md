@@ -13,10 +13,15 @@ The preview job saves one file, `preview.json`, as the artifact `preview`:
 | `commit` | Commit of the draft or pull request, or of the tests in the failed run |
 | `title` | Title of the bug or task, of the pull request, or of the failed run |
 | `text` | The exact text that will be written. For a spec: every added and removed line, with file names. For a rerun: version, commit and tests that will run |
-| `context` | What helps to decide: causes, quotes and doubts, or the affected tests. May be empty |
+| `context` | What helps to decide, as a list of sections, see below. May be empty |
+| `references` | Numbers like `AC-1`, `TC-001`, `SPEC-001` or `F-001` with the address of their text. The bot links these words wherever they appear |
 | `links` | Names with their addresses, as an object. Built by the workflow, never taken from a draft. Only addresses on GitHub under the owner's account |
 
-All fields are required, and all except `links` are text. The bot refuses a preview with another field, because it could not show it, or with more than 1 MB.
+All fields are required, and all except `context`, `references` and `links` are text. The bot refuses a preview with another field, because it could not show it, or with more than 1 MB.
+
+**A section** has a `title` of at most 100 characters, `folded` (true or false) and `items`. **An item** has four texts, and at least one is not empty: `text`, `quote`, and `name` with `link` for the place it comes from. Name and link are both given or both empty. Folded sections are closed until the reader opens them.
+
+For a finding, the workflow builds: each cause with its type and confidence, what the test reported, the proof or the missing check, quotes for and against it (folded), doubts (folded), and all logs and evidence files (folded). Addresses name the commit of the draft, so they keep showing what was approved.
 
 **Fingerprint**: SHA-256 of the whole file. A change in any field, also in `context`, needs a new approval.
 
@@ -45,6 +50,8 @@ Approved in Slack by <GitHub name of the owner>. Fingerprint: <64 characters>
 ```
 
 For `rerun`, the button Rerun answers `approved`. There is no reject button; an unanswered step ends after 30 days.
+
+Request changes answers `rejected` with the same comment. The note is not sent to GitHub.
 
 The Slack user ID stays in the bot's settings and is never published.
 

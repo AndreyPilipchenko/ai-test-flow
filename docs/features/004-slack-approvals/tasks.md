@@ -33,10 +33,11 @@
 
 **Independent Test**: ask to file one draft, reject it, ask again and approve
 
-- [ ] T015 [US1] Add tests in scripts/publish-bug.test.ts: a draft from a bot branch, a draft with foreign files or links, a changed draft, a wrong approver, a wrong or missing fingerprint, a loosened gate, no bug or two bugs with the tag (FR-010 to FR-014, FR-020 to FR-022)
-- [ ] T016 [US1] Change scripts/publish-bug.ts: read the draft, save preview.json, check the bot's approval, close by tag, and need no merge before either step (FR-001, FR-002)
-- [ ] T017 [US1] Change .github/workflows/publish.yml: fetch the draft apart from the code, save the preview, accept requests of the agent bot, and use one queue per finding (FR-008)
-- [ ] T018 [US1] Let agent/open-pr.sh push a draft without a pull request, and describe it in agent/README.md. Add the new keys of `.env` to the names that agent/as-bot.ts keeps back, with a check that the container does not get them (FR-016)
+- [x] T015 [US1] Add tests in scripts/publish-bug.test.ts: a draft from a bot branch, a draft with foreign files or links, a changed draft, a wrong approver, a wrong or missing fingerprint, a loosened gate, no bug or two bugs with the tag (FR-010 to FR-014, FR-020 to FR-022)
+- [x] T041 Links, folded parts, names of the exact text, and what each button does, in approvals/messages.py and github.py, tests first (FR-005 to FR-007, FR-034, FR-035). Tried in Slack on 2026-12-26 with the texts of F-001 and SPEC-002
+- [x] T016 [US1] Change scripts/publish-bug.ts: build the sections, references and links of the contract, read the draft, save preview.json, check the bot's approval, close by tag, and need no merge before either step (FR-001, FR-002)
+- [x] T017 [US1] Change .github/workflows/publish.yml: fetch the draft apart from the code, save the preview, accept requests of the agent bot, and use one queue per finding (FR-008)
+- [x] T018 [US1] Let agent/open-pr.sh push a draft without a pull request, and describe it in agent/README.md. Add the new keys of `.env` to the names that agent/as-bot.ts keeps back, with a check that the container does not get them (FR-016)
 - [ ] T019 [US1] The owner replaces themselves with the approval bot as approver of the environment `azure-devops`
 
 ## Phase 4: User Story 3 - Merge finished records together (pull request 2)
@@ -73,6 +74,15 @@ Together with phase 7 of [spec 002](../002-root-cause-agent/tasks.md), which bui
 - [ ] T037 [US5] Test, then accept the kind `rerun` in the bot, and refuse a rerun as retest in scripts/publish-bug.ts (FR-031)
 - [ ] T038 [US5] Add .github/workflows/rerun.yml in `ai-test-flow-tests`: only after a failed run of Checks that the owner started by hand on `main`, with the action `test-chatwoot`, and the same version and commit
 - [ ] T039 [US5] The owner creates the environment `rerun`, for `main` only, with the approval bot as only approver
+
+## Phase 9: User Story 7 - Request changes (pull request 4)
+
+After T033 to T035, because the watcher carries it out. **Independent Test**: another wording for one bug, then a new analysis with a hint
+
+- [ ] T042 [US7] Try in Slack that the bot can open a window with a choice and a note, and gets both back
+- [ ] T043 [US7] Test, then add the button and window to the bot: another user, second press, note too long or with a secret, GitHub does not confirm the rejection, fourth version (FR-036 to FR-038, FR-041)
+- [ ] T044 [US7] Test with the fake model, then let watcher and agent make the new version: changed quote or confidence after Change the text, a note that claims a cause, a cancelled analysis (FR-039 to FR-041)
+- [ ] T045 [US7] Try SC-010 with the real model
 
 ## Phase 8: Trials and text
 
