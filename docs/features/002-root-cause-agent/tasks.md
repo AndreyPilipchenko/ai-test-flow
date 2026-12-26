@@ -71,7 +71,7 @@
 
 After the Slack bot of spec 004 works. Tests first, with the fake model.
 
-- [ ] T022 [US6] Test, then remove `flaky` from rules.py, prompts/propose.md and scripts/check-finding.ts, mark intermittent findings, and add prompts/intermittent.md (FR-005, FR-034 to FR-036)
+- [x] T022 [US6] Test, then remove `flaky` from rules.py, prompts/propose.md and scripts/check-finding.ts, mark intermittent findings, and add prompts/intermittent.md (FR-005, FR-034 to FR-036)
 - [ ] T023 [US5] Test, then write group.py with prompts/group.md and prompts/same-cause.md: one cause for five tests, two causes mixed, an invented quote, a quote of another test, "unknown" as cause, limit reached (FR-026, FR-028 to FR-031)
 - [ ] T024 [US5] Test, then add `alsoCases` to draft.py, readable.py, scripts/check-finding.ts and scripts/traceability.ts, and let scripts/publish-bug.ts require every test of the finding in the retest (FR-032, FR-033)
 - [ ] T025 [US6] Test, then write `task.md` in draft.py, and add the action "task" to scripts/publish-bug.ts and publish.yml (FR-038, FR-039)

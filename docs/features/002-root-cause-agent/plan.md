@@ -96,7 +96,7 @@ agents/
     ├── rules.py                  what may be claimed, and what a second run proves
     ├── model.py                  the only file that knows how the model is called
     ├── draft.py                  finding.json, bug.md and the run record
-    ├── prompts/                  instructions: propose, disprove
+    ├── prompts/                  instructions: propose, disprove, intermittent
     └── tests/
 scripts/check-evidence.ts         looks for secrets again, with the existing masking code
 .github/workflows/pr.yml          runs the agent's tests

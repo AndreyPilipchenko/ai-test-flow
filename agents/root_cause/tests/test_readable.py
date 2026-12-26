@@ -45,6 +45,11 @@ class ReadableTest(unittest.TestCase):
         for part in ("Environment, probable", "There is no second run", "Run it again", "- Not sure", "logs/app.log: 7", "not healthy"):
             self.assertIn(part, self.text())
 
+    def test_shows_intermittent_behaviour(self):
+        self.assertNotIn("Intermittent", self.text())
+        self.finding["intermittent"] = True
+        self.assertIn("| **Behaviour** | Intermittent:", self.text())
+
     def test_text_from_the_evidence_or_model_cannot_become_markup(self):
         text = self.text()
         self.assertIn("````text\na ``` b\nsecond line\n````", text)

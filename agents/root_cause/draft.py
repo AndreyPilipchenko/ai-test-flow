@@ -10,6 +10,7 @@ from pathlib import Path
 
 from root_cause.evidence import Evidence
 from root_cause.model import MODEL
+from root_cause.rules import is_intermittent
 
 
 class RunRecord:
@@ -79,6 +80,7 @@ def write_draft(folder: Path, finding: str, evidence: Evidence, outcome: dict, a
         "spec": spec and spec[1],
         "criteria": broken_criteria(evidence, causes[0]),
         "causes": causes,
+        "intermittent": is_intermittent(evidence),
     }
     if defect:
         content["affectedVersion"] = evidence.first.version

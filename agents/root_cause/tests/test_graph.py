@@ -27,13 +27,14 @@ def review(disproved=False, quotes=(), doubts=("The template is not shown",)):
 
 class FakeModel:
     def __init__(self, *answers):
-        self.answers, self.requests, self.calls = list(answers), [], []
+        self.answers, self.instructions, self.requests, self.calls = list(answers), [], [], []
 
     @property
     def spent(self):
         return len(self.calls) * 0.25
 
     def ask(self, instructions, request, answer):
+        self.instructions.append(instructions)
         self.requests.append(request)
         self.calls.append({"seconds": 1, "costUsd": 0.25, "tokens": None})
         value = self.answers.pop(0)
@@ -81,6 +82,16 @@ class GraphTest(unittest.TestCase):
         self.assertEqual([cause["confidence"] for cause in finding["causes"]], ["confirmed", "probable"])
         self.assertEqual(finding["fixedVersion"], "v2")
 
+    def test_an_intermittent_failure_is_marked_and_gets_more_instructions(self):
+        more = "passed in the second run, although nothing changed"
+        finding = self.run_agent(proposal(), review(), second={"outcome": "passed"})
+        self.assertEqual((finding["intermittent"], finding["causes"][0]["confidence"]), (True, "probable"))
+        self.assertNotIn("fixedVersion", finding)
+        self.assertEqual([more in text for text in self.model.instructions], [True, True])
+        finding = self.run_agent(proposal(), review(), second={"outcome": "passed", "version": "v2"})
+        self.assertFalse(finding["intermittent"])
+        self.assertEqual([more in text for text in self.model.instructions], [False, False])
+
     def test_invented_quotes_are_sent_back(self):
         finding = self.run_agent(proposal(cause(quotes=[GOOD, INVENTED])), proposal(), review())
         self.assertIn("this never happened", self.model.requests[1])
@@ -88,11 +99,11 @@ class GraphTest(unittest.TestCase):
         self.assertEqual(finding["ai"]["rounds"], 2)
 
     def test_a_second_cause_with_an_invented_quote_is_dropped(self):
-        finding = self.run_agent(proposal(cause(), cause("flaky", quotes=[INVENTED])), review())
+        finding = self.run_agent(proposal(cause(), cause("test-defect", quotes=[INVENTED])), review())
         self.assertEqual([cause["route"] for cause in finding["causes"]], ["product-defect"])
 
     def test_a_wrong_leading_cause_is_not_replaced_by_the_next_one(self):
-        answer = proposal(cause(quotes=[INVENTED]), cause("flaky"))
+        answer = proposal(cause(quotes=[INVENTED]), cause("test-defect"))
         finding = self.run_agent(answer, proposal(cause("environment")), review())
         self.assertEqual([cause["route"] for cause in finding["causes"]], ["environment"])
 
@@ -135,7 +146,7 @@ class GraphTest(unittest.TestCase):
         self.assertFalse(finding["application"]["healthy"])
 
     def test_the_review_does_not_see_other_causes_or_reasoning(self):
-        self.run_agent(proposal(cause(), cause("flaky", "Another idea")), review())
+        self.run_agent(proposal(cause(), cause("test-defect", "Another idea")), review())
         self.assertIn("The wrong sender is shown", self.model.requests[1])
         self.assertNotIn("Another idea", self.model.requests[1])
         self.assertNotIn("Run it on the fixed version", self.model.requests[1])

@@ -493,7 +493,9 @@ test('draft: a new commit after the message stops the write', async () => {
   assert.deepEqual(changes, []);
 });
 
-const gitIn = (work: string, ...args: string[]) => execFileSync('git', args, { cwd: work, encoding: 'utf8', input: 'finding.json' }).trim();
+// Input only for the command that reads it: git may end before the text is written, and then Node reports EPIPE.
+const gitIn = (work: string, ...args: string[]) =>
+  execFileSync('git', args, { cwd: work, encoding: 'utf8', input: args.includes('--stdin') ? 'finding.json' : undefined }).trim();
 for (const [name, change, reason] of [
   ['a file outside its folder', (_, work) => writeFileSync(join(work, 'README.md'), 'changed\n'), /outside/],
   ['a file of another finding', (_, work) => (mkdirSync(join(work, 'findings/F-003')), writeFileSync(join(work, 'findings/F-003/x.md'), 'x')), /outside/],

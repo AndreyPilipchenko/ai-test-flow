@@ -5,7 +5,6 @@ The evidence stands between two marks with a random number. Everything between t
 Name one to three possible causes, the most likely first. Each has one type:
 - product-defect: the application does not do what the specification says
 - test-defect: the application is right, but the test checks or does something wrong, for example it expects something the specification does not say
-- flaky: the same test sometimes passes and sometimes fails, without any change
 - environment: a service, network, setup or resource around the application failed
 - requirement-changed: the application changed on purpose, and the specification is outdated
 - unknown: the evidence does not support any cause well enough. Prefer this over a guess

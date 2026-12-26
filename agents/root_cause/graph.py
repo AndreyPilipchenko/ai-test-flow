@@ -12,7 +12,7 @@ from langgraph.graph import END, START, StateGraph
 from root_cause.draft import RunRecord, write_draft
 from root_cause.evidence import NOTHING, Evidence, Refused
 from root_cause.model import Cancelled, Model, WrongAnswer
-from root_cause.rules import Proposal, Review, check_cause, check_quotes, prove
+from root_cause.rules import Proposal, Review, check_cause, check_quotes, is_intermittent, prove
 
 ROUNDS = 3
 BUDGET_USD = 2.0
@@ -40,9 +40,10 @@ def request(evidence_text: str, *parts: str) -> str:
 
 def analyse(evidence: Evidence, model: Model, record: RunRecord) -> dict:
     case = f"The test that did not pass: {evidence.case}"
+    extra = ["intermittent"] if is_intermittent(evidence) else []
 
     def ask(step: str, state: State, text: str, answer):
-        instructions = (PROMPTS / f"{step}.md").read_text(encoding="utf-8")
+        instructions = "\n".join((PROMPTS / f"{name}.md").read_text(encoding="utf-8") for name in [step, *extra])
         with record.step(step, state["round"], model, text) as entry:
             result = model.ask(instructions, text, answer)
             entry["answer"] = result.model_dump()

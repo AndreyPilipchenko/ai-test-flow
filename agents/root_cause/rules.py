@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from root_cause.evidence import Evidence
 
-Route = Literal["product-defect", "test-defect", "flaky", "environment", "requirement-changed", "unknown"]
+Route = Literal["product-defect", "test-defect", "environment", "requirement-changed", "unknown"]
 
 
 class Answer(BaseModel):
@@ -62,26 +62,46 @@ def check_cause(cause: Cause, evidence: Evidence) -> tuple[dict, list[str]]:
     return {"route": cause.route, "summary": cause.summary, "evidence": quotes, "nextCheck": cause.check}, problems
 
 
-def prove(route: str, evidence: Evidence) -> tuple[dict | None, str | None]:
-    """The proof that the second run gives for this cause, or the reason why it gives none."""
+def not_comparable(evidence: Evidence) -> str | None:
+    """Why the second run says nothing about the failure, or None if it does."""
     first, second, case = evidence.first, evidence.second, evidence.case
-    if route in ("unknown", "requirement-changed"):
-        return None, "A second run cannot prove this cause"
     if not second:
-        return None, "There is no second run"
+        return "There is no second run"
     result = second.result(case)
     if not result:
-        return None, f"The second run does not contain {case}"
+        return f"The second run does not contain {case}"
     if result["outcome"] != "passed":
-        return None, f"{case} did not pass in the second run"
+        return f"{case} did not pass in the second run"
     if not second.health_checks or any(test["outcome"] != "passed" for test in second.health_checks):
-        return None, "The application was not healthy in the second run"
+        return "The application was not healthy in the second run"
     if not first.fingerprint(case) or first.fingerprint(case) != second.fingerprint(case):
-        return None, "The two runs did not use the same approved test case"
-    versions, commits = (first.version, second.version), (first.info.get("testsCommit"), second.info.get("testsCommit"))
-    if not all(versions) or not all(commits):
-        return None, "The Chatwoot version or test commit of a run is not known"
+        return "The two runs did not use the same approved test case"
+    if not all((first.version, second.version, first.info.get("testsCommit"), second.info.get("testsCommit"))):
+        return "The Chatwoot version or test commit of a run is not known"
+    return None
 
+
+def is_intermittent(evidence: Evidence) -> bool:
+    """The test failed and passed on a healthy application, with nothing changed. This says what was seen, not why."""
+    if not_comparable(evidence):
+        return False
+    first, second = evidence.first, evidence.second
+    state = first.application(evidence.case)
+    same = first.version == second.version and first.info["testsCommit"] == second.info["testsCommit"]
+    return same and state is not None and state["healthy"] is True
+
+
+def prove(route: str, evidence: Evidence) -> tuple[dict | None, str | None]:
+    """The proof that the second run gives for this cause, or the reason why it gives none."""
+    if route in ("unknown", "requirement-changed"):
+        return None, "A second run cannot prove this cause"
+    if reason := not_comparable(evidence):
+        return None, reason
+    if is_intermittent(evidence):
+        return None, "The same test passed without any change. This shows that the failure is intermittent, not why"
+
+    first, second, case = evidence.first, evidence.second, evidence.case
+    versions, commits = (first.version, second.version), (first.info["testsCommit"], second.info["testsCommit"])
     failed = first.result(case)
     state = first.application(case)
     same_version, same_tests = versions[0] == versions[1], commits[0] == commits[1]
@@ -92,12 +112,9 @@ def prove(route: str, evidence: Evidence) -> tuple[dict | None, str | None]:
     elif route == "test-defect":
         proven = same_version and not same_tests
         check = f"The test passed on the same version after its code changed ({commits[0][:7]} to {commits[1][:7]})"
-    elif route == "environment":
+    else:
         proven = same_version and same_tests and healthy is False
         check = "The same test passed on the same version once the application was healthy"
-    else:
-        proven = same_version and same_tests and healthy is True
-        check = "The same test passed on the same version without any change"
     if not proven:
         return None, "What differs between the two runs does not prove this cause"
     return {"check": check, "evidence": [evidence.result_quote(second)]}, None

@@ -5,12 +5,12 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from root_cause.evidence import Evidence
-from root_cause.rules import Cause, Proposal, Quote, check_cause, prove
+from root_cause.rules import Cause, Proposal, Quote, check_cause, is_intermittent, prove
 from root_cause.tests.samples import CASE, DOWN, write_run, write_spec
 
 GOOD = Quote(file="logs/app.log", quote="PG::ConnectionBad", supports=True)
 AGAINST = Quote(file="logs/app.log", quote="Email sent to customer", supports=False)
-ROUTES = ("product-defect", "test-defect", "flaky", "environment", "requirement-changed", "unknown")
+ROUTES = ("product-defect", "test-defect", "environment", "requirement-changed", "unknown")
 PASSED = {"outcome": "passed"}
 
 
@@ -29,8 +29,9 @@ class RulesTest(unittest.TestCase):
         return Cause(route=route, summary="Something broke", evidence=list(evidence), check="Run it again")
 
     def test_the_format_allows_only_known_types_and_one_to_three_causes(self):
-        with self.assertRaises(ValidationError):
-            self.cause("passed")
+        for route in ("passed", "flaky"):
+            with self.assertRaises(ValidationError):
+                self.cause(route)
         for count in (0, 4):
             with self.assertRaises(ValidationError):
                 Proposal(causes=[self.cause()] * count, searches=[])
@@ -60,7 +61,6 @@ class RulesTest(unittest.TestCase):
         ({}, {**PASSED, "commit": "b" * 40}, "test-defect"),
         ({"diagnostics": DOWN}, PASSED, "environment"),
         ({"outcome": "blocked", "diagnostics": None, "health": "failed"}, PASSED, "environment"),
-        ({}, PASSED, "flaky"),
     )
 
     def test_each_row_confirms_only_its_own_cause(self):
@@ -73,6 +73,25 @@ class RulesTest(unittest.TestCase):
                     self.assertNotEqual(proof is None, reason is None)
             proof, _ = prove(proven, evidence)
             self.assertEqual(proof["evidence"][0]["file"], "second/outcomes.json")
+
+    def test_a_passed_rerun_marks_the_behaviour_and_confirms_nothing(self):
+        for outcome in ("failed", "timeout", "error"):
+            evidence = self.evidence(second=PASSED, outcome=outcome)
+            self.assertTrue(is_intermittent(evidence))
+            for route in ROUTES:
+                with self.subTest(outcome=outcome, route=route):
+                    self.assertIsNone(prove(route, evidence)[0])
+        self.assertIn("intermittent", prove("product-defect", evidence)[1])
+
+    def test_any_other_pair_of_runs_is_not_intermittent(self):
+        self.assertFalse(is_intermittent(self.evidence()))
+        for first, second in (
+            *((first, second) for first, second, _ in self.PROOFS),
+            ({"diagnostics": None}, PASSED), ({"commit": None}, {**PASSED, "commit": None}), ({"outcomes": False}, PASSED),
+            ({}, {"outcome": "failed"}), ({}, {**PASSED, "health": "failed"}), ({}, {**PASSED, "fingerprint": "87654321"}),
+        ):  # fmt: skip
+            with self.subTest(first=first, second=second):
+                self.assertFalse(is_intermittent(self.evidence(second=second, **first)))
 
     def test_one_broken_condition_leaves_every_cause_probable(self):
         broken = (
@@ -90,8 +109,6 @@ class RulesTest(unittest.TestCase):
         for route in ROUTES:
             self.assertIsNone(prove(route, self.evidence())[0])
             self.assertIsNone(prove(route, self.evidence(second=PASSED, outcomes=False))[0])
-        same_unknown = self.evidence(second={**PASSED, "commit": None}, commit=None)
-        self.assertIsNone(prove("flaky", same_unknown)[0])
 
 
 if __name__ == "__main__":

@@ -82,6 +82,7 @@ def text(folder: Path) -> str:
     rows = [
         ("Status", finding["status"]),
         ("Leading cause", name(finding["causes"][0])),
+        ("Behaviour", finding.get("intermittent") and "Intermittent: the same test also passed, although nothing changed"),
         ("Test case", f"{case} of {spec}"),
         ("Fails on", finding.get("affectedVersion")),
         ("Passes on", finding.get("fixedVersion")),
