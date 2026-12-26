@@ -12,8 +12,6 @@ import urllib.request
 import zipfile
 from dataclasses import dataclass
 
-import jwt
-
 API = "https://api.github.com"
 AGENT_BOT = "ai-test-flow-bot-ap[bot]"
 REPOSITORIES = ["ai-test-flow", "ai-test-flow-tests"]
@@ -105,6 +103,9 @@ def parse(data: bytes, owner: str) -> dict:
 
 
 class GitHub:
+    # What the token may do. The watcher of failed runs asks for less.
+    rights = {"repositories": REPOSITORIES, "permissions": {"actions": "read", "deployments": "write"}}
+
     def __init__(self, app_id: str, key: str):
         self.app_id = app_id
         self.key = key
@@ -136,13 +137,15 @@ class GitHub:
 
     def installation_token(self) -> str:
         if time.time() > self.token_until:
+            # Here, because the tests of the agents read this file without the package.
+            import jwt
+
             now = int(time.time())
             app = jwt.encode({"iat": now - 60, "exp": now + 300, "iss": self.app_id}, self.key, algorithm="RS256")
             installations = json.loads(self.request("GET", "/app/installations", token=app))
             if len(installations) != 1:
-                raise Refused(f"Expected one installation of the approval bot, found {len(installations)}")
-            limits = {"repositories": REPOSITORIES, "permissions": {"actions": "read", "deployments": "write"}}
-            answer = self.request("POST", f"/app/installations/{installations[0]['id']}/access_tokens", limits, app)
+                raise Refused(f"Expected one installation of the app, found {len(installations)}")
+            answer = self.request("POST", f"/app/installations/{installations[0]['id']}/access_tokens", self.rights, app)
             # The app belongs to the owner and is installed only there.
             self.owner = installations[0]["account"]["login"]
             self.token = json.loads(answer)["token"]

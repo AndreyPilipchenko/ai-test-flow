@@ -76,7 +76,7 @@ After the Slack bot of spec 004 works. Tests first, with the fake model.
 - [x] T024 [US5] Test, then add `alsoCases` to draft.py, readable.py, scripts/check-finding.ts and scripts/traceability.ts, and let scripts/publish-bug.ts require every test of the finding in the retest (FR-032, FR-033)
 - [x] T031 [US5] **First, high priority.** Test, then let scripts/publish-bug.ts warn in a request to close a bug when another test of the retest did not pass: failed, timeout, no result, known with the same error, known with another error or version; refused if the application was not healthy (FR-044)
 - [x] T025 [US6] Test, then write `task.md` in draft.py, and add the action "task" to scripts/publish-bug.ts and publish.yml (FR-038, FR-039)
-- [ ] T026 [US4] Test, then write watch.py: every row of FR-024, a run seen twice, a restart, a changed error, number of the next finding (FR-001, FR-022 to FR-027, FR-037)
+- [x] T026 [US4] Test, then write watch.py: every row of FR-024, a run seen twice, a restart, a changed error, number of the next finding (FR-001, FR-022 to FR-027, FR-037)
 - [ ] T027 [US7] Test, then write stats.py against stored records, and add searches and group results to the run record (FR-040 to FR-043, SC-011)
 - [ ] T028 Real model: run 51853929575, where TC-001 and TC-002 failed on v4.20.0. TC-001 must be recognised as F-001. Write down the expected answer for TC-002 before, outside the repository
 - [ ] T029 Real model: five failures with two causes, made for this purpose, grouping written down before (SC-009)

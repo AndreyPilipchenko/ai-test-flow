@@ -1,0 +1,376 @@
+import io
+import json
+import shutil
+import subprocess
+import unittest
+import unittest.mock
+import zipfile
+from pathlib import Path
+
+from root_cause import group, start, watch
+from root_cause.model import Cancelled
+from root_cause.tests.samples import DOWN, ERROR, write_json, write_run
+from root_cause.tests.test_graph import FakeModel, cause, proposal, review
+from root_cause.tests.test_start import SECRET, Folders
+
+OLD, RUN = 100, 200
+
+
+class FakeGitHub:
+    """GitHub's answers about the test runs."""
+
+    def __init__(self):
+        self.owner, self.runs, self.files, self.expired, self.error = "owner", {}, {}, set(), None
+
+    def add(self, number, folder=None, **changes):
+        self.runs[number] = {"id": number, "conclusion": "failure", "status": "completed", "event": "workflow_dispatch", "head_branch": "main",
+                             "path": ".github/workflows/checks.yml", "head_sha": "", "head_repository": {"full_name": "owner/ai-test-flow-tests"}, **changes}  # fmt: skip
+        if folder:
+            file = io.BytesIO()
+            with zipfile.ZipFile(file, "w") as archive:
+                for path in folder.rglob("*"):
+                    if path.is_file():
+                        archive.write(path, path.relative_to(folder).as_posix())
+            self.files[number] = file.getvalue()
+
+    def actions(self, repository, path):
+        if self.error:
+            raise self.error
+        assert repository == "ai-test-flow-tests"
+        parts = path.split("?")[0].split("/")
+        if parts[0] == "workflows":
+            return json.dumps({"workflow_runs": sorted(self.runs.values(), key=lambda run: -run["id"])}).encode()
+        number = int(parts[1])
+        if parts[0] == "artifacts":
+            return self.files[number]
+        if parts[2:]:
+            found = [{"id": number, "expired": number in self.expired, "size_in_bytes": 1000}] if number in self.files else []
+            return json.dumps({"artifacts": found}).encode()
+        return json.dumps(self.runs[number]).encode()
+
+
+class WatchTest(Folders):
+    def setUp(self):
+        super().setUp()
+        self.git("init", "-q", "-b", "main")
+        (self.root / ".gitignore").write_text("/agent-runs/\n/ai-test-flow-tests/\n.env\n")
+        self.push("main")
+        self.github = FakeGitHub()
+        self.answers, self.started = [], []
+        self.replace(start, "run_container", self.container)
+        self.replace(watch, "fetch", lambda folder: None)
+        self.github.add(OLD)
+        self.watcher = watch.Watcher(self.github)
+        self.watcher.poll()
+
+    def git(self, *arguments):
+        identity = ["-c", "user.name=test", "-c", "user.email=test@example.test", "-c", "commit.gpgsign=false"]
+        return subprocess.run(["git", "-C", self.root, *identity, *arguments], check=True, capture_output=True, text=True).stdout.strip()
+
+    def push(self, branch):
+        self.git("add", ".")
+        self.git("commit", "-q", "--allow-empty", "-m", "x")
+        self.git("update-ref", f"refs/remotes/origin/{branch}", "HEAD")
+
+    def container(self, evidence, output, arguments, module="", seconds=0):
+        self.started.append(arguments)
+        self.assertEqual(module, "root_cause.group")
+        shared = self.answers
+
+        def make(budget, limit):
+            model = FakeModel()
+            model.answers = shared
+            return model
+
+        group.main([*arguments, "--evidence", str(evidence), "--output", str(output)], make)
+
+    def evidence(self, number=RUN, change=None, cases=("TC-001",), health="passed", **options):
+        folder = self.root / "downloads" / str(number)
+        write_run(folder, commit=self.commit, **options)
+        info = json.loads((folder / "run.json").read_text())
+        write_json(folder / "run.json", {**info, "githubRun": str(number)})
+        if (folder / "outcomes.json").is_file():
+            outcomes = json.loads((folder / "outcomes.json").read_text())
+            state, first = outcomes["tests"]
+            state = {**state, "outcome": health, "diagnostics": DOWN if health != "passed" else None}
+            tests = [{**first, "id": case, "title": f"{case}: a title", **(change or {}).get(case, {})} for case in cases]
+            write_json(folder / "outcomes.json", {**outcomes, "tests": [state, *tests]})
+            write_json(folder / "cases.json", [{"id": case, "status": "automated", "fingerprint": "12345678"} for case in cases])
+        return folder
+
+    def fail(self, number=RUN, **options):
+        self.github.add(number, self.evidence(number, **options), head_sha=self.commit)
+        self.watcher.poll()
+        return self.messages()
+
+    def messages(self):
+        """New messages since the last call."""
+        paths = [path for path in (self.root / "agent-runs" / "inbox").glob("*.json") if not path.name.endswith(".answer.json")]
+        new = [path for path in sorted(paths, key=lambda path: path.stat().st_mtime_ns) if path not in getattr(self, "read", [])]
+        self.read = paths
+        return [json.loads(path.read_text(encoding="utf-8")) for path in new]
+
+    def answer(self, message, answer="investigate", **changes):
+        content = {"id": message["id"], "answer": answer, "time": "2026-01-01T12:00:00Z", **changes}
+        write_json(self.root / "agent-runs" / "inbox" / f"{message['id']}.answer.json", content)
+        self.watcher.poll()
+        return self.messages()
+
+    def finding(self, name="F-001", branch="main", case="TC-001", also=(), folder="findings", **options):
+        target = self.root / folder / name
+        shutil.copytree(self.evidence(f"of-{name}", **options), target / "evidence")
+        write_json(target / "finding.json", {"id": name, "case": case, "affectedVersion": "v1", "causes": [cause()],
+                                            **({"alsoCases": [{"case": other} for other in also]} if also else {})})  # fmt: skip
+        if branch:
+            self.push(branch)
+
+    # The rows of FR-024
+
+    def test_missing_or_unreadable_evidence_is_an_alert(self):
+        self.github.add(201)
+        self.github.add(202, self.evidence(202), head_sha=self.commit)
+        self.github.expired.add(202)
+        self.github.add(203, self.evidence(203, outcomes=False), head_sha=self.commit)
+        self.github.add(204, head_sha=self.commit)
+        self.github.files[204] = b"no archive"
+        # From another commit than GitHub names, and from another run.
+        self.github.add(205, self.evidence(205), head_sha="b" * 40)
+        self.github.add(206, self.evidence(207), head_sha=self.commit)
+        self.github.add(208, self.evidence(208, change={"TC-001": {"errors": None}}), head_sha=self.commit)
+        self.github.add(209, self.evidence(209, cases=("../x",)), head_sha=self.commit)
+        self.watcher.poll()
+        messages = self.messages()
+        self.assertEqual([(message["kind"], message["run"]) for message in messages], [("alert", number) for number in (201, 202, 203, 204, 205, 206, 208, 209)])
+        self.assertIn("https://github.com/owner/ai-test-flow-tests/actions/runs/201", messages[0]["text"])
+        self.assertEqual(self.started, [])
+
+    def test_a_secret_in_the_evidence_is_an_alert_and_leaves_no_copy(self):
+        messages = self.fail(log=f"value {SECRET}\n")
+        self.assertEqual([message["kind"] for message in messages], ["alert"])
+        self.assertNotIn(SECRET, messages[0]["text"])
+        self.assertEqual((self.started, list((self.root / "agent-runs").glob("2*"))), ([], []))
+
+    def test_an_unhealthy_application_is_an_alert_with_its_state(self):
+        for number, options in ((201, {"cases": ("TC-001", "TC-002"), "change": {"TC-002": {"diagnostics": DOWN}}}), (202, {"health": "failed"})):
+            message, = self.fail(number, **options)
+            self.assertEqual(message["kind"], "alert")
+            for text in ("not healthy", "TC-001", "500"):
+                self.assertIn(text, message["text"])
+        self.assertEqual(self.started, [])
+
+    def test_a_failed_run_without_a_failed_test_is_an_alert(self):
+        message, = self.fail(outcome="passed")
+        self.assertEqual(message["kind"], "alert")
+        self.assertIn("no test failed", message["text"].lower())
+
+    def test_known_failures_name_their_findings(self):
+        self.finding("F-001", also=["TC-002"], cases=("TC-001", "TC-002"))
+        # Not collected yet, so only on its bot branch.
+        self.finding("F-002", "bot/finding-f-002", case="TC-003", cases=("TC-003",))
+        self.git("reset", "-q", "--hard", "refs/remotes/origin/main")
+        message, = self.fail(cases=("TC-001", "TC-002", "TC-003"))
+        self.assertEqual(message["kind"], "known")
+        for text in ("TC-001: known, F-001", "TC-002: known, F-001", "TC-003: known, F-002"):
+            self.assertIn(text, message["text"])
+        self.assertEqual(self.started, [])
+
+    def test_another_error_version_or_case_is_new(self):
+        self.finding()
+        self.answers = [proposal(cause("environment")), review()] * 4
+        for number, options in ((201, {"change": {"TC-001": {"errors": [ERROR + "."]}}}), (202, {"version": "v2"}), (203, {"cases": ("TC-002",)}),
+                                (204, {"change": {"TC-001": {"errors": []}}})):  # fmt: skip
+            with self.subTest(number):
+                shutil.rmtree(self.root / "agent-runs", ignore_errors=True)
+                self.watcher = watch.Watcher(self.github)
+                self.watcher.poll()
+                # Another version has no known finding to compare with.
+                if number != 202:
+                    self.answers.insert(0, {"finding": None, "quote": "", "reason": "Different"})
+                self.assertEqual([message["kind"] for message in self.fail(number, **options)], ["analysis"])
+
+    def test_one_new_failure_starts_the_agent_and_shows_the_known_ones(self):
+        self.finding()
+        self.answers = [{"finding": None, "quote": "", "reason": "Different"}, proposal(), review()]
+        message, = self.fail(cases=("TC-001", "TC-002"))
+        self.assertEqual((message["kind"], message["run"], message["finding"]), ("analysis", RUN, "F-002"))
+        for text in ("TC-002", "Product defect, probable", "The wrong sender is shown", "TC-001: known, F-001", "vulnerability", "Next check: Run it on the fixed version"):
+            self.assertIn(text, message["text"])
+        self.assertEqual(self.started, [["--cases", "TC-002", "--finding", "F-002"]])
+        draft, = (self.root / "agent-runs").glob("*/output/F-002/draft")
+        self.assertEqual(message["fingerprint"], watch.fingerprint(draft))
+        self.assertTrue((draft / "finding.md").is_file() and (draft / "bug.md").is_file() and (draft / "evidence" / "logs" / "app.log").is_file())
+        self.assertEqual(sorted(path.name for path in (draft / "evidence").iterdir()), ["cases.json", "logs", "outcomes.json", "run.json", "spec.md", "test-cases.md"])
+        # FR-027: only on this computer.
+        self.assertFalse((self.root / "findings" / "F-002").exists())
+
+    def test_three_failures_start_and_four_ask_first(self):
+        three, four = ("TC-001", "TC-002"), ("TC-001", "TC-002", "TC-003", "TC-004")
+        self.answers = [{"groups": [list(three)]}, proposal(), review(), {"finding": "F-001", "quote": "Error: wrong sender", "reason": "Same"}]
+        message, = self.fail(201, cases=three)
+        self.assertEqual(message["finding"], "F-001")
+        self.assertIn('TC-002: same cause, F-001, "Error: wrong sender"', message["text"])
+        question, = self.fail(202, cases=four, version="v2")
+        self.assertEqual((question["kind"], len(self.started)), ("question", 1))
+        for text in (*four, "6 US dollars"):
+            self.assertIn(text, question["text"])
+
+    # Answers
+
+    def ask(self):
+        question, = self.fail(cases=[f"TC-00{number}" for number in range(1, 5)])
+        # The sample has only two approved cases, so the real files are not needed here.
+        self.replace(start, "add_spec", lambda evidence, case, target=None: None)
+        self.answers = [{"groups": []}, Cancelled("The time limit is reached")]
+        return question
+
+    def test_only_the_answer_to_an_open_question_starts_the_agent(self):
+        question = self.ask()
+        self.assertEqual(self.answer(question, "continue"), [])
+        self.assertEqual(self.answer(question, id="other"), [])
+        (self.root / "agent-runs" / "inbox" / f"{question['id']}.answer.json").write_text("{")
+        self.watcher.poll()
+        self.assertEqual(self.answer({"id": "200-invented"}), [])
+        self.assertEqual(self.started, [])
+        self.answer(question)
+        self.assertEqual(self.started, [["--cases", "TC-001", "TC-002", "TC-003", "TC-004", "--finding", "F-001"]])
+        self.watcher.poll()
+        self.assertEqual(len(self.started), 1)
+        record, = (self.root / "agent-runs").glob("2*/output/run.jsonl")
+        self.assertEqual([json.loads(line)["result"] for line in record.read_text().splitlines()][0], "investigate")
+
+    def test_an_agreement_survives_an_outage_of_github(self):
+        question = self.ask()
+        self.github.error = watch.Unavailable("GitHub did not answer")
+        self.assertEqual(self.answer(question), [])
+        self.github.error = None
+        watch.Watcher(self.github).poll()
+        self.assertEqual(len(self.started), 1)
+
+    def test_a_limit_keeps_the_draft_and_asks_for_the_rest(self):
+        def container(evidence, output, arguments, **more):
+            with unittest.mock.patch.object(group, "RUN_BUDGET_USD", 0.75):
+                self.container(evidence, output, arguments, **more)
+
+        self.replace(start, "run_container", container)
+        self.answers = [{"groups": []}, proposal(cause("environment")), review()]
+        analysis, question = self.fail(cases=("TC-001", "TC-002"))
+        self.assertEqual((analysis["kind"], analysis["finding"], question["kind"]), ("analysis", "F-001", "question"))
+        self.assertIn("TC-002: not analysed", analysis["text"])
+        self.assertIn("limit", question["text"])
+        self.replace(start, "run_container", self.container)
+        self.answers = [{"finding": None, "quote": "", "reason": "Different"}, proposal(cause("environment")), review()]
+        second, = self.answer(question)
+        # Only the test that is left, with the next number.
+        self.assertEqual((second["finding"], self.started[-1]), ("F-002", ["--cases", "TC-002", "--finding", "F-002"]))
+        self.assertIn("TC-001: known, F-001", second["text"])
+
+    def test_a_container_that_does_not_start_leads_to_a_question(self):
+        for number, error in enumerate((OSError("no docker"), subprocess.TimeoutExpired("docker", 1), subprocess.CalledProcessError(1, "docker")), 201):
+            with unittest.mock.patch.object(start, "run_container", side_effect=error):
+                question, = self.fail(number)
+            self.assertEqual(question["kind"], "question")
+            self.assertIn("TC-001", question["text"])
+
+    def test_a_draft_that_fails_the_check_is_not_offered(self):
+        self.answers = [proposal(cause("environment")), review()]
+        with unittest.mock.patch.object(start, "check_finding", return_value=False):
+            question, = self.fail()
+        self.assertEqual(question["kind"], "question")
+        self.assertIn("finding check", question["text"])
+        # Its number stays used, and it explains nothing.
+        self.answers = [proposal(cause("environment")), review()]
+        self.assertEqual(self.fail(201)[0]["finding"], "F-002")
+
+    def test_a_failure_with_the_cause_of_an_old_finding_only_is_known(self):
+        self.finding()
+        self.answers = [{"finding": "F-001", "quote": "Error: wrong sender", "reason": "Same"}]
+        message, = self.fail(cases=("TC-002",))
+        self.assertEqual(message["kind"], "known")
+        self.assertIn("TC-002: same cause, F-001", message["text"])
+
+    # Which runs
+
+    def test_ignores_every_other_run(self):
+        folder = self.evidence()
+        for number, change in enumerate(({"conclusion": "success"}, {"conclusion": "cancelled"}, {"event": "pull_request"}, {"head_branch": "x"},
+                                         {"path": ".github/workflows/rerun.yml"}, {"head_repository": {"full_name": "someone/fork"}}, {"head_repository": None},
+                                         {"status": "in_progress", "conclusion": None}), 201):  # fmt: skip
+            self.github.add(number, folder, head_sha=self.commit, **change)
+        self.watcher.poll()
+        self.assertEqual((self.messages(), self.started), ([], []))
+        # It is handled when it ends.
+        self.github.add(208, head_sha=self.commit)
+        self.watcher.poll()
+        self.assertEqual(len(self.messages()), 1)
+
+    def test_each_run_is_handled_once_also_after_a_restart(self):
+        self.answers = [proposal(cause("environment")), review()]
+        self.assertEqual(len(self.fail()), 1)
+        self.watcher.poll()
+        watch.Watcher(self.github).poll()
+        self.assertEqual((self.messages(), len(self.started)), ([], 1))
+
+    def test_a_run_that_ended_while_the_watcher_was_off_is_handled_later(self):
+        self.github.add(RUN)
+        watch.Watcher(self.github).poll()
+        self.assertEqual([message["run"] for message in self.messages()], [RUN])
+
+    def test_a_stop_during_the_analysis_never_starts_it_again_without_the_owner(self):
+        with unittest.mock.patch.object(start, "run_container", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.fail()
+        watch.Watcher(self.github).poll()
+        message, = self.messages()
+        self.assertEqual((message["kind"], message["run"], self.started), ("question", RUN, []))
+        watch.Watcher(self.github).poll()
+        self.assertEqual(self.messages(), [])
+
+    def test_an_outage_is_tried_again(self):
+        self.github.add(RUN)
+        for error in (watch.Unavailable("no answer"), watch.NotAllowed("HTTP 403")):
+            self.github.error = error
+            self.watcher.poll()
+        self.assertEqual(self.messages(), [])
+        self.github.error = None
+        self.watcher.poll()
+        self.assertEqual(len(self.messages()), 1)
+
+    def test_an_unexpected_error_is_an_alert_and_does_not_stop_the_next_run(self):
+        self.github.add(201, self.evidence(201), head_sha=self.commit)
+        self.github.add(202)
+        with unittest.mock.patch.object(self.watcher, "findings", side_effect=ZeroDivisionError):
+            self.watcher.poll()
+        self.assertEqual([(message["kind"], message["run"]) for message in self.messages()], [("alert", 201), ("alert", 202)])
+
+    def test_the_next_number_is_free_everywhere(self):
+        self.finding("F-002")
+        self.finding("F-004", "bot/finding-f-004")
+        self.git("reset", "-q", "--hard", "refs/remotes/origin/main")
+        self.assertEqual(self.watcher.next_number(self.watcher.findings()), 5)
+        (self.root / "findings" / "F-006").mkdir()
+        self.assertEqual(self.watcher.next_number(self.watcher.findings()), 7)
+        (self.root / "agent-runs" / "x" / "output" / "F-009").mkdir(parents=True)
+        self.assertEqual(self.watcher.next_number(self.watcher.findings()), 10)
+
+    def test_the_owner_may_name_one_old_run(self):
+        self.github.add(OLD, self.evidence(OLD, outcome="passed"), head_sha=self.commit)
+        self.watcher.handle_named(OLD)
+        self.assertEqual([message["run"] for message in self.messages()], [OLD])
+        with self.assertRaisesRegex(start.Refused, "handled already"):
+            self.watcher.handle_named(OLD)
+        self.github.add(300, event="pull_request")
+        with self.assertRaisesRegex(start.Refused, "started by hand"):
+            self.watcher.handle_named(300)
+
+    def test_takes_only_its_two_keys_from_the_settings(self):
+        (self.root / ".env").write_text('SLACK_BOT_TOKEN=x\nGITHUB_APP_ID=12\nGITHUB_APP_PRIVATE_KEY="line 1\nline 2\n"\nAPPROVAL_APP_PRIVATE_KEY="y"\n')
+        self.assertEqual(watch.keys(), ("12", "line 1\nline 2\n"))
+        (self.root / ".env").write_text("GITHUB_APP_ID=\n")
+        with self.assertRaises(start.Refused):
+            watch.keys()
+
+    def test_its_token_may_only_read_test_runs(self):
+        self.assertEqual(watch.TestRuns.rights, {"repositories": ["ai-test-flow-tests"], "permissions": {"actions": "read"}})
+
+
+if __name__ == "__main__":
+    unittest.main()

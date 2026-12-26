@@ -15,8 +15,8 @@ REPOSITORY = start.ROOT
 SECRET = "planted-Value-4711"
 
 
-class StartTest(unittest.TestCase):
-    """The whole way from evidence to a draft, with the real checks and a fake model instead of the container."""
+class Folders(unittest.TestCase):
+    """A small copy of the repository, with the real checks and the approved specs."""
 
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -28,12 +28,12 @@ class StartTest(unittest.TestCase):
             shutil.copyfile(REPOSITORY / file, self.root / file)
         (self.root / ".env").write_text(f"APP_PASSWORD={SECRET}\n")
         self.commit = self.make_tests()
-        self.answers = [proposal(), review()]
-        self.containers = 0
-        for name, value in (("ROOT", self.root), ("run_container", self.container)):
-            patch = mock.patch.object(start, name, value)
-            patch.start()
-            self.addCleanup(patch.stop)
+        self.replace(start, "ROOT", self.root)
+
+    def replace(self, module, name, value):
+        patch = mock.patch.object(module, name, value)
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def make_tests(self) -> str:
         tests = self.root / "ai-test-flow-tests"
@@ -52,6 +52,16 @@ class StartTest(unittest.TestCase):
         (spec / "test-cases.md").write_text(CASES_TABLE.replace("Read the email", "Changed later"))
         git("commit", "-q", "-a", "-m", "later")
         return commit
+
+
+class StartTest(Folders):
+    """The whole way from evidence to a draft, with a fake model instead of the container."""
+
+    def setUp(self):
+        super().setUp()
+        self.answers = [proposal(), review()]
+        self.containers = 0
+        self.replace(start, "run_container", self.container)
 
     def container(self, evidence, output, arguments):
         self.containers += 1
