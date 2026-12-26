@@ -18,7 +18,12 @@ PREVIEW = {
     "commit": "a" * 40,
     "title": "Transcript shows a private note",
     "text": "Steps:\n1. Send the transcript",
-    "context": "Cause: product defect, probable",
+    "context": [{"title": "Cause 1: product defect, probable", "folded": False, "items": [
+        {"text": "The note is not filtered", "quote": "", "name": "", "link": ""},
+        {"text": "", "quote": "Error: note found", "name": "outcomes.json, line 23",
+         "link": f"https://github.com/{OWNER}/ai-test-flow/blob/{'a' * 40}/findings/F-001/evidence/outcomes.json#L23"},
+    ]}],
+    "references": {"AC-1": f"https://github.com/{OWNER}/ai-test-flow/blob/main/findings/F-001/evidence/spec.md?plain=1#L11"},
     "links": {"Finding": f"https://github.com/{OWNER}/ai-test-flow/blob/main/findings/F-001/finding.md"},
 }
 

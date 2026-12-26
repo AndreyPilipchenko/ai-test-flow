@@ -63,7 +63,7 @@ class Presses(unittest.TestCase):
         self.bot.poll()
         self.press("rejected")
         self.assertEqual(self.server.answers[0][1]["state"], "rejected")
-        self.assertIn("Rejected", self.shown())
+        self.assertIn("Rejected. No bug is filed", self.shown())
 
     def test_shows_how_the_approved_run_ended(self):
         for conclusion in ("success", "failure"):

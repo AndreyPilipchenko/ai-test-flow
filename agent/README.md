@@ -17,6 +17,12 @@ A person opens a pull request as the bot, from the agent's clone in `/work/repo`
 node --env-file=.env agent/as-bot.ts open-pr bot/<name> "<title>" <body file> <changed files...>
 ```
 
+A finding draft needs no pull request. This pushes only `findings/F-002/` to `bot/finding-f-002`, where Publish bug finds it. The branch is public, so never push a possible new vulnerability:
+
+```sh
+node --env-file=.env agent/as-bot.ts open-pr --draft F-002
+```
+
 For the test repository, cloned in `/work/tests`, put `--tests` before `open-pr`.
 
 | Boundary | How |

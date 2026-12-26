@@ -41,7 +41,9 @@ const { token, permissions } = await github('POST', `/app/installations/${instal
 console.log(`Bot permissions: ${JSON.stringify(permissions)}`);
 
 // Only the token is passed on, by name, so it never appears on a command line.
-const { GITHUB_APP_PRIVATE_KEY, AZURE_DEVOPS_TOKEN, AZURE_DEVOPS_TOKEN_RESTRICTED, SECRET_KEY_BASE, SEED_USER_PASSWORD, ...rest } = process.env;
+const {
+  GITHUB_APP_PRIVATE_KEY, AZURE_DEVOPS_TOKEN, AZURE_DEVOPS_TOKEN_RESTRICTED, SECRET_KEY_BASE, SEED_USER_PASSWORD,
+  SLACK_APP_TOKEN, SLACK_BOT_TOKEN, APPROVAL_APP_PRIVATE_KEY, ...rest } = process.env;
 try {
   const args = ['compose', '-f', 'agent/compose.yaml', 'exec', '-T', '-e', 'GH_TOKEN', '-e', `REPO=${repository}`, 'agent', ...command];
   process.exitCode = spawnSync('docker', args, { stdio: ['ignore', 'inherit', 'inherit'], env: { ...rest, GH_TOKEN: token } }).status ?? 1;

@@ -1,8 +1,15 @@
 #!/bin/bash
 # Commits named files of the agent's clone and opens a pull request as the bot.
 # A person starts it: node --env-file=.env agent/as-bot.ts [--tests] open-pr <bot/branch> <title> <body file> <file>...
+# A finding draft needs no pull request, only its branch: ... open-pr --draft <F-001>
 set -euo pipefail
 stop() { echo "Stopped: $1" >&2; exit 2; }
+if [ "${1:-}" = --draft ]; then
+  [[ $# = 2 && $2 =~ ^F-[0-9]+$ ]] || stop 'usage: open-pr --draft <F-001>'
+  draft=$2
+  # Publish bug looks for exactly this branch and reads only this folder.
+  set -- "bot/finding-${draft,,}" "Draft of finding $draft" /dev/null "findings/$draft"
+fi
 [ $# -ge 4 ] || stop 'usage: open-pr <bot/branch> <title> <body file> <file>...'
 branch=$1 title=$2 body=$3
 shift 3
@@ -14,7 +21,12 @@ case ${REPO:=ai-test-flow} in
   ai-test-flow-tests) cd "${TESTS_DIR:-/work/tests}" ;;
   *) stop "unknown repository $REPO" ;;
 esac
-for file in "$@"; do [ -f "$file" ] || stop "$file is not a file"; done
+if [ -n "${draft:-}" ]; then
+  [ "$REPO" = ai-test-flow ] || stop 'a finding belongs to ai-test-flow'
+  [ -f "$1/finding.json" ] || stop "$1/finding.json does not exist"
+else
+  for file in "$@"; do [ -f "$file" ] || stop "$file is not a file"; done
+fi
 git diff --cached --quiet || stop 'files are already staged; only the named files may be committed'
 
 repo=AndreyPilipchenko/$REPO
@@ -42,6 +54,7 @@ npm run --silent "$check" > /tmp/tests.txt 2>&1 || { tail -40 /tmp/tests.txt; st
 git -c user.name='ai-test-flow bot' -c user.email='bot@example.test' commit -q -m "$title"
 git show --stat --format='%h %s' HEAD
 remote push -q "https://github.com/$repo.git" "$branch"
+if [ -n "${draft:-}" ]; then echo "Pushed $branch. Start Publish bug for $draft on main"; exit; fi
 
 node -e '
   const [head, title, file] = process.argv.slice(1);
