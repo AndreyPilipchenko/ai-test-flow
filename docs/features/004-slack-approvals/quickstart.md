@@ -105,6 +105,19 @@ In `ai-test-flow`, **Settings → Environments → azure-devops**:
 
 Then start the bot ([approvals/README.md](../../../approvals/README.md)), and rebuild the agent container, which has its own copy of `open-pr`. To go back to GitHub's own button, revert the pull request as well: the new workflow accepts no other approver.
 
+### 9. Environment for spec approvals
+
+Only after `approve-spec.yml` is on `main` of `ai-test-flow-tests`. In that repository, **Settings → Environments → New environment**, name `spec-approval`:
+
+- Deployment protection rules: only the approval bot, no required reviewers and no wait timer
+- **Allow administrators to bypass** switched off
+- Deployment branches: **Selected branches and tags**, with only the branch `main`
+- Environment secrets `SPEC_MERGER_CLIENT_ID` (the Client ID on the app's page, not the App ID) and `SPEC_MERGER_PRIVATE_KEY`
+
+If the key file was deleted, create a new key on the page of the spec merger and delete the old key there. The review rule of step 6 stays as it is.
+
+To ask for an approval: **Actions → Approve spec → Run workflow** on `main`, with the number of the pull request. The bot must be running.
+
 ## Part 2: The trial
 
 A temporary workflow in `ai-test-flow-tests` can be started by hand, by the agent bot, and after a failed run. It waits at `trial` and then prints who approved and with which comment.

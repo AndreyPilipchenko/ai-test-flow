@@ -69,6 +69,6 @@ If any point fails, nothing is written or repeated, and the run says why.
 |---|---|
 | Slack bot token, Slack app token, owner's Slack user ID, channel | `.env` on the owner's computer |
 | App ID and key of the approval bot | `.env` on the owner's computer |
-| App ID and key of the spec merger | Environment `spec-approval` of `ai-test-flow-tests` |
+| Client ID and key of the spec merger | Environment `spec-approval` of `ai-test-flow-tests` |
 | Nothing | Environment `rerun` of `ai-test-flow-tests` |
 | Azure DevOps key | Environment `azure-devops`, unchanged |
