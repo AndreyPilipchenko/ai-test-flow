@@ -50,7 +50,9 @@ The bot calculates the fingerprint of the file it showed. It answers GitHub with
 Approved in Slack by <GitHub name of the owner>. Fingerprint: <64 characters>
 ```
 
-For `rerun`, the button Rerun answers `approved`. There is no reject button; an unanswered step ends after 30 days.
+A `rerun` gets no message of its own. The watcher's message about the failed run shows its title, text, commit and fingerprint and offers the button Rerun, see [local-messages.md](./local-messages.md). So its `source` is the number of that run, and its `context` and `links` are empty.
+
+The button Rerun answers `approved`. There is no reject button; an unanswered step ends after 30 days.
 
 Request changes answers `rejected` with the same comment. The note is not sent to GitHub.
 

@@ -14,10 +14,12 @@ from slack_sdk.errors import SlackClientError
 
 import messages
 import texts
-from github import REPOSITORIES, GitHub, Refused, Unavailable, retest_run, run_link
-from inbox import Inbox
+from github import REPOSITORIES, GitHub, Refused, Request, Unavailable, retest_run, run_link
+from inbox import RERUN_KINDS, Inbox, Message
 
 SECONDS_BETWEEN_POLLS = 15
+# GitHub needs a moment after a failed run until its rerun waits.
+SECONDS_FOR_RERUN = 120
 log = logging.getLogger("approvals")
 # SlackClientError is an answer that says no; OSError is no connection.
 SLACK_ERRORS = (SlackClientError, OSError)
@@ -41,6 +43,9 @@ class Bot:
         self.pressed: set[tuple[str, int]] = set()
         # shortcut: lost at a restart, then only GitHub shows how an approved run ended
         self.following: dict[tuple[str, int], str] = {}
+        # Reruns have no message of their own. The watcher's message about the failed run offers them.
+        self.waiting: list[tuple[str, int]] = []
+        self.reruns: dict[tuple[str, int], Request] = {}
 
     def post(self, text: str, **more) -> dict:
         return self.slack.chat_postMessage(channel=self.channel, text=text, unfurl_links=False, unfurl_media=False, **more)
@@ -49,14 +54,16 @@ class Bot:
         """Shows each new request once and reports finished ones. The next poll tries again what failed."""
         with self.lock:
             try:
-                for step in self.github.waiting():
+                self.waiting = self.github.waiting()
+                for step in self.waiting:
                     if step not in self.shown and step not in self.answered:
                         self.show(*step)
                         self.shown.add(step)
                 for step, message in list(self.following.items()):
                     if ended := self.github.result(*step):
                         link = run_link(self.github.owner, *step)
-                        self.post(texts.ENDED.format(result=ended, link=link), thread_ts=message)
+                        text = texts.ENDED if step not in self.reruns else texts.RERUN_PASSED if ended == "success" else texts.RERUN_ENDED
+                        self.post(text.format(result=ended, link=link), thread_ts=message)
                         del self.following[step]
             except (Refused, Unavailable) as error:
                 log.warning("%s", error)
@@ -65,8 +72,7 @@ class Bot:
             # On its own, so that neither side waits for the other's errors.
             try:
                 for path in self.inbox.new():
-                    if path.name not in self.shown_files:
-                        self.show_local(path)
+                    if path.name not in self.shown_files and self.show_local(path):
                         self.shown_files.add(path.name)
                         self.inbox.mark_shown(path)
             except (Refused, Unavailable) as error:
@@ -74,25 +80,37 @@ class Bot:
             except SLACK_ERRORS as error:
                 log.warning("A message of the watcher was not shown or marked: %s", type(error).__name__)
 
-    def show_local(self, path: Path) -> None:
-        """A message of the watcher, or only the name of a file that does not fit."""
+    def rerun_of(self, message: Message) -> Request | None:
+        """The step that waits to repeat the failed run of this message."""
+        if message.kind not in RERUN_KINDS:
+            return None
+        return next((request for step, request in self.reruns.items()
+                     if step in self.waiting and step not in self.answered and int(request.preview["source"]) == message.run), None)  # fmt: skip
+
+    def show_local(self, path: Path) -> bool:
+        """A message of the watcher, or only the name of a file that does not fit. False if it still waits for its rerun."""
         # Makes sure that the owner's name for the links is known.
         self.github.installation_token()
         try:
             message = self.inbox.load(path)
-            for blocks in messages.local(message, run_link(self.github.owner, REPOSITORIES[1], message.run), self.secrets):
+            rerun = self.rerun_of(message)
+            # An analysis takes longer than that anyway.
+            if not rerun and message.kind in ("alert", "question") and time.time() - path.stat().st_mtime < SECONDS_FOR_RERUN:
+                return False
+            for blocks in messages.local(message, run_link(self.github.owner, REPOSITORIES[1], message.run), self.secrets, rerun):
                 title = texts.LOCAL_TITLES[message.kind].format(run=message.run, finding=message.finding)
                 if message.kind == "stats":
                     self.slack.chat_postEphemeral(channel=self.channel, user=self.owner_id, text=title, blocks=blocks)
                 else:
                     self.post(title, blocks=blocks)
-            return
+            return True
         except Refused as error:
             reason = str(error)
         except SLACK_ERRORS as error:
             log.warning("Slack did not take a message of the watcher: %s", type(error).__name__)
             reason = texts.SLACK_REFUSED_LOCAL
         self.post(texts.CANNOT_SHOW, blocks=[messages.header(texts.CANNOT_SHOW), *messages.plain(f"{path.name[:200]}\n{reason}")])
+        return True
 
     def answer(self, body: dict, reply: Callable[[str], object]) -> None:
         """Stores an answer for the watcher. It approves nothing."""
@@ -137,6 +155,9 @@ class Bot:
     def show(self, repository: str, run: int) -> None:
         try:
             request = self.github.load(repository, run)
+            if request.preview["kind"] == messages.RERUN:
+                self.reruns[repository, run] = request
+                return
             for blocks in messages.approval(request, self.secrets):
                 self.post(messages.heading(request), blocks=blocks)
             return
@@ -148,12 +169,12 @@ class Bot:
         self.post(texts.CANNOT_APPROVE, blocks=messages.warning(repository, self.github.owner, run, reason))
 
     def press(self, body: dict, reply: Callable[[str], object]) -> None:
-        """Handles Approve and Reject. The reply is visible only to the person who pressed."""
+        """Handles Approve, Reject and Rerun. The reply is visible only to the person who pressed."""
         if body["user"]["id"] != self.owner_id:
             reply(texts.ONLY_OWNER)
             return
         action, message = body["actions"][0], body["message"]
-        state = action["action_id"]
+        name = action["action_id"]
         repository, run, fingerprint = action["value"].split("/")
         step = (repository, int(run))
         with self.marking:
@@ -162,12 +183,13 @@ class Bot:
                 return
             self.pressed.add(step)
         try:
-            self.close(message, texts.PRESSED.format(button=texts.BUTTONS[state]))
-            self.send(step, state, fingerprint, message, reply)
+            self.close(message, texts.PRESSED.format(button=texts.BUTTONS[name]), name)
+            self.send(step, name, fingerprint, message, reply)
         finally:
             self.pressed.discard(step)
 
-    def send(self, step: tuple[str, int], state: str, fingerprint: str, message: dict, reply: Callable[[str], object]) -> None:
+    def send(self, step: tuple[str, int], name: str, fingerprint: str, message: dict, reply: Callable[[str], object]) -> None:
+        refused = texts.NOT_REPEATED if name == messages.RERUN else texts.NOT_APPROVED
         with self.lock:
             try:
                 request = self.github.load(*step)
@@ -178,21 +200,23 @@ class Bot:
                 reply(texts.NOTHING_SENT.format(reason=error))
                 return
             except Refused as error:
-                self.close(message, texts.NOT_APPROVED.format(reason=error))
+                self.close(message, refused.format(reason=error), name)
                 return
             try:
-                self.github.answer(request, state)
+                self.github.answer(request, "rejected" if name == "rejected" else "approved")
             except Unavailable as error:
                 self.update(message, message["blocks"], texts.WAITING)
                 reply(texts.UNKNOWN_RESULT.format(reason=error, link=run_link(request.owner, *step)))
                 return
             except Refused as error:
-                self.close(message, texts.NOT_APPROVED.format(reason=error))
+                self.close(message, refused.format(reason=error), name)
                 return
             self.answered.add(step)
-            if state == "approved":
+            if name == messages.RERUN:
+                self.reruns[step] = request
+            if name != "rejected":
                 self.following[step] = message["ts"]
-                self.close(message, texts.APPROVED)
+                self.close(message, texts.RERUN_APPROVED if name == messages.RERUN else texts.APPROVED, name)
             else:
                 self.close(message, texts.REJECTED.format(result=texts.REJECT[request.preview["kind"]]))
 
@@ -226,12 +250,14 @@ class Bot:
                     reply(texts.STORE_FAILED)
                     return
                 if stored:
-                    self.update(message, messages.investigating(message["blocks"]), texts.INVESTIGATING)
+                    self.update(message, messages.without(message["blocks"], messages.INVESTIGATE, texts.INVESTIGATING), texts.INVESTIGATING)
                 else:
                     reply(texts.INVESTIGATED)
 
-    def close(self, message: dict, outcome: str) -> None:
-        self.update(message, messages.decided(message["blocks"], outcome), outcome)
+    def close(self, message: dict, outcome: str, name: str = "") -> None:
+        """Shows the outcome in place of the buttons. Rerun leaves the watcher's buttons, which ask something else."""
+        blocks = messages.without(message["blocks"], name, outcome) if name == messages.RERUN else messages.decided(message["blocks"], outcome)
+        self.update(message, blocks, outcome)
 
     def update(self, message: dict, blocks: list[dict], text: str) -> None:
         """Only changes what is shown, so a failure must not stop the answer."""
@@ -274,6 +300,7 @@ def main() -> None:
         app.action(name)(handle_local)
     app.action("approved")(handle)
     app.action("rejected")(handle)
+    app.action(messages.RERUN)(handle)
     SocketModeHandler(app, env["SLACK_APP_TOKEN"]).connect()
     log.info("Connected to Slack")
     while True:

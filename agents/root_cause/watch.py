@@ -262,8 +262,8 @@ class Watcher:
         print(f"{datetime.now():%Y-%m-%d %H:%M} Run {run}: {kind}. {text.splitlines()[0]}", flush=True)
         return id
 
-    def ask(self, run: int, text: str) -> None:
-        self.state["questions"][self.send("question", run, f"{text}\n\nInvestigate starts the agent. It costs at most {HIGHEST_COST}.")] = run
+    def ask(self, run: int, text: str, kind: str = "question") -> None:
+        self.state["questions"][self.send(kind, run, f"{text}\n\nInvestigate starts the agent. It costs at most {HIGHEST_COST}.")] = run
 
     def answer_to(self, id: str) -> dict:
         """The owner's answer to a message, or nothing."""
@@ -498,7 +498,7 @@ class Watcher:
         for draft in drafts:
             self.offer(number, draft, head, overview)
         if any(test["result"] == "not analysed" for test in tests.values()):
-            self.ask(number, f"{head}: some tests were not analysed.\n{overview}")
+            self.ask(number, f"{head}: some tests were not analysed.\n{overview}", "remaining" if drafts else "question")
         elif not drafts:
             self.send("known", number, f"{head}: every failure is known.\n{overview}")
 

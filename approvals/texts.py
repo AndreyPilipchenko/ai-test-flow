@@ -7,7 +7,8 @@ TITLES = {
     "merge-spec": "Merge a change of specs or test cases",
 }
 TITLE_NAMES = {"file-bug": "Title of the bug", "close-bug": "What happens", "create-task": "Title of the task", "merge-spec": "Pull request"}
-TEXT_NAMES = {"file-bug": "Exact text of the bug", "close-bug": "Exact closing note", "create-task": "Exact text of the task", "merge-spec": "Exact change"}
+TEXT_NAMES = {"file-bug": "Exact text of the bug", "close-bug": "Exact closing note", "create-task": "Exact text of the task", "merge-spec": "Exact change",
+              "rerun": "What Rerun repeats"}
 # What each button does. The second text is shown again after a rejection.
 APPROVE = {
     "file-bug": "accepts the finding and files exactly this bug in Azure DevOps.",
@@ -24,6 +25,7 @@ REJECT = {
 BUTTONS = {
     "approved": "Approve", "rejected": "Reject",
     "investigate": "Investigate", "investigate-retest": "Investigate", "continue": "Continue", "keep-private": "Keep private",
+    "rerun": "Rerun",
 }
 
 # Requests on GitHub
@@ -83,6 +85,7 @@ LOCAL_TITLES = {
     "alert": "A test run failed, and no analysis was started",
     "known": "A test run failed only with known failures",
     "question": "A test run failed. Start the analysis?",
+    "remaining": "Some tests were not analysed. Continue the analysis?",
     "analysis": "Finished analysis: {finding}",
     "notice": "Result of your answer",
     "stats": "How the agent worked",
@@ -91,8 +94,14 @@ LOCAL_BUTTONS = {
     "investigate": "starts the root cause agent for the new failures of this run. It uses AI, up to the cost named above. Without a press, nothing starts.",
     "continue": "publishes exactly this draft on a public branch. A bug or task still needs your Approve on its exact text.",
     "keep-private": "publishes nothing. The draft stays on your computer. Use it for a possible new vulnerability.",
+    "rerun": "runs the same tests once more, with the same version and commit, to see whether the failure is stable. "
+             "The failed run and its finding stay as they are. A rerun cannot close a bug.",
 }
 RUN_LINK = "Test run on GitHub"
+RERUN_APPROVED = "You pressed Rerun. The same tests run again on GitHub. The result follows in the thread."
+NOT_REPEATED = "Nothing was repeated. {reason}."
+RERUN_PASSED = "The rerun passed, so the behaviour is intermittent. The failed run, its evidence and its finding are unchanged. Details: {link}"
+RERUN_ENDED = "The rerun ended with: {result}. Either a test failed again, or the workflow stopped before the tests. Details: {link}"
 STORED = "You pressed {button}. Your answer is stored and waits for the watcher. If the watcher is not running, start it."
 NOT_STORED = "Nothing was stored. {reason}."
 STORE_FAILED = "Your answer was not stored, because its file could not be written. Press again later."

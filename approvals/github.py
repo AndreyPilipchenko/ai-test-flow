@@ -21,6 +21,7 @@ REPOSITORIES = ["ai-test-flow", "ai-test-flow-tests"]
 KNOWN = {
     ("ai-test-flow", ".github/workflows/publish.yml", "azure-devops"): {"file-bug", "close-bug", "create-task"},
     ("ai-test-flow-tests", ".github/workflows/approve-spec.yml", "spec-approval"): {"merge-spec"},
+    ("ai-test-flow-tests", ".github/workflows/rerun.yml", "rerun"): {"rerun"},
 }
 AGENT_MAY_ASK = {"file-bug", "create-task"}
 FIELDS = {"kind", "source", "commit", "title", "text", "context", "references", "links", "investigate"}
@@ -105,6 +106,8 @@ def parse(data: bytes, owner: str) -> dict:
         and all(re.fullmatch(r"(AC|TC|SPEC|F)-\d+", name, re.ASCII) and good_link(name, link) for name, link in preview["references"].items())
         and isinstance(preview["context"], list) and all(map(good_section, preview["context"]))
         and isinstance(preview["investigate"], list) and all(isinstance(case, str) and re.fullmatch(r"TC-\d+", case, re.ASCII) for case in preview["investigate"])
+        # The bot adds the link to the failed run itself, and shows no more than the text.
+        and (preview["kind"] != "rerun" or (preview["source"].isdigit() and not preview["context"] and not links))
         and (not preview["investigate"] or (preview["kind"] == "close-bug" and retest_run(preview)))
     )
     if not valid:
@@ -199,7 +202,8 @@ class GitHub:
             raise Refused(texts.WRONG_KIND)
         # The second name differs when someone else started the run again.
         starters = {run["actor"]["login"], run["triggering_actor"]["login"]}
-        by_owner = starters == {self.owner} and run["event"] == "workflow_dispatch"
+        # GitHub starts a rerun in the name of the person who started the failed run.
+        by_owner = starters == {self.owner} and run["event"] == ("workflow_run" if preview["kind"] == "rerun" else "workflow_dispatch")
         by_agent = starters == {AGENT_BOT} and run["event"] == "repository_dispatch" and preview["kind"] in AGENT_MAY_ASK
         if not by_owner and not by_agent:
             raise Refused(texts.WRONG_STARTER.format(starters=' and '.join(sorted(starters)), event=run['event']))

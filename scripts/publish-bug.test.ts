@@ -537,6 +537,7 @@ for (const [name, change, reason] of [
 
 for (const [name, change, reason] of [
   ['no retest run', () => setEnv({ RETEST_RUN: '' }), /RETEST_RUN/],
+  ['a rerun as retest', () => edit(`${testRepo}/actions/runs/200`, { event: 'workflow_run', path: '.github/workflows/rerun.yml' }), /rerun/],
   ['a failed retest', () => (artifacts['200'] = evidence('200', 'v1.0.1', 'failed')), /did not pass/],
   ['a retest in which the case was outdated', () => (artifacts['200']!['cases.json'] = '[{"id":"TC-001","status":"outdated","fingerprint":"1a2b3c4d"}]'), /TC-001 was outdated/],
   ['a retest whose evidence lists other cases', () => (artifacts['200']!['cases.json'] = '[]'), /does not say/],

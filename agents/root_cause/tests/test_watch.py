@@ -274,7 +274,7 @@ class WatchTest(Folders):
         self.replace(start, "run_container", container)
         self.answers = [{"groups": []}, proposal(cause("environment")), review()]
         analysis, question = self.fail(cases=("TC-001", "TC-002"))
-        self.assertEqual((analysis["kind"], analysis["finding"], question["kind"]), ("analysis", "F-001", "question"))
+        self.assertEqual((analysis["kind"], analysis["finding"], question["kind"]), ("analysis", "F-001", "remaining"))
         self.assertIn("TC-002: not analysed", analysis["text"])
         self.assertIn("limit", question["text"])
         self.replace(start, "run_container", self.container)
