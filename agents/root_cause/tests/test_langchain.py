@@ -11,9 +11,9 @@ from langchain import chat_models
 
 import settings
 from root_cause import graph, group, stats
-from root_cause.connections import Claude, LangChain, connect
+from connections import Claude, LangChain, connect
 from root_cause.group import Overview, SameCause
-from root_cause.model import Cancelled, Model, WrongAnswer
+from model import Cancelled, Model, WrongAnswer
 from root_cause.rewrite import NewText
 from root_cause.rules import Proposal, Review
 from root_cause.tests.openai_server import KEY, USAGE, OpenAIServer, answered, message, schema_problems, text

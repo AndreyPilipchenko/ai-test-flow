@@ -7,8 +7,8 @@ import unittest
 from pydantic import BaseModel, ConfigDict
 
 import settings
-from root_cause.connections import Claude
-from root_cause.model import Cancelled, Model, WrongAnswer
+from connections import Claude
+from model import Cancelled, Model, WrongAnswer
 from root_cause.tests.samples import CONFIG_FILE
 
 CONFIG = settings.load("root-cause", CONFIG_FILE)

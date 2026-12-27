@@ -1,6 +1,6 @@
 # Contract: connection to a provider
 
-Only `agents/root_cause/connections.py` knows how a provider is called. This replaces the first lines of [model-call.md](../../002-root-cause-agent/contracts/model-call.md); what it says about evidence stays.
+Only `agents/connections.py` knows how a provider is called. This replaces the first lines of [model-call.md](../../002-root-cause-agent/contracts/model-call.md); what it says about evidence stays.
 
 ## Every connection
 

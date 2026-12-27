@@ -1,15 +1,26 @@
 import io
+import json
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
-from knowledge import ask, sources
+import settings
+from connections import Cancelled
+from knowledge import answer, ask, sources
 from knowledge.tests.samples import SECRET, repositories
+from knowledge.tests.test_answer import Fake, reply
+from root_cause import start
+from root_cause.tests.samples import CONFIG_FILE
+
+GUESS = {"text": "The colour of the lanterns was a decision."}
+FOUND = reply({"text": "Blue ones.", "sources": [{"passage": 1, "quote": "We chose blue lanterns."}]})
 
 
-class AskTest(unittest.TestCase):
+class Commands(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(temporary.cleanup)
@@ -27,6 +38,8 @@ class AskTest(unittest.TestCase):
             code = ask.main(list(arguments))
         return code, output.getvalue()
 
+
+class AskTest(Commands):
     def test_update_then_search(self):
         code, text = self.run_command("update")
         self.assertEqual(code, 0)
@@ -64,6 +77,115 @@ class AskTest(unittest.TestCase):
             text = self.run_command("update")[1]
         self.assertIn("A real secret was masked here. Replace it, because others may have seen it:", text)
         self.assertIn("line 1", text)
+
+
+class QuestionTest(Commands):
+    """The whole way of a question, with a fake model instead of the container."""
+
+    def setUp(self):
+        super().setUp()
+        self.answers, self.containers = [GUESS, FOUND], []
+        for patch in (mock.patch.object(start, "ROOT", self.root), mock.patch.object(settings, "FILE", CONFIG_FILE), mock.patch.object(start, "run_container", self.container)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.run_command("update")
+
+    def container(self, evidence, output, arguments, module, agent):
+        self.containers.append((module, agent, sorted(path.name for path in evidence.iterdir())))
+        answer.main([*arguments, "--evidence", str(evidence), "--output", str(output)], Fake(*self.answers))
+
+    def ask(self, *words):
+        return self.run_command("ask", *(words or ("Which", "lanterns?")))
+
+    def folders(self):
+        return sorted((self.root / "agent-runs" / "knowledge" / "questions").glob("*"))
+
+    def earlier(self, day=None, cost: float | None = 0.4, end=True, asked=True):
+        """The record of an earlier question."""
+        folder = start.new_folder("knowledge/questions")
+        (folder / "output").mkdir()
+        (folder / "question.json").write_text(json.dumps({"question": "x", "asked": (day or datetime.now()).astimezone().isoformat()}))
+        if asked:
+            (folder / "output" / "1-guess-request.txt").write_text("x")
+            lines = [{"step": "guess", "result": "answered", "seconds": 1, "costUsd": cost}, *([{"step": "end", "result": "answered"}] if end else [])]
+            (folder / "output" / "run.jsonl").write_text("\n".join(json.dumps(line) for line in lines))
+
+    def test_shows_statement_quote_source_date_and_cost(self):
+        code, text = self.ask()
+        self.assertEqual(code, 0, text)
+        for wanted in ("Which lanterns?", "Blue ones.", '"We chose blue lanterns."', "0001: Colour (decision, 2026-12-20)", "https://github.com/someone/ai-test-flow/blob/",
+                       f"Knowledge base of {datetime.now():%Y-%m-%d}", "Cost: $0.50"):  # fmt: skip
+            self.assertIn(wanted, text)
+        self.assertEqual(self.containers, [("knowledge.answer", "knowledge", ["config.toml", "question.json", "search.db"])])
+
+    def test_keeps_a_record_without_a_copy_of_the_search_file(self):
+        self.ask()
+        folder, = self.folders()
+        self.assertEqual(sorted(path.name for path in folder.iterdir()), ["output", "question.json"])
+        self.assertEqual(json.loads((folder / "question.json").read_text(encoding="utf-8"))["question"], "Which lanterns?")
+        self.assertTrue((folder / "output" / "result.json").is_file())
+
+    def test_not_found_names_the_closest_places(self):
+        self.answers = [GUESS, reply(missing="Nobody wrote it down.")]
+        code, text = self.ask()
+        self.assertEqual(code, 0)
+        for wanted in ("Not found. Nobody wrote it down.", "Closest places", "0001: Colour"):
+            self.assertIn(wanted, text)
+
+    def test_says_that_something_was_left_out(self):
+        wrong = {"text": "Red ones.", "sources": [{"passage": 1, "quote": "We chose red lanterns."}]}
+        self.answers = [GUESS, reply(FOUND["statements"][0], wrong), reply(FOUND["statements"][0], wrong)]
+        text = self.ask()[1]
+        self.assertIn("1 statement was left out, because its source could not be proven", text)
+        self.assertNotIn("Red ones.", text)
+
+    def test_a_secret_is_refused_before_it_is_stored(self):
+        with mock.patch.object(sources, "mask", side_effect=lambda texts: [text.replace(SECRET, "[REDACTED]") for text in texts]):
+            code, text = self.ask("Is", SECRET, "right?")
+        self.assertEqual((code, self.folders(), self.containers), (2, [], []))
+        self.assertNotIn(SECRET, text)
+
+    def test_a_secret_in_the_answer_is_not_shown(self):
+        with mock.patch.object(sources, "mask", side_effect=lambda texts: [text.replace("Blue", "[REDACTED]") for text in texts]):
+            code, text = self.ask()
+        self.assertEqual(code, 2)
+        self.assertNotIn("Blue ones", text)
+
+    def test_refuses_before_any_cost(self):
+        self.assertEqual(self.ask("x" * 1_001)[0], 2)
+        self.assertEqual(self.ask(" ")[0], 2)
+        ask.FILE.unlink()
+        code, text = self.ask()
+        self.assertEqual((code, self.folders(), self.containers), (2, [], []))
+        self.assertIn("Run update first", text)
+
+    def test_the_limit_of_a_day(self):
+        for _ in range(6):
+            self.earlier(datetime.now() - timedelta(days=1), cost=0.5)
+            self.earlier(asked=False)
+        for _ in range(6):
+            self.earlier(cost=0.4)
+        # 2.40 are used, so one more question of at most 0.50 fits.
+        self.assertEqual(self.ask()[0], 0)
+        code, text = self.ask()
+        self.assertEqual((code, len(self.containers)), (2, 1))
+        self.assertIn("limit of today", text)
+
+    def test_an_unknown_cost_counts_as_the_whole_limit(self):
+        for _ in range(3):
+            self.earlier(cost=None)
+            self.earlier(cost=0.1, end=False)
+        self.assertEqual((self.ask()[0], self.containers), (2, []))
+
+    def test_no_result(self):
+        for problem, words in ((subprocess.TimeoutExpired("docker", 1), "time limit"), (OSError("no docker"), "did not start"), (KeyboardInterrupt(), "Stopped")):
+            with mock.patch.object(start, "run_container", side_effect=problem):
+                code, text = self.ask()
+            self.assertEqual(code, 1)
+            self.assertIn(words, text)
+        self.assertEqual([path for path in self.root.glob("agent-runs/knowledge/questions/*/evidence")], [])
+        self.answers = [Cancelled("The cost limit is reached")]
+        self.assertIn("The cost limit is reached", self.ask()[1])
 
 
 if __name__ == "__main__":

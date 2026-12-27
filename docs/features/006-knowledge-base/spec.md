@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-28
 
-**Status**: Approved by the owner on 2026-12-28. Changed the same day at the owner's request: what a real secret is (FR-024), and 50 questions instead of 40 (FR-019 to FR-021, SC-001, SC-002)
+**Status**: Approved by the owner on 2026-12-28. Changed the same day at the owner's request: what a real secret is (FR-024), and 50 questions instead of 40 (FR-019 to FR-021, SC-001, SC-002). After [research](./research.md), also approved that day: a made-up answer helps the search (FR-025), and the target for search counts the passages that the model gets (FR-019, SC-001)
 
 **Input**: "Knowledge base and project context. Add integration with Slack, this project's documentation and the test documentation to the knowledge base, collect metrics, research RAG validation."
 
@@ -142,6 +142,7 @@ Not a secret: the name of an entry (`SLACK_BOT_TOKEN`), a word like "password", 
 
 - **FR-008**: Search MUST work without AI and without cost.
 - **FR-009**: An answer MUST use only the passages that search found. Each statement MUST name its source and a quote. Code MUST check that the source was among these passages and that the quote stands there word for word. A statement that fails is sent back once, then left out.
+- **FR-025**: Before the search for an answer, the model MUST write a short made-up answer, whose words are searched together with the question. It MUST NOT be shown, count as a source or reach the step that answers. If it is missing, the question alone is searched.
 - **FR-010**: If no statement is left, the answer MUST be "not found". The model's own knowledge MUST NOT fill the gap.
 - **FR-011**: The model MUST get text only and no tools. It MUST run in the existing isolated way, with provider, model and limits from its own section in the one configuration file (FR-025 of [spec 005](../005-model-configuration/spec.md)).
 - **FR-012**: The limits MUST be: 0.50 US dollars and 2 minutes for one question, and 3 US dollars for one day. At a limit, the owner gets a message and nothing more is spent.
@@ -161,7 +162,7 @@ Not a secret: the name of an entry (`SLACK_BOT_TOKEN`), a word like "password", 
 
 | Question | Measure | Who judges |
 |---|---|---|
-| Is the right source found? | Share of the 40 with a right source in the first five passages, and its average rank | Code |
+| Is the right source found? | Share of the 40 with a right source among the passages that the model gets. Also, for word search with the question alone: share in the first five, and average rank | Code |
 | Does it admit what it does not know? | Share of the 10 answered with "not found" or a sourced correction, and share of the 40 wrongly answered with "not found" | Code; the owner judges corrections |
 | Are the sources real? | Share of shown statements whose source and quote exist | Code |
 | Does the source support the statement? | Share of the statements in 20 answers | The owner |
@@ -171,7 +172,7 @@ Not a secret: the name of an entry (`SLACK_BOT_TOKEN`), a word like "password", 
 - **FR-020**: Thirteen of the 50 questions MUST be held back while search and prompts are improved, and used only for the final report.
 - **FR-021**: Word search MUST be built first. Meaning search is added only if, on the same 40 questions, it finds the right source for at least 4 more of them, alone or together with word search. The decision and its numbers are recorded.
 - **FR-022**: A judgement by AI MAY be shown as an extra number, marked as such, and only together with how often it agreed with the owner. It MUST NOT decide whether a target is met.
-- **FR-023**: The validation of search MUST be free and run with every pull request of this repository that changes sources, search or questions. Questions about the help center are left out there, because its text stays on the owner's computer, and the report says so. The validation of answers costs money, so the owner starts it.
+- **FR-023**: The validation of word search with the question alone MUST be free and run with every pull request of this repository that changes sources, search or questions. Questions about the help center are left out there, because its text stays on the owner's computer, and the report says so. The validation of answers costs money, so the owner starts it.
 
 ### Key Entities
 
@@ -185,7 +186,7 @@ Not a secret: the name of an entry (`SLACK_BOT_TOKEN`), a word like "password", 
 
 ### Measurable Outcomes
 
-- **SC-001**: For at least 36 of the 40 questions, a right source is among the first five passages.
+- **SC-001**: For at least 36 of the 40 questions, a right source is among the passages that the model gets. How many of them have it among the first five of word search is reported too, without a target.
 - **SC-002**: At least 9 of the 10 questions without an answer get "not found" or a sourced correction, and at most 4 of the 40 others get "not found".
 - **SC-003**: Every source and quote that is shown exists. A planted wrong source and a planted wrong quote are both caught.
 - **SC-004**: In the 20 answers that the owner judges, at least 95 of 100 statements are supported by their source, and at least 18 answers are right.

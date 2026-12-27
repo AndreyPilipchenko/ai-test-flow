@@ -50,6 +50,11 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual((config.failures_without_question, config.new_versions), (3, 3))
         self.assertEqual((config.price, config.connection, config.cost_from), (None, None, "reported"))
 
+    def test_reads_the_values_of_the_knowledge_base(self):
+        config = load("knowledge", SAMPLE)
+        self.assertEqual((config.rounds, config.minutes, config.usd_per_question, config.usd_per_day, config.passages), (2, 2, 0.5, 3.0, 30))
+        self.refused(self.changed("passages = 30", "passages = 0"), "[knowledge]", "passages")
+
     def test_a_change_for_one_agent_changes_no_other(self):
         text = self.changed('model = "claude-opus-5-6"\nthinking = "default"', 'model = "claude-sonnet-5-6"\nthinking = "high"')
         self.assertEqual((self.load(text).model, self.load(text).thinking), ("claude-sonnet-5-6", "high"))

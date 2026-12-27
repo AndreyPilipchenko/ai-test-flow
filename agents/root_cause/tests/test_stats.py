@@ -5,7 +5,7 @@ from pathlib import Path
 
 from root_cause import group, stats
 from root_cause.graph import main
-from root_cause.model import Cancelled, WrongAnswer
+from model import Cancelled, WrongAnswer
 from root_cause.tests.samples import write_json, write_run, write_spec
 from root_cause.tests.test_graph import AGAINST, CASE, INVENTED, FakeModel, cause, proposal, review
 

@@ -14,7 +14,7 @@ import settings
 from root_cause.draft import RunRecord, add_case, write_draft
 from root_cause.evidence import Evidence
 from root_cause.graph import AGENT, analyse, ask_model, recorded, request
-from root_cause.model import Cancelled, Model, WrongAnswer
+from model import Cancelled, Model, WrongAnswer
 from root_cause.rules import Overview, SameCause, not_allowed
 
 LONGEST_FAILURE = 5_000

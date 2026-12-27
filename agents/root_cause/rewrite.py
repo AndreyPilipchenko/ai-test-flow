@@ -12,7 +12,7 @@ from pathlib import Path
 import settings
 from root_cause.draft import RunRecord
 from root_cause.graph import ask_model, make_model, read_hint, recorded, request
-from root_cause.model import Cancelled, Model, WrongAnswer
+from model import Cancelled, Model, WrongAnswer
 from root_cause.rules import Answer
 
 # The parts that draft.py writes. The first group holds facts of the finding, the second one only explains.

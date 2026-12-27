@@ -1,4 +1,4 @@
-# Container for one run of the root cause agent. start.py starts it, together with compose.claude-code.yaml or compose.key.yaml.
+# Container for one run of the root cause agent or the knowledge base. start.py starts it, together with compose.claude-code.yaml or compose.key.yaml.
 name: ai-test-flow-root-cause
 
 services:

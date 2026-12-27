@@ -7,7 +7,7 @@ from unittest import mock
 import settings
 from root_cause import graph
 from root_cause.graph import main
-from root_cause.model import Cancelled, WrongAnswer
+from model import Cancelled, WrongAnswer
 from root_cause.tests.samples import CASE, CONFIG_FILE, DOWN, write_config, write_run, write_spec
 
 GOOD = {"file": "logs/app.log", "quote": "PG::ConnectionBad", "supports": True}

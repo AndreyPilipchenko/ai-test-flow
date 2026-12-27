@@ -10,13 +10,12 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 import settings
-from root_cause.draft import RunRecord, write_draft
+from root_cause.draft import PROMPTS, RunRecord, write_draft
 from root_cause.evidence import NOTHING, Evidence, Refused
-from root_cause.model import Cancelled, Model, WrongAnswer
+from model import Cancelled, Model, WrongAnswer
 from root_cause.rules import Proposal, Review, check_cause, check_quotes, is_intermittent, prove
 
 AGENT = "root-cause"
-PROMPTS = Path(__file__).parent / "prompts"
 PLAIN = "Here is the evidence of a failed automated test. What caused the failure?"
 
 
@@ -38,9 +37,9 @@ def make_model(folder: Path) -> Model:
     return Model(config, config.usd_per_analysis, config.minutes * 60)
 
 
-def request(evidence_text: str, *parts: str) -> str:
+def request(evidence_text: str, *parts: str, mark: str = "") -> str:
     # Random, so that no text in the evidence can pretend to end it.
-    mark = f"=== EVIDENCE {secrets.token_hex(8)} ==="
+    mark = f"=== EVIDENCE {mark or secrets.token_hex(8)} ==="
     return "\n\n".join([f"{mark}\n{evidence_text}\n{mark}", *(part for part in parts if part)])
 
 
@@ -55,7 +54,7 @@ def read_hint(folder: Path) -> str:
 
 def ask_model(model: Model, record: RunRecord, prompts: list[str], round: int, text: str, answer):
     """One recorded model call. The first prompt gives the step its name."""
-    instructions = "\n".join((PROMPTS / f"{name}.md").read_text(encoding="utf-8") for name in prompts)
+    instructions = "\n".join((record.prompts / f"{name}.md").read_text(encoding="utf-8") for name in prompts)
     with record.step(prompts[0], round, model, text) as entry:
         result = model.ask(instructions, text, answer)
         entry["answer"] = result.model_dump()
@@ -174,9 +173,9 @@ def plain(evidence: Evidence, model: Model, record: RunRecord) -> dict:
     return {"result": "plain", "causes": [cause.model_dump() for cause in answer.causes], "wrongQuotes": problems, "rounds": 1}
 
 
-def recorded(output: Path, model, work, rounds: int | None = None) -> dict:
+def recorded(output: Path, model, work, rounds: int | None = None, prompts: Path = PROMPTS) -> dict:
     """Does the work and leaves its record and result.json, however it ends."""
-    record = RunRecord(output)
+    record = RunRecord(output, prompts)
     try:
         outcome = work(record)
     except (Refused, Cancelled) as error:
