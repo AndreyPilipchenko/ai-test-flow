@@ -24,7 +24,7 @@ REJECT = {
 }
 BUTTONS = {
     "approved": "Approve", "rejected": "Reject",
-    "investigate": "Investigate", "investigate-retest": "Investigate", "continue": "Continue", "keep-private": "Keep private",
+    "investigate": "Investigate", "investigate-retest": "Investigate", "continue": "Continue", "keep-private": "Cancel",
     "rerun": "Rerun",
 }
 
@@ -93,7 +93,7 @@ LOCAL_TITLES = {
 LOCAL_BUTTONS = {
     "investigate": "starts the root cause agent for the new failures of this run. It uses AI, up to the cost named above. Without a press, nothing starts.",
     "continue": "publishes exactly this draft on a public branch. A bug or task still needs your Approve on its exact text.",
-    "keep-private": "publishes nothing. The draft stays on your computer. Use it for a possible new vulnerability.",
+    "keep-private": "publishes nothing and deletes nothing. The draft stays on your computer. Use it for a possible new vulnerability.",
     "rerun": "runs the same tests once more, with the same version and commit, to see whether the failure is stable. "
              "The failed run and its finding stay as they are. A rerun cannot close a bug.",
 }

@@ -40,7 +40,7 @@ The company in the scenario is fictional. The application under test is real: [C
 ```text
 failed run → watcher → AI agent → message in Slack → draft published → exact bug text in Slack → Azure DevOps
                                   Continue or                          Approve or
-                                  Keep private                         Reject
+                                  Cancel                               Reject
 ```
 
 - **The watcher** reads each failed run that the owner started. It names the findings that explain a failure already. Up to three new failures start the agent at once; for more, it asks first.

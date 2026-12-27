@@ -19,7 +19,7 @@ Both programs run on the owner's computer and share one ignored folder, `agent-r
 | `known` | Every failure has a finding | None |
 | `question` | More than three new failures, or nothing could be analysed | Investigate, Rerun |
 | `remaining` | Some tests are analysed and some are left, for example at the cost limit | Investigate |
-| `analysis` | Finished analysis | Continue, Request changes, Keep private, Rerun |
+| `analysis` | Finished analysis | Continue, Request changes, Cancel, Rerun |
 | `notice` | Result of an earlier answer | None |
 | `stats` | Answer to `/stats` | None |
 
@@ -34,7 +34,7 @@ A button is offered only once something acts on it: Request changes follows with
 | Field | Content |
 |---|---|
 | `id` | The message that was answered. For `investigate` from a request to close a bug, `retest-<run>`, so that it works once for each run. For `/stats`, a new one that the watcher uses for its message too, so that it answers once. For changes to a request on GitHub, a new one |
-| `answer` | `investigate`, `continue`, `keep-private`, `change-text`, `analyse-again` or `stats` |
+| `answer` | `investigate`, `continue`, `keep-private` (the button Cancel), `change-text`, `analyse-again` or `stats` |
 | `finding` | For `stats`: the number, or empty for the last analysis. For the two change answers: the number |
 | `note` | Only for the two change answers: what the owner wrote |
 | `run`, `cases` | Only for `investigate` from a request to close a bug: the retest and its tests without a finding |

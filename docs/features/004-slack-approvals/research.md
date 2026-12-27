@@ -81,8 +81,19 @@ In the first case, the buttons disappeared at once after the press.
 
 The owner saw all answers marked as visible only to them.
 
+Rerun, tried on 2026-12-27 with real runs, the real AI and one hidden finding, so that a failure counted as new:
+
+| Step | Seen |
+|---|---|
+| [Checks v4.20.0](https://github.com/AndreyPilipchenko/ai-test-flow-tests/actions/runs/52148947412) fails | [The rerun](https://github.com/AndreyPilipchenko/ai-test-flow-tests/actions/runs/52149267388) was started by GitHub and waited |
+| The analysis arrives in Slack | It offers Rerun next to the watcher's buttons |
+| The owner presses Rerun | Only that button disappears. The workflow accepts the fingerprint, then runs the same version and commit once. The same two tests fail with the same errors |
+| The failed run afterwards | Still attempt 1 and failed, with the same time of the last change |
+| Publish bug, preview only, with the rerun as retest | Refused, because it is a rerun |
+
 ## Not tested
 
+- **A rerun that passes.** Both failures of the trial are real bugs, so only the bot's tests cover the message about intermittent behaviour.
 - **A draft pushed by the agent bot.** Its first push was refused, because the branch existed already.
 - **A press by a real second Slack user.** The workspace has only the owner. The tests of the bot must cover another user ID.
 - A merge by the spec merger with a failed check. The refused push shows that the rule for checks applies to the app; in the trial of SC-004, our own script stopped the request before that rule was needed.
