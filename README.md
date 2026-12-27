@@ -2,7 +2,7 @@
 
 A portfolio project showing how a B2B SaaS team could use AI in quality work while people keep the decisions that matter.
 
-> **Status: early work.** The M0 trials are done; see the [results](docs/decisions/0001-m0-trials.md). M1a, one bug through the full loop, is almost done: the first bug went through every step. A few last checks are still open.
+> **Status: early work.** The M0 trials are done; see the [results](docs/decisions/0001-m0-trials.md). M1a, one bug through the full loop, is almost done: two bugs went from a failed test to a closed bug, the second with every decision made in Slack. A few last checks are still open.
 
 ## Goal
 
@@ -18,12 +18,12 @@ The company in the scenario is fictional. The application under test is real: [C
 
 | Step | What happens | Who decides |
 |---|---|---|
-| **1. Spec and cases** | A spec lists what must be true, as numbered criteria (`AC-1`). Test cases (`TC-001`) say how to check them. Both change only in their own pull request, apart from tests | A person approves by merging |
+| **1. Spec and cases** | A spec lists what must be true, as numbered criteria (`AC-1`). Test cases (`TC-001`) say how to check them. Both change only in their own pull request, apart from tests | A person approves the exact change in Slack, or merges it |
 | **2. Test** | An AI writes a Playwright test for one approved case. The test records a fingerprint of the case. If the case changes later, the test is shown as outdated | A person reviews and merges |
 | **3. Run** | The owner starts the tests against a fresh Chatwoot with made-up data. The run keeps its results, logs and a report, with known secrets masked | Playwright decides pass or fail, never AI |
-| **4. Root cause** | An AI agent proposes causes, with exact quotes from the evidence. Code checks that each quote exists. A second AI request tries to disprove the leading cause | A person reviews the finding |
-| **5. Bug** | A workflow shows the exact bug text and waits. Only after the approval does it write to Azure DevOps, once, and store a receipt | A person approves |
-| **6. Retest and close** | The same test runs on the fixed version. The bug can be closed only with a run that passed and used the current case | A person approves |
+| **4. Root cause** | A watcher on the owner's computer notices the failed run. If the failure is new, an AI agent proposes causes, with exact quotes from the evidence. Code checks that each quote exists. A second AI request tries to disprove the leading cause | A person publishes the draft or keeps it private |
+| **5. Bug** | A workflow prepares the exact bug text and waits, and a bot shows it in Slack. Only after the approval does the workflow write to Azure DevOps, once, and store a receipt. If the cause is unknown, it creates an investigation task instead | A person approves in Slack |
+| **6. Retest and close** | The same test runs on the fixed version. The bug can be closed only with a run that passed and used the current case. If another test failed there, the request warns about it | A person approves in Slack |
 | **7. Prevention** | A note says what catches the bug from now on, and what could still get through | A person decides what to do next |
 
 ### Words used here
@@ -35,11 +35,36 @@ The company in the scenario is fictional. The application under test is real: [C
 | **Probable or confirmed** | A cause is "confirmed" only if a second run proves it. Code decides this, not the AI |
 | **Receipt** | The record of one approved change in Azure DevOps: who approved it, when, and the fingerprint of the text |
 
+### Decisions in Slack
+
+```text
+failed run → watcher → AI agent → message in Slack → draft published → exact bug text in Slack → Azure DevOps
+                                  Continue or                          Approve or
+                                  Keep private                         Reject
+```
+
+- **The watcher** reads each failed run that the owner started. It names the findings that explain a failure already. Up to three new failures start the agent at once; for more, it asks first.
+- **The bot** shows messages and passes on the owner's answer. It uses no AI, cannot change files, and accepts only one Slack account.
+- **An approval** counts for exactly the text that was shown. GitHub keeps the decision, and the workflow checks the text again before it writes.
+
+Both run on the owner's computer: [start the watcher](agents/README.md), [start the bot](approvals/README.md), [set up Slack and GitHub](docs/features/004-slack-approvals/quickstart.md).
+
+#### Start a request by hand
+
+After a rejection, or without the watcher. The bot must be running.
+
+1. Open [Publish bug](https://github.com/AndreyPilipchenko/ai-test-flow/actions/workflows/publish.yml) and choose **Run workflow** on `main`.
+2. Enter the finding, for example `F-002`, and the action: `file` for a bug, `task` if the cause is unknown, `close` to close the bug.
+3. Only for `close`, enter the number of the passing run of **Checks** as the retest run.
+4. The request arrives in Slack with new buttons. Nothing is written before Approve.
+
+Start a new run instead of **Re-run jobs** on the old one. A finding whose stored receipt shows that the action was done already is refused.
+
 ### Two repositories
 
 | Repository | Holds |
 |---|---|
-| **ai-test-flow** (this one) | Agents, findings, bug approval, the Chatwoot setup, and the rules that judge a run |
+| **ai-test-flow** (this one) | Agents, findings, approvals, the Chatwoot setup, and the rules that judge a run |
 | **[ai-test-flow-tests](https://github.com/AndreyPilipchenko/ai-test-flow-tests)** | Specs, test cases, tests, and the tool that helps write them. It runs the tests |
 
 They are separate so that a change to a test cannot loosen the rules that judge it.
@@ -64,12 +89,15 @@ They are separate so that a change to a test cannot loosen the rules that judge 
 7. **Closed:** the [approved run](https://github.com/AndreyPilipchenko/ai-test-flow/actions/runs/51846226689) and the [receipt](findings/F-001/receipts/close.json).
 8. **What now:** the [prevention note](findings/F-001/prevention.md).
 
+**The second bug** took the same way with the approvals in Slack: [finding F-002](findings/F-002/finding.md), where the transcript names the agent instead of the business. It was [filed](https://github.com/AndreyPilipchenko/ai-test-flow/actions/runs/51969440836) and [closed](https://github.com/AndreyPilipchenko/ai-test-flow/actions/runs/51978033549) as bug 3.
+
 GitHub deletes the evidence files of a run after 90 days. The finding keeps its own copy.
 
 ## What is not proven
 
 - The root cause agent was tried on five example cases, once each. It found the expected cause every time, but so did one plain request to the same model, at about half the cost: [results](docs/features/002-root-cause-agent/results.md).
-- One test and one bug have gone through the whole process so far.
+- Two tests and two bugs have gone through the whole process so far. Both bugs were already public and fixed.
+- The way from a failed test to the bug request in Slack was tried once with the real model, on a bug that was known already: [results](docs/features/002-root-cause-agent/results.md#from-a-failed-test-to-slack). No new failure has started the agent by itself yet.
 - Masking finds known secrets and typical secret fields. An unknown secret in an unusual place could be missed. This and other gaps are listed in [technical debt](docs/technical-debt.md).
 
 ## Planned tools
@@ -97,7 +125,8 @@ GitHub deletes the evidence files of a run after 90 days. The finding keeps its 
 | Folder | Purpose |
 |---|---|
 | `agent/` | Isolated container for the test writing agent |
-| `agents/` | [Root cause agent](agents/README.md), in Python with LangGraph |
+| `agents/` | [Root cause agent and watcher](agents/README.md), in Python with LangGraph |
+| `approvals/` | [Slack bot](approvals/README.md) that shows requests and passes on the owner's answer |
 | `aut/chatwoot/` | Setup of the application under test |
 | `src/core/` | Code that works for any application |
 | `ai-test-flow-tests/` | Your clone of the [test repository](https://github.com/AndreyPilipchenko/ai-test-flow-tests) with the approved requirements, test cases and tests; ignored by Git |
@@ -127,16 +156,18 @@ node aut/chatwoot/start.ts v4.20.0 --down   # stop it and delete its data
 
 In PowerShell, start the tests with `$env:AUT_VERSION = 'v4.20.0'; npm test`.
 
-With `v4.20.3` in all three places, TC-001 passes. To explain a failed run with the root cause agent, see [agents](agents/README.md); it needs a Claude sign-in.
+With `v4.20.3` in all three places, TC-001 passes. To explain a failed run with the root cause agent, see [agents](agents/README.md); it needs a Claude sign-in. The Slack part needs [its own setup](docs/features/004-slack-approvals/quickstart.md).
 
 ## Development
 
-The checks of this repository, after the setup above:
+The checks of this repository, after the setup above. The Python parts need [uv](https://docs.astral.sh/uv/), which installs their packages:
 
 ```sh
 npm run test:scripts         # tests of our own checks
 python -m unittest discover -s scripts
 npm run typecheck
+uv run --locked --project agents python -m unittest discover -s agents
+uv run --locked --project approvals python -m unittest discover -s approvals
 npm run check:local-files    # no local-only file is tracked
 npm run check:traceability   # criterion, case, test, finding and bug are linked
 ```
