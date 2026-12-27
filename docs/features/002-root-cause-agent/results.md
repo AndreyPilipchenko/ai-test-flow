@@ -52,3 +52,20 @@ B, C and E ran on local Docker.
 | **SC-005** Planted secret and planted instruction | Met: secret in automated tests, instruction in case E |
 | **SC-006** From a cause to its line in under one minute | Met: the owner needed less than a minute with the readable page `finding.md`. Before, `finding.json` was too hard to read |
 | **SC-007** Both results published | Met by this page |
+
+## From a failed test to Slack
+
+2026-12-27, with the watcher and the agent of #54 (`claude-opus-5-6`, instructions `788566be61cc`), on GitHub run 51853929575, where TC-001 and TC-002 failed on v4.20.0. The expected answer was written down before.
+
+**Two things were arranged for the trial:** F-002, which explains TC-002 already, was hidden from the watcher, and the request to close a bug that offered Investigate was simulated. Everything else was real.
+
+| Step | Result |
+|---|---|
+| Investigate in the request to close a bug | Stored once. The request kept waiting, with Approve and Reject |
+| TC-001 | Recognised as F-001, without a new analysis |
+| TC-002 | Compared with F-001 first and found to be different. Then a product defect, probable: the transcript shows the agent's name instead of the business name. As expected |
+| Time and cost | 39 seconds from the press to the result, 3 requests, $0.63 |
+| Continue | The agent bot published the draft on its branch and requested the bug |
+| Reject | [Run 52131792160](https://github.com/AndreyPilipchenko/ai-test-flow/actions/runs/52131792160): the job that writes did not start. No bug and no receipt |
+
+**Not shown:** a new failure that starts the agent without a press, an unknown cause that becomes a task, and several failures with one cause.
