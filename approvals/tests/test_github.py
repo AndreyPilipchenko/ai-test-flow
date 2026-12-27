@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest import mock
 
 import github
-from tests.samples import KEY, OWNER, PREVIEW, FakeServer, connect
+from tests.samples import CLOSE, KEY, OWNER, PREVIEW, FakeServer, connect
 
 
 class WaitingSteps(unittest.TestCase):
@@ -87,6 +87,8 @@ class WaitingSteps(unittest.TestCase):
         for change in ({"text": 1}, {"text": " "}, {"title": ""}, {"commit": "main"}, {"source": "F-1 <!here>"}, {"kind": "delete"},
                        {"links": []}, {"links": {"Finding": "https://evil.example/"}}, {"links": {"a|b>": PREVIEW["links"]["Finding"]}},
                        {"links": {"Finding": f"https://github.com/{OWNER}/x|y>"}}, {"links": {"Finding": 1}},
+                       {"investigate": ["TC-005"]}, {"investigate": "TC-005"}, {**CLOSE, "investigate": ["F-001"]}, {**CLOSE, "investigate": [5]},
+                       {**CLOSE, "links": PREVIEW["links"]}, {**CLOSE, "links": {"Retest": f"https://github.com/{OWNER}/ai-test-flow/actions/runs/200"}},
                        {"references": []}, {"references": {"AC-1": "https://evil.example/"}}, {"references": {"the": PREVIEW["links"]["Finding"]}},
                        {"context": "text"}, {"context": [{"title": "x"}]}, {"context": [{"title": "", "folded": False, "items": []}]},
                        {"context": [{"title": "x" * 200, "folded": False, "items": []}]}, {"context": [{"title": "x", "folded": "no", "items": []}]},

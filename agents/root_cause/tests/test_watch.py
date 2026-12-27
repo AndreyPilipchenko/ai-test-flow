@@ -2,6 +2,7 @@ import io
 import json
 import shutil
 import subprocess
+import threading
 import unittest
 import unittest.mock
 import zipfile
@@ -75,6 +76,8 @@ class WatchTest(Folders):
         self.github.add(OLD)
         self.watcher = self.new_watcher()
         self.watcher.poll()
+        # In reality made by show_alive.
+        (self.root / "agent-runs" / "inbox").mkdir()
 
     def new_watcher(self):
         return watch.Watcher(self.github, self.drafts)
@@ -304,6 +307,84 @@ class WatchTest(Folders):
         message, = self.fail(cases=("TC-002",))
         self.assertEqual(message["kind"], "known")
         self.assertIn("TC-002: same cause, F-001", message["text"])
+
+    # Investigate in a request to close a bug
+
+    def retest(self, run=RUN, cases=("TC-002",), **changes):
+        id = changes.pop("id", f"retest-{run}")
+        content = {"id": id, "answer": "investigate", "run": run, "cases": list(cases), "time": "2026-01-01T12:00:00Z", **changes}
+        write_json(self.root / "agent-runs" / "inbox" / f"{id}.answer.json", content)
+        self.watcher.poll()
+        return self.messages()
+
+    def old_run(self, **options):
+        """A failed retest that ended before the watcher started."""
+        self.github.add(OLD, self.evidence(OLD, **options), head_sha=self.commit)
+
+    def test_investigate_starts_the_agent_only_for_the_named_tests_and_once(self):
+        cases = ("TC-001", "TC-002", "TC-003", "TC-004")
+        self.old_run(cases=cases)
+        self.answers = [proposal(cause("environment")), review()]
+        message, = self.retest(OLD)
+        self.assertEqual((message["kind"], message["run"], self.started), ("analysis", OLD, [["--cases", "TC-002", "--finding", "F-001"]]))
+        record, = (self.root / "agent-runs").glob("2*/output/run.jsonl")
+        self.assertEqual(json.loads(record.read_text().splitlines()[0])["message"], f"retest-{OLD}")
+        self.watcher.poll()
+        self.new_watcher().poll()
+        self.assertEqual((self.messages(), len(self.started)), ([], 1))
+
+    def test_investigate_names_the_finding_of_a_failure_that_was_analysed_already(self):
+        self.finding(case="TC-002", cases=("TC-002",))
+        self.old_run(cases=("TC-001", "TC-002"))
+        message, = self.retest(OLD)
+        self.assertEqual((message["kind"], self.started), ("notice", []))
+        self.assertIn("TC-002: known, F-001", message["text"])
+
+    def test_investigate_after_an_automatic_analysis_names_its_draft(self):
+        self.analysis()
+        message, = self.retest(cases=("TC-001",))
+        self.assertEqual((message["kind"], len(self.started)), ("notice", 1))
+        self.assertIn("TC-001: known, F-001", message["text"])
+
+    def test_investigate_accepts_only_a_manual_run_of_main(self):
+        for number, change in enumerate(({"event": "push"}, {"head_branch": "other"}, {"path": "other.yml"}), 301):
+            self.github.add(number, **change)
+            message, = self.retest(number)
+            self.assertEqual(message["kind"], "notice")
+            self.assertIn("No analysis was started", message["text"])
+        self.assertEqual(self.started, [])
+
+    def test_a_broken_request_to_investigate_is_ignored(self):
+        self.old_run(cases=("TC-001", "TC-002"))
+        for change in ({"cases": []}, {"cases": ["../x"]}, {"cases": [1]}, {"cases": "TC-002"}, {"run": "100"}, {"run": True}, {"run": 999}, {"answer": "continue"}):
+            with self.subTest(change):
+                content = {"id": f"retest-{OLD}", "answer": "investigate", "run": OLD, "cases": ["TC-002"], **change}
+                write_json(self.root / "agent-runs" / "inbox" / f"retest-{OLD}.answer.json", content)
+                self.watcher.poll()
+        self.assertEqual((self.messages(), self.started), ([], []))
+
+    def test_investigate_survives_an_outage_of_github(self):
+        self.old_run(cases=("TC-002",))
+        self.answers = [proposal(cause("environment")), review()]
+        for error in (watch.Unavailable("GitHub did not answer"), watch.NotAllowed("HTTP 422")):
+            self.github.error = error
+            self.assertEqual(self.retest(OLD), [])
+        self.github.error = None
+        self.new_watcher().poll()
+        self.assertEqual(len(self.started), 1)
+
+    def test_shows_that_it_runs_and_that_it_ended(self):
+        stop, file = threading.Event(), self.root / "agent-runs" / "inbox" / "watcher.alive"
+        thread = threading.Thread(target=watch.show_alive, args=(file, stop))
+        thread.start()
+        for _ in range(500):
+            if file.exists():
+                break
+            thread.join(0.01)
+        self.assertTrue(Inbox(file.parent).watched())
+        stop.set()
+        thread.join(5)
+        self.assertFalse(file.exists())
 
     # Answers to an analysis
 

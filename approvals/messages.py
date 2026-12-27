@@ -13,6 +13,8 @@ MAX_TEXT = 2_900
 MAX_TOTAL = 11_000
 MAX_BLOCKS = 45
 MAX_MESSAGES = 10
+# Not the name of the button in the watcher's own messages, because its value differs.
+INVESTIGATE = "investigate-retest"
 
 SECRETS = re.compile(
     r"xox[a-z]-[\w-]{8,}|xapp-[\w-]{8,}|gh[a-z]_\w{20,}|github_pat_\w{20,}|PRIVATE KEY-----"
@@ -192,12 +194,15 @@ def approval(request: Request, secrets: list[str]) -> list[list[dict]]:
         *[block for part in preview["context"] for block in section(part, references)],
         *exact_text(kind, preview["text"], references),
     ]
+    cases = ", ".join(preview["investigate"])
+    more = [words(f"\n{texts.BUTTONS[INVESTIGATE]}", bold=True), words(f" {texts.INVESTIGATE.format(cases=cases)}")] if cases else []
     last = [
         {"type": "divider"},
         rich("section", words(f"{texts.NOTHING_YET}\n"), words(texts.BUTTONS["approved"], bold=True), words(f" {APPROVE[kind]}\n"),
-             words(texts.BUTTONS["rejected"], bold=True), words(f": {REJECT[kind]}")),
+             words(texts.BUTTONS["rejected"], bold=True), words(f": {REJECT[kind]}"), *more),
         {"type": "actions", "elements": [
-            {**button(request, "approved", "primary"), "confirm": question(request)}, button(request, "rejected", "danger")]},
+            {**button(request, "approved", "primary"), "confirm": question(request)}, button(request, "rejected", "danger"),
+            *([button(request, INVESTIGATE)] if cases else [])]},
         note(texts.ORIGIN.format(starter=request.starter, repository=request.repository, commit=preview["commit"], fingerprint=request.fingerprint)),
     ]
     return in_parts(blocks, last, request.run)
@@ -233,10 +238,11 @@ def local(message: Message, address: str, secrets: list[str]) -> list[list[dict]
     return in_parts(blocks, last, message.run)
 
 
-def button(request: Request, state: str, style: str) -> dict:
+def button(request: Request, state: str, style: str = "") -> dict:
     # The value lets an old message work after a restart, but only for the text that it shows.
     value = f"{request.repository}/{request.run}/{request.fingerprint}"
-    return {"type": "button", "action_id": state, "value": value, "style": style, "text": {"type": "plain_text", "text": texts.BUTTONS[state]}}
+    return {"type": "button", "action_id": state, "value": value, "text": {"type": "plain_text", "text": texts.BUTTONS[state]},
+            **({"style": style} if style else {})}
 
 
 def question(request: Request) -> dict:
@@ -258,3 +264,10 @@ def warning(repository: str, owner: str, run: int, reason: str) -> list[dict]:
 def decided(blocks: list[dict], text: str) -> list[dict]:
     """The same message, with the outcome in place of its buttons."""
     return [*(block for block in blocks if block["type"] != "actions"), *plain(text)]
+
+
+def investigating(blocks: list[dict]) -> list[dict]:
+    """The same message without Investigate. Approve and Reject stay."""
+    kept = [{**block, "elements": [item for item in block["elements"] if item.get("action_id") != INVESTIGATE]} if block["type"] == "actions" else block
+            for block in blocks]
+    return [*kept, *plain(texts.INVESTIGATING)]

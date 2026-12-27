@@ -13,7 +13,7 @@ from slack_sdk.errors import SlackClientError
 
 import messages
 import texts
-from github import REPOSITORIES, GitHub, Refused, Unavailable, run_link
+from github import REPOSITORIES, GitHub, Refused, Unavailable, retest_run, run_link
 from inbox import Inbox
 
 SECONDS_BETWEEN_POLLS = 15
@@ -173,6 +173,40 @@ class Bot:
             else:
                 self.close(message, texts.REJECTED.format(result=texts.REJECT[request.preview["kind"]]))
 
+    def investigate(self, body: dict, reply: Callable[[str], object]) -> None:
+        """Asks the watcher to analyse the other failures of a retest. The request itself keeps waiting."""
+        if body["user"]["id"] != self.owner_id:
+            reply(texts.ONLY_OWNER)
+            return
+        repository, run, fingerprint = body["actions"][0]["value"].split("/")
+        step, message = (repository, int(run)), body["message"]
+        with self.lock:
+            try:
+                request = self.github.load(*step)
+                if request.fingerprint != fingerprint:
+                    raise Refused(texts.TEXT_CHANGED)
+            except (Refused, Unavailable) as error:
+                reply(texts.NOT_STORED.format(reason=error))
+                return
+            # Together with the update, so that it cannot bring back the buttons after Approve or Reject.
+            with self.marking:
+                if step in self.pressed or step in self.answered:
+                    reply(texts.ANSWERED)
+                    return
+                if not self.inbox.watched():
+                    reply(texts.WATCHER_OFF)
+                    return
+                try:
+                    stored = self.inbox.investigate(retest_run(request.preview), request.preview["investigate"])
+                except OSError as error:
+                    log.warning("An answer was not stored: %s", type(error).__name__)
+                    reply(texts.STORE_FAILED)
+                    return
+                if stored:
+                    self.update(message, messages.investigating(message["blocks"]), texts.INVESTIGATING)
+                else:
+                    reply(texts.INVESTIGATED)
+
     def close(self, message: dict, outcome: str) -> None:
         self.update(message, messages.decided(message["blocks"], outcome), outcome)
 
@@ -203,6 +237,11 @@ def main() -> None:
         ack()
         bot.answer(body, lambda text: respond(text, response_type="ephemeral", replace_original=False))
 
+    def handle_investigate(ack, body, respond):
+        ack()
+        bot.investigate(body, lambda text: respond(text, response_type="ephemeral", replace_original=False))
+
+    app.action(messages.INVESTIGATE)(handle_investigate)
     for name in ("investigate", "continue", "keep-private"):
         app.action(name)(handle_local)
     app.action("approved")(handle)

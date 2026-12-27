@@ -109,6 +109,7 @@ def build(get: Callable[[str], Any], address: str, number: str) -> bytes:
         "context": [{"title": "Tests of the cases in these specs", "folded": False, "items": items}] if items else [],
         "references": references(address, commit, folders, "\n".join([title, text, *(item["text"] for item in items)])),
         "links": {"Pull request": f"{address}/pull/{number}", **{path: f"{address}/blob/{commit}/{path}" for path in documents}},
+        "investigate": [],
     }
     return f"{json.dumps(preview, indent=2)}\n".encode()
 

@@ -166,7 +166,7 @@ function copyDraft({ root, repositoryUrl }: Context, id: string, target: string)
   return commit;
 }
 
-type OtherFailure = { id: string; what: string; errors: string[]; finding: string | undefined };
+type OtherFailure = { id: string; what: string; errors: string[]; finding: string | undefined; hasResult: boolean };
 
 /** Tests of the retest that did not pass and do not belong to this finding, with the finding on main that describes exactly this failure. */
 function otherFailures(root: string, own: string[], outcomes: RunOutcomes, cases: { id: string; status: string }[]): OtherFailure[] {
@@ -183,9 +183,10 @@ function otherFailures(root: string, own: string[], outcomes: RunOutcomes, cases
     errors,
     // Two failures without an error text are not known to be the same.
     finding: described.find((test: any) => errors.length > 0 && test.id === id && JSON.stringify(test.errors) === JSON.stringify(errors))?.finding,
+    hasResult: true,
   }));
   const missing = cases.filter(({ id, status }) => status !== 'planned' && !outcomes.tests.some((test) => test.id === id));
-  return [...failed, ...missing.map(({ id }) => ({ id, what: 'has no result', errors: [], finding: undefined }))];
+  return [...failed, ...missing.map(({ id }) => ({ id, what: 'has no result', errors: [], finding: undefined, hasResult: false }))];
 }
 
 const routeName = (cause: any) => `${String(cause.route).replaceAll('-', ' ').replace(/^./, (first) => first.toUpperCase())}, ${cause.confidence}`;
@@ -287,6 +288,8 @@ async function buildPreview(context: Context, drafts: string): Promise<Preview> 
   const lines = [`Finding: ${id}`, `Test case: ${finding.case}`, ...(alsoCases.length ? [`Other tests with this cause: ${alsoCases.join(', ')}`] : [])];
   const notes: string[] = [];
   const warnings: Section[] = [];
+  // Failures without a finding. Slack offers Investigate for them.
+  const investigate: string[] = [];
   let title: string;
   let text: string;
   let version: string;
@@ -331,6 +334,7 @@ async function buildPreview(context: Context, drafts: string): Promise<Preview> 
     // The owner decides whether another failure is a different problem. Code cannot know it.
     for (const other of otherFailures(context.root, [finding.case, ...alsoCases], outcomes, cases)) {
       notes.push(`Not part of this bug: ${other.id} ${other.what}, ${other.finding ? `see ${other.finding}` : 'no finding yet'}`);
+      if (!other.finding && other.hasResult) investigate.push(other.id);
       const page = `findings/${other.finding}/${existsSync(join(context.root, 'findings', String(other.finding), 'finding.md')) ? 'finding.md' : 'finding.json'}`;
       warnings.push({
         title: other.finding ? `${other.id} also ${other.what}. ${other.finding} describes it` : `Warning: ${other.id} also ${other.what}, and no finding describes it`,
@@ -339,7 +343,7 @@ async function buildPreview(context: Context, drafts: string): Promise<Preview> 
           other.finding
             ? { text: '', quote: '', name: other.finding, link: `${env['GITHUB_SERVER_URL']}/${env['GITHUB_REPOSITORY']}/blob/${env['GITHUB_SHA']}/${page}` }
             : {
-                text: `Approve only if this is a different problem. To find the cause, start the root cause agent for ${other.id} with the evidence of run ${testRun}.`,
+                text: `Approve only if this is a different problem. ${other.hasResult ? `To find the cause, press Investigate. It starts the root cause agent for ${other.id}` : 'There is no result to analyse'}.`,
                 quote: '', name: '', link: '',
               },
           ...other.errors.map((error) => ({ text: '', quote: error, name: `Retest, run ${testRun}`, link: testRunLink(testRun) })),
@@ -354,7 +358,7 @@ async function buildPreview(context: Context, drafts: string): Promise<Preview> 
   const { page, ...explained } = explain(context, folder, finding, commit);
   explained.context.unshift(...warnings);
   const links = { Finding: page, [action === 'close' ? 'Retest' : 'Failed run']: testRunLink(testRun) };
-  const content = `${JSON.stringify({ kind: kinds[action], source: id, commit, title, text, ...explained, links }, null, 2)}\n`;
+  const content = `${JSON.stringify({ kind: kinds[action], source: id, commit, title, text, ...explained, links, investigate }, null, 2)}\n`;
   const fingerprint = createHash('sha256').update(content).digest('hex');
   return { finding: id, action, title, text, testRun: testRunLink(testRun), version, commit, content, fingerprint };
 }

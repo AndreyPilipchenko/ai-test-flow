@@ -30,6 +30,7 @@ It checks once a minute for finished runs of **Checks** that were started by han
 
 - Runs that ended before the first start are left alone. `--run <number>` handles one of them.
 - `agent-runs/watch.json` holds what was handled. After a stop during an analysis, the watcher asks before it spends money again.
+- **Investigate** in a request to close a bug works only while the watcher runs. It analyses only the tests that the request names, or names the finding that explains them already.
 - Drafts stay in `agent-runs/<time>/output/F-xxx/draft/`. **Continue** in Slack pushes exactly the shown draft to the public branch `bot/finding-f-xxx` and requests its bug or task, which still needs Approve. **Keep private** publishes nothing.
 
 **Limits:** 3 rounds, 15 minutes and 2 US dollars per run. Claude Code checks its spending limit only after an answer, so an unusually expensive answer can go slightly over. A normal run cost about $0.54.

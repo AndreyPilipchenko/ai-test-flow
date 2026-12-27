@@ -5,6 +5,7 @@ Contract: docs/features/004-slack-approvals/contracts/local-messages.md
 import hashlib
 import json
 import re
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -15,6 +16,8 @@ from github import MAX_BYTES, Refused
 # The buttons of each kind. Rerun and Request changes are added when something acts on them.
 BUTTONS = {"alert": (), "known": (), "question": ("investigate",), "analysis": ("continue", "keep-private"), "notice": ()}
 REQUIRED = {"id", "kind", "run", "text"}
+# The watcher renews its sign every 30 seconds.
+WATCHER_SECONDS = 120
 
 
 @dataclass(frozen=True)
@@ -86,8 +89,27 @@ class Inbox:
         content = {"id": id, "answer": name, "time": datetime.now(UTC).isoformat(timespec="seconds")}
         if message.fingerprint:
             content["fingerprint"] = message.fingerprint
+        self.store(target, content)
+        return True
+
+    def watched(self) -> bool:
+        """Whether the watcher runs. A crash is noticed after WATCHER_SECONDS."""
+        try:
+            return abs(time.time() - (self.folder / "watcher.alive").stat().st_mtime) < WATCHER_SECONDS
+        except OSError:
+            return False
+
+    def investigate(self, run: int, cases: list[str]) -> bool:
+        """Asks the watcher to analyse tests of a retest. Once for each run, so False for every later press."""
+        id = f"retest-{run}"
+        target = self.folder / f"{id}.answer.json"
+        if target.exists():
+            return False
+        self.store(target, {"id": id, "answer": "investigate", "run": run, "cases": cases, "time": datetime.now(UTC).isoformat(timespec="seconds")})
+        return True
+
+    def store(self, target: Path, content: dict) -> None:
         # Under another name first, so that the watcher never reads half a file.
         unfinished = target.with_name(f"{target.name}.tmp")
         unfinished.write_text(json.dumps(content, indent=2) + "\n", encoding="utf-8")
         unfinished.replace(target)
-        return True

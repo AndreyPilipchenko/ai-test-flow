@@ -1,13 +1,15 @@
 import json
+import os
 import tempfile
 import threading
+import time
 import unittest
 import unittest.mock
 from pathlib import Path
 
 import bot
 from inbox import Inbox
-from tests.samples import OWNER, FakeServer, connect
+from tests.samples import CLOSE, OWNER, FakeServer, connect
 from tests.test_bot import SLACK_OWNER, FakeSlack
 
 PRINT = "f" * 64
@@ -211,6 +213,107 @@ class LocalMessages(unittest.TestCase):
             (self.folder / name).write_text("{")
         self.bot.poll()
         self.assertEqual(self.slack.posts, [])
+
+    # Investigate in a request to close a bug (FR-043)
+
+    def ask_to_close(self, watched=True, **preview):
+        self.server.add(1, preview={**CLOSE, **preview})
+        self.bot.poll()
+        if watched:
+            (self.folder / "watcher.alive").touch()
+
+    def investigate(self, name="investigate-retest", user=SLACK_OWNER, on=None):
+        target = on or self.bot
+        button = next(item for item in self.buttons() if item["action_id"] == name)
+        blocks = self.slack.updates[-1]["blocks"] if self.slack.updates else self.slack.posts[-1]["blocks"]
+        body = {"user": {"id": user}, "actions": [button], "message": {"ts": "1", "blocks": blocks}}
+        (target.investigate if name == "investigate-retest" else target.press)(body, self.replies.append)
+
+    def left(self) -> list[str]:
+        """The buttons that the updated message still has."""
+        return [item["action_id"] for block in self.slack.updates[-1]["blocks"] if block["type"] == "actions" for item in block["elements"]]
+
+    def test_investigate_is_stored_and_the_request_still_waits(self):
+        self.ask_to_close()
+        self.assertEqual([button["action_id"] for button in self.buttons()], ["approved", "rejected", "investigate-retest"])
+        self.assertIn("TC-005", json.dumps(self.slack.posts[-1]["blocks"][-3:]))
+        self.investigate()
+        answer, = self.answers()
+        self.assertEqual({**answer, "time": ""}, {"id": "retest-200", "answer": "investigate", "run": 200, "cases": ["TC-005"], "time": ""})
+        self.assertEqual((self.server.answers, self.left()), ([], ["approved", "rejected"]))
+        self.assertIn("You pressed Investigate", json.dumps(self.slack.updates[-1]))
+        self.investigate("approved")
+        self.assertEqual([body["state"] for _, body in self.server.answers], ["approved"])
+
+    def test_no_investigate_without_an_unexplained_failure(self):
+        self.ask_to_close(investigate=[])
+        self.assertEqual([button["action_id"] for button in self.buttons()], ["approved", "rejected"])
+        self.assertNotIn("Investigate", json.dumps(self.slack.posts))
+
+    def test_investigate_by_another_user_changes_nothing(self):
+        self.ask_to_close()
+        self.investigate(user="U0OTHER")
+        self.assertEqual((self.answers(), self.slack.updates), ([], []))
+        self.assertIn("Only the owner", self.replies[0])
+
+    def test_investigate_works_once_for_each_run_also_after_a_restart(self):
+        self.ask_to_close()
+        self.investigate()
+        first = self.answers()
+        self.investigate()
+        self.investigate(on=self.start())
+        self.assertEqual(self.answers(), first)
+        self.assertEqual(len(self.replies), 2)
+        self.assertIn("already", self.replies[1])
+
+    def test_investigate_after_the_request_was_answered_stores_nothing(self):
+        for change in ("approved", "text"):
+            with self.subTest(change):
+                self.replies.clear()
+                self.ask_to_close()
+                if change == "text":
+                    self.server.add(1, preview={**CLOSE, "text": "Something else"})
+                else:
+                    self.investigate("approved")
+                    # GitHub may still list the run as waiting for a moment.
+                    self.server.runs[1]["run"]["status"] = "waiting"
+                updates = len(self.slack.updates)
+                self.investigate()
+                self.assertEqual((self.answers(), len(self.slack.updates), len(self.replies)), ([], updates, 1))
+                self.slack.updates.clear()
+                self.bot = self.start()
+
+    def test_investigate_without_a_watcher_says_so_and_can_be_pressed_again(self):
+        self.ask_to_close(watched=False)
+        self.investigate()
+        alive = self.folder / "watcher.alive"
+        alive.touch()
+        # Left behind by a watcher that crashed.
+        os.utime(alive, (time.time() - 600, time.time() - 600))
+        self.investigate()
+        self.assertEqual((self.answers(), self.slack.updates), ([], []))
+        self.assertEqual(["not running" in reply for reply in self.replies], [True, True])
+        alive.touch()
+        self.investigate()
+        self.assertEqual(len(self.answers()), 1)
+
+    def test_investigate_can_be_pressed_again_after_an_error(self):
+        self.ask_to_close()
+        self.server.down = True
+        self.investigate()
+        self.server.down = False
+        with unittest.mock.patch.object(Path, "replace", side_effect=OSError("disk full")):
+            self.investigate()
+        self.assertEqual((self.answers(), self.slack.updates, len(self.replies)), ([], [], 2))
+        self.investigate()
+        self.assertEqual(len(self.answers()), 1)
+
+    def test_investigate_does_not_bring_back_the_buttons_of_a_pressed_request(self):
+        self.ask_to_close()
+        # Approve was pressed while GitHub answered the question of Investigate.
+        self.bot.pressed.add(("ai-test-flow", 1))
+        self.investigate()
+        self.assertEqual((self.answers(), self.slack.updates), ([], []))
 
 
 if __name__ == "__main__":

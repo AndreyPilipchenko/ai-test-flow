@@ -25,7 +25,11 @@ PREVIEW = {
     ]}],
     "references": {"AC-1": f"https://github.com/{OWNER}/ai-test-flow/blob/main/findings/F-001/evidence/spec.md?plain=1#L11"},
     "links": {"Finding": f"https://github.com/{OWNER}/ai-test-flow/blob/main/findings/F-001/finding.md"},
+    "investigate": [],
 }
+# A request to close a bug whose retest shows another failure.
+CLOSE = {"kind": "close-bug", "investigate": ["TC-005"],
+         "links": {**PREVIEW["links"], "Retest": f"https://github.com/{OWNER}/ai-test-flow-tests/actions/runs/200"}}
 
 
 def packed(content: bytes, name: str = "preview.json") -> bytes:

@@ -32,7 +32,7 @@ A button is offered only once something acts on it: Rerun follows with T037, Req
 
 | Field | Content |
 |---|---|
-| `id` | The message that was answered. For `/stats`, and for changes to a request on GitHub, a new one |
+| `id` | The message that was answered. For `investigate` from a request to close a bug, `retest-<run>`, so that it works once for each run. For `/stats`, and for changes to a request on GitHub, a new one |
 | `answer` | `investigate`, `continue`, `keep-private`, `change-text`, `analyse-again` or `stats` |
 | `finding` | For `stats`: the number, or empty for the last analysis. For the two change answers: the number |
 | `note` | Only for the two change answers: what the owner wrote |
@@ -43,6 +43,7 @@ A button is offered only once something acts on it: Rerun follows with T037, Req
 - The bot checks the Slack user ID before it writes an answer.
 - After a message was shown, the bot adds an empty file `<id>.json.shown`, so that a restart does not show it again.
 - An answer file is written once and never replaced. The first press counts. If publishing fails after Continue, the watcher sends a new `analysis` message with a new `id`.
+- While the watcher runs, it renews the empty file `watcher.alive` every 30 seconds, and removes it at the end. If the file is missing or older than 2 minutes, the bot does not store Investigate from a request to close a bug, and says that the watcher is not running.
 - Files are written under another name first and then renamed, so that nobody reads half a file.
 
 ## What the watcher does with an answer
