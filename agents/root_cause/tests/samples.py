@@ -64,7 +64,7 @@ def write_run(
 
 
 def write_config(folder: Path, **changes) -> None:
-    """The copy of the configuration file, with other shared values."""
+    """The copy of the configuration file, with other values of the root cause agent."""
     text = CONFIG
     for name, value in changes.items():
         text, found = re.subn(rf"^{name} = \S+", f"{name} = {json.dumps(value)}", text, count=1, flags=re.MULTILINE)

@@ -4,14 +4,14 @@ One folder per agent, in Python with LangGraph. The AI model gets text and retur
 
 ## Configuration
 
-[config.toml](config.toml) holds provider, model, thinking level and limits of all agents. `[shared]` applies to every agent; a section `[root-cause]` or `[test-writing]` replaces single values for one of them. [Spec and plan](../docs/features/005-model-configuration/spec.md)
+[config.toml](config.toml) holds provider, model, thinking level and limits of all agents. Each agent has its own complete section, `[root-cause]` and `[test-writing]`, and a change in one changes no other. [Spec and plan](../docs/features/005-model-configuration/spec.md)
 
 - Every start checks the whole file. A mistake stops the start before any cost, and the message names the field.
 - The watcher reads the file again before each analysis. If it is wrong then, the watcher asks in Slack, and you press **Investigate** after the correction.
 - The Slack bot reads `new_versions` only when it starts, so restart it after a change of this value.
 - `thinking = "default"` leaves the level to the model.
 - Only `anthropic` has a connection so far. The connection to `openai` follows.
-- The test writing agent uses provider, model and thinking level. The limits don't apply to it, because a person works with it.
+- The test writing agent has no limits, because a person works with it.
 
 ## Root cause agent
 

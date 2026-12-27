@@ -1,5 +1,5 @@
 # Provider, model, thinking level and limits of all agents. Never put a key here; keys belong in .env.
-[shared]
+[root-cause]
 provider = "anthropic"
 model = "claude-opus-5-6"
 thinking = "default"            # the provider's own word, or "default"
@@ -10,7 +10,11 @@ usd_per_run = 6.0
 failures_without_question = 3
 new_versions = 3
 
-# An agent can replace shared values in a section with its name: [root-cause] or [test-writing].
+# A person works with this agent, so it has no limits. It runs only with anthropic.
+[test-writing]
+provider = "anthropic"
+model = "claude-opus-5-6"
+thinking = "default"
 
 # Only for providers that report no cost. US dollars for 1 million tokens, looked up on 2026-12-27.
 [prices."gpt-6.2-sol"]

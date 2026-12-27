@@ -365,8 +365,7 @@ class Bot:
 def most_changes(file: Path) -> int:
     """New versions for each finding. The watcher checks the whole file, and this number again."""
     try:
-        content = tomllib.loads(file.read_text(encoding="utf-8"))
-        number = {**content["shared"], **content.get("root-cause", {})}["new_versions"]
+        number = tomllib.loads(file.read_text(encoding="utf-8"))["root-cause"]["new_versions"]
     except (OSError, ValueError, KeyError, TypeError):
         number = None
     if type(number) is not int or number < 1:

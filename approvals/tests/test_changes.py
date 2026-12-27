@@ -224,10 +224,10 @@ class RequestChanges(unittest.TestCase):
         self.assertGreater(bot.most_changes(committed), 0)
         with tempfile.TemporaryDirectory() as folder:
             file = Path(folder) / "config.toml"
-            for text, expected in (("[shared]\nnew_versions = 2", 2), ("[shared]\nnew_versions = 2\n[root-cause]\nnew_versions = 5", 5)):
+            for text, expected in (("[root-cause]\nnew_versions = 2", 2), ("[root-cause]\nnew_versions = 5", 5)):
                 file.write_text(text)
                 self.assertEqual(bot.most_changes(file), expected)
-            for text in ("", "[shared]", "[shared]\nnew_versions = 0", "[shared]\nnew_versions = true", '[shared]\nnew_versions = "3"', "shared = 3", "[shared"):
+            for text in ("", "[root-cause]", "[root-cause]\nnew_versions = 0", "[root-cause]\nnew_versions = true", '[root-cause]\nnew_versions = "3"', "root-cause = 3", "[root-cause", "[shared]\nnew_versions = 3"):
                 file.write_text(text)
                 with self.subTest(text), self.assertRaisesRegex(SystemExit, "config.toml"):
                     bot.most_changes(file)

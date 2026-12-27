@@ -24,7 +24,8 @@ class SettingsTest(unittest.TestCase):
 
     def changed(self, old: str, new: str) -> str:
         self.assertIn(old, GOOD)
-        return GOOD.replace(old, new)
+        # The first agent in the file is root-cause.
+        return GOOD.replace(old, new, 1)
 
     def refused(self, text: str, *named: str) -> str:
         with self.assertRaises(Wrong) as caught:
@@ -44,11 +45,21 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual((config.failures_without_question, config.new_versions), (3, 3))
         self.assertIsNone(config.price)
 
-    def test_an_agent_has_its_own_values_and_the_others_keep_the_shared_ones(self):
-        text = f'{GOOD}\n[test-writing]\nmodel = "claude-sonnet-5-6"\nthinking = "high"\n'
-        self.assertEqual(self.load(text, "test-writing").model, "claude-sonnet-5-6")
-        self.assertEqual(self.load(text, "test-writing").rounds, 3)
-        self.assertEqual(self.load(text).model, "claude-opus-5-6")
+    def test_a_change_for_one_agent_changes_no_other(self):
+        text = self.changed('model = "claude-opus-5-6"\nthinking = "default"', 'model = "claude-sonnet-5-6"\nthinking = "high"')
+        self.assertEqual((self.load(text).model, self.load(text).thinking), ("claude-sonnet-5-6", "high"))
+        other = self.load(text, "test-writing")
+        self.assertEqual((other.model, other.thinking), ("claude-opus-5-6", "default"))
+
+    def test_every_agent_needs_its_own_complete_section(self):
+        before, writing = GOOD.split("[test-writing]\n")
+        self.refused(before, "[test-writing]", "provider")
+        for line in writing.splitlines()[:3]:
+            with self.subTest(line):
+                self.refused(GOOD.replace(f"[test-writing]\n{writing}", f"[test-writing]\n{writing.replace(line, '', 1)}"), "[test-writing]", line.split()[0])
+        # A limit that would do nothing.
+        self.refused(GOOD.replace("[test-writing]", "[test-writing]\nrounds = 3"), "[test-writing]", "rounds")
+        self.refused(f"{GOOD}\n[shared]\nrounds = 3\n", "shared")
 
     def test_a_model_with_a_price(self):
         config = self.load(self.changed('"anthropic"\nmodel = "claude-opus-5-6"', '"openai"\nmodel = "gpt-6.2-sol"'))
@@ -61,32 +72,32 @@ class SettingsTest(unittest.TestCase):
             load("root-cause", self.file)
 
     def test_not_toml(self):
-        self.refused("[shared", "not valid TOML")
+        self.refused("[root-cause", "not valid TOML")
 
     def test_an_unknown_section(self):
         self.refused(f"{GOOD}\n[root_cause]\nrounds = 2\n", "root_cause")
 
     def test_an_unknown_field(self):
-        self.refused(self.changed("rounds = 3", "rounds = 3\nround = 2"), "[shared]", "round")
+        self.refused(self.changed("rounds = 3", "rounds = 3\nround = 2"), "[root-cause]", "round")
 
     def test_a_missing_field(self):
         for field in ("provider", "model", "thinking", "rounds", "minutes", "usd_per_analysis", "usd_per_run", "failures_without_question", "new_versions"):
             with self.subTest(field):
                 lines = [line for line in GOOD.splitlines() if not line.startswith(f"{field} =")]
-                self.refused("\n".join(lines), "[shared]", field)
+                self.refused("\n".join(lines), "[root-cause]", field)
 
     def test_a_wrong_type(self):
         for old, new in (("rounds = 3", 'rounds = "3"'), ("rounds = 3", "rounds = true"), ("rounds = 3", "rounds = 2.5"),
                          ("minutes = 15", "minutes = true"), ('model = "claude-opus-5-6"', "model = 5"), ("usd_per_run = 6.0", 'usd_per_run = "6"')):  # fmt: skip
             with self.subTest(new):
-                self.refused(self.changed(old, new), "[shared]", new.split()[0])
+                self.refused(self.changed(old, new), "[root-cause]", new.split()[0])
 
     def test_a_limit_that_is_no_limit(self):
         for field, value in (("rounds = 3", 0), ("minutes = 15", 0), ("usd_per_analysis = 2.0", -1), ("usd_per_run = 6.0", "inf"),
                              ("usd_per_run = 6.0", "nan"), ("failures_without_question = 3", 0), ("new_versions = 3", -3)):  # fmt: skip
             with self.subTest(field, value=value):
                 name = field.split()[0]
-                self.refused(self.changed(field, f"{name} = {value}"), "[shared]", name)
+                self.refused(self.changed(field, f"{name} = {value}"), "[root-cause]", name)
 
     def test_an_unknown_provider(self):
         self.refused(self.changed('"anthropic"', '"antropic"'), "provider", "anthropic, openai")
@@ -119,7 +130,8 @@ class SettingsTest(unittest.TestCase):
                 self.refused(self.changed(f"\n{old}", f"\n{new}"), "gpt-6.2-sol")
 
     def test_the_values_of_every_agent_are_checked(self):
-        self.refused(f"{GOOD}\n[test-writing]\nthinking = \"huge\"\n", "[test-writing]", "thinking")
+        before, writing = GOOD.split("[test-writing]\n")
+        self.refused(f"{before}[test-writing]\n{writing.replace('default', 'huge')}", "[test-writing]", "thinking")
 
     def test_the_check_for_secrets_accepts_the_committed_file(self):
         # A copy of it lies next to the evidence.

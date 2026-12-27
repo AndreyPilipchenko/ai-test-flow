@@ -6,7 +6,7 @@
 
 ```toml
 # Provider, model, thinking level and limits of all agents. Never put a key here; keys belong in .env.
-[shared]
+[root-cause]
 provider = "anthropic"
 model = "claude-opus-5-6"
 thinking = "default"            # the provider's own word, or "default"
@@ -17,7 +17,11 @@ usd_per_run = 6.0
 failures_without_question = 3
 new_versions = 3
 
-# An agent can replace shared values in a section with its name: [root-cause] or [test-writing].
+# A person works with this agent, so it has no limits. It runs only with anthropic.
+[test-writing]
+provider = "anthropic"
+model = "claude-opus-5-6"
+thinking = "default"
 
 # Only for providers that report no cost. US dollars for 1 million tokens, looked up on 2026-12-27.
 [prices."gpt-6.2-sol"]
@@ -28,6 +32,8 @@ most_output = 128000
 ```
 
 ## Config
+
+Every agent has a section of its own with all its fields. `[root-cause]` has every field, `[test-writing]` only the first three.
 
 | Field | Rule |
 |---|---|
@@ -46,7 +52,8 @@ most_output = 128000
 
 ## Rules for the whole file
 
-- `[shared]` holds every field of Config. The sections of agents hold only fields of Config.
+- Every agent needs its section, and nothing is taken from another one. There are no shared values.
+- A limit in `[test-writing]` is refused, because it would do nothing.
 - Unknown sections, unknown fields and wrong types are refused. `true` is not a number.
 - The values of **every** agent are checked, whichever one starts.
 - `openai` needs a Price for its model.

@@ -30,7 +30,7 @@ Checked again after the design: no exception.
 
 ## Design
 
-**Where a value comes from.** `[shared]` holds a value for every agent. A section with the name of an agent may replace some of them. Nothing else is read: no option, no environment variable, no default in the code.
+**Where a value comes from.** Every agent has its own complete section, and only the prices are used by all. A value that several agents need is written once for each of them, so that a change for one agent never changes another. Nothing else is read: no option, no environment variable, no default in the code.
 
 **One copy for each analysis.** `start.py` and the watcher check the file, then put a copy next to the evidence. The container reads only this copy, so a later change cannot reach a running analysis, and the copy shows afterwards what was used. The existing check for secrets covers it too.
 
