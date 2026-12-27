@@ -94,6 +94,7 @@ approvals/                          the bot; not in agents/, because it uses no 
 scripts/publish-bug.ts              drafts from a bot branch, the bot's approval, bug by tag
 scripts/collect_records.py          one pull request for finished findings
 scripts/approval_gate.py            the three checks of the contract, for approve-spec.yml and rerun.yml
+scripts/rerun_approval.py           preview and check of a rerun, for rerun.yml
 .github/workflows/publish.yml       saves the preview, fetches the draft apart from the code
 agent/open-pr.sh                    can push a draft without a pull request
 agent/as-bot.ts                     keeps the new keys away from the container
