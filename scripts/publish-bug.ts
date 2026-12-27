@@ -111,7 +111,7 @@ async function checkGate(context: Context): Promise<void> {
 }
 
 /** Returns the evidence of a manual run on main of the test repository, straight from GitHub. */
-async function fetchEvidence(context: Context, id: string): Promise<{ text: string; outcomes: RunOutcomes; cases: { id: string; status: string }[] }> {
+async function fetchEvidence(context: Context, id: string): Promise<{ text: string; outcomes: RunOutcomes; cases: { id: string; status: string }[]; attempt: number }> {
   const repository = testRepository(context.env);
   const run = await github(context, `/actions/runs/${id}`, repository);
   if (run.path === rerunWorkflow) throw new Stop(`Run ${id} is a rerun, which only shows whether a failure is stable. Start ${testWorkflow} by hand on main`);
@@ -130,7 +130,7 @@ async function fetchEvidence(context: Context, id: string): Promise<{ text: stri
     const { githubRun, testsCommit } = JSON.parse(readText(join(folder, 'run.json')));
     if (String(githubRun) !== id || testsCommit !== run.head_sha) throw new Stop(`The evidence of run ${id} names another run or commit`);
     const casesFile = join(folder, 'cases.json');
-    return { text, outcomes: JSON.parse(text), cases: existsSync(casesFile) ? JSON.parse(readText(casesFile)) : [] };
+    return { text, outcomes: JSON.parse(text), cases: existsSync(casesFile) ? JSON.parse(readText(casesFile)) : [], attempt: run.run_attempt };
   } catch (error) {
     if (error instanceof Stop) throw error;
     throw new Stop(`Run ${id} has no usable evidence; it may have expired`);
@@ -319,7 +319,9 @@ async function buildPreview(context: Context, drafts: string): Promise<Preview> 
     if (!finding.fixedVersion) throw new Stop(`${id} names no fixedVersion`);
     testRun = retestRun;
     version = finding.fixedVersion;
-    const { outcomes, cases } = await fetchEvidence(context, testRun);
+    const { outcomes, cases, attempt } = await fetchEvidence(context, testRun);
+    // GitHub's own button does the same as Rerun: it repeats a run until it passes.
+    if (attempt > 1) throw new Stop(`Run ${testRun} was repeated (attempt ${attempt}), which only shows whether a failure is stable. Start ${testWorkflow} by hand on main`);
     if (outcomes.version !== version) throw new Stop(`Run ${testRun} tested ${outcomes.version}, but the fixed version is ${version}`);
     for (const testCase of [finding.case, ...alsoCases]) {
       const results = outcomes.tests.filter((test) => test.id === testCase);
