@@ -29,8 +29,7 @@ BUTTONS = {
 }
 
 # Requests on GitHub
-# The limit is FR-026 of spec 002.
-INVESTIGATE = ("starts the root cause agent for {cases}. It uses AI and costs at most 6 US dollars. "
+INVESTIGATE = ("starts the root cause agent for {cases}. It uses AI and draws additional cost. "
                "This request stays as it is and still waits for Approve or Reject.")
 INVESTIGATING = "You pressed Investigate. The watcher starts the analysis, and its result follows as a new message. This request still waits for your answer."
 INVESTIGATED = "Investigate was pressed already for this test run. This press changed nothing."
@@ -91,7 +90,7 @@ LOCAL_TITLES = {
     "stats": "How the agent worked",
 }
 LOCAL_BUTTONS = {
-    "investigate": "starts the root cause agent for the new failures of this run. It uses AI, up to the cost named above. Without a press, nothing starts.",
+    "investigate": "starts the root cause agent for the new failures of this run. It uses AI and draws additional cost. Without a press, nothing starts.",
     "continue": "publishes exactly this draft on a public branch. A bug or task still needs your Approve on its exact text.",
     "keep-private": "publishes nothing and deletes nothing. The draft stays on your computer. Use it for a possible new vulnerability.",
     "rerun": "runs the same tests once more, with the same version and commit, to see whether the failure is stable. "

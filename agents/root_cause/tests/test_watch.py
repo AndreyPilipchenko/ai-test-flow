@@ -231,7 +231,7 @@ class WatchTest(Folders):
         self.assertIn('TC-002: same cause, F-001, "Error: wrong sender"', message["text"])
         question, = self.fail(202, cases=four, version="v2")
         self.assertEqual((question["kind"], len(self.started)), ("question", 1))
-        for text in (*four, "6 US dollars"):
+        for text in (*four, "draws additional cost"):
             self.assertIn(text, question["text"])
 
     # Answers
