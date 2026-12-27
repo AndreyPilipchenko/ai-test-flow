@@ -32,7 +32,7 @@ CLOSE = {"kind": "close-bug", "investigate": ["TC-005"],
          "links": {**PREVIEW["links"], "Retest": f"https://github.com/{OWNER}/ai-test-flow-tests/actions/runs/200"}}
 
 # A step of rerun.yml that waits after the failed run 200.
-RERUN = {"repository": "ai-test-flow-tests", "environment": "rerun", "path": ".github/workflows/rerun.yml", "event": "workflow_run",
+RERUN = {"repository": "ai-test-flow-tests", "environment": "spec-approval", "path": ".github/workflows/rerun.yml", "event": "workflow_run",
          "preview": {"kind": "rerun", "source": "200", "title": "Checks", "text": "Chatwoot v4.20.3\nTC-001\nTC-002", "context": [], "references": {}, "links": {}}}
 
 

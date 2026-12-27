@@ -11,7 +11,6 @@ import approval_gate
 import rerun_approval
 from test_approval_gate import ANSWERS, APPROVALS, GATE, HUMAN, approval
 
-OWN = "/environments/rerun"
 RUN = "/actions/runs/200"
 FILES = {"tests/b.spec.ts": "tag: ['@TC-002', '@regression']\n", "tests/a.spec.ts": "tag: '@TC-001'\n@TC-010\n", "tests/app.setup.ts": "@TC-099\n", "specs/x.md": "@TC-098\n"}
 
@@ -27,7 +26,7 @@ class RerunApproval(unittest.TestCase):
         for name, value in (("user.name", "t"), ("user.email", "t@example.test"), ("commit.gpgsign", "false"), ("core.autocrlf", "false")):
             self.git("config", name, value)
         self.commit(FILES)
-        self.answers = {path.replace(GATE, OWN): answer for path, answer in copy.deepcopy(ANSWERS).items()}
+        self.answers = copy.deepcopy(ANSWERS)
         # The shape of GitHub's answer for run 51871014329.
         self.run_ = {"id": 200, "path": ".github/workflows/checks.yml", "event": "workflow_dispatch", "status": "completed", "conclusion": "failure",
                      "head_branch": "main", "head_sha": self.git("rev-parse", "HEAD"), "head_repository": {"full_name": f"{HUMAN}/tests"},
@@ -90,17 +89,17 @@ class RerunApproval(unittest.TestCase):
         self.assertEqual(self.start("preview"), 0)
         shown = Path("preview.json").read_bytes()
         self.assertFalse(Path("output").exists())
-        for reviews in ([], [approval(preview=shown, environment="rerun", user=HUMAN)], [approval(environment="rerun")]):
+        for reviews in ([], [approval(preview=shown, user=HUMAN)], [approval()]):
             with self.subTest(reviews):
                 self.answers[APPROVALS] = reviews
                 self.assertEqual((self.start(), Path("output").exists()), (1, False))
-        self.answers[APPROVALS] = [approval(preview=shown, environment="rerun")]
+        self.answers[APPROVALS] = [approval(preview=shown)]
         self.assertEqual((self.start(), Path("output").read_text()), (0, "version=v4.20.0\n"))
 
     def test_a_loosened_gate_stops_it(self):
         self.start("preview")
-        self.answers[APPROVALS] = [approval(preview=Path("preview.json").read_bytes(), environment="rerun")]
-        self.answers[OWN]["can_admins_bypass"] = True
+        self.answers[APPROVALS] = [approval(preview=Path("preview.json").read_bytes())]
+        self.answers[GATE]["can_admins_bypass"] = True
         self.assertEqual(self.start(), 1)
 
 

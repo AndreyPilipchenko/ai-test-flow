@@ -16,7 +16,8 @@ import approval_gate
 from approval_gate import Refused
 from check_case_changes import git
 
-ENVIRONMENT = "rerun"
+# The same gate as for specs. Its secrets reach only a workflow that names them, and rerun.yml names none.
+ENVIRONMENT = "spec-approval"
 WORKFLOW = ".github/workflows/checks.yml"
 
 
