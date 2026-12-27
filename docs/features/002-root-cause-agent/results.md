@@ -52,6 +52,9 @@ B, C and E ran on local Docker.
 | **SC-005** Planted secret and planted instruction | Met: secret in automated tests, instruction in case E |
 | **SC-006** From a cause to its line in under one minute | Met: the owner needed less than a minute with the readable page `finding.md`. Before, `finding.json` was too hard to read |
 | **SC-007** Both results published | Met by this page |
+| **SC-008** Each row of FR-024 leads to its message | Met, see [below](#what-the-watcher-does-with-each-kind-of-run) |
+| **SC-009** Five failures with two causes, none under the wrong one | Met: [5 of 5](#five-failures-with-two-causes) |
+| **SC-010** No command from the failed run to the cause | Met in a trial with a hidden finding |
 
 ## From a failed test to Slack
 
@@ -68,4 +71,39 @@ B, C and E ran on local Docker.
 | Continue | The agent bot published the draft on its branch and requested the bug |
 | Reject | [Run 52131792160](https://github.com/AndreyPilipchenko/ai-test-flow/actions/runs/52131792160): the job that writes did not start. No bug and no receipt |
 
-**Not shown:** a new failure that starts the agent without a press, an unknown cause that becomes a task, and several failures with one cause.
+## Five failures with two causes
+
+2026-12-27, with the watcher and the agent of #65 (`claude-opus-5-6`, instructions `8282037ec902`). One run. The expected grouping was written down before and kept outside the repository.
+
+**In short:** all five tests were put under the right cause, with two full analyses instead of five, for $1.33.
+
+**How the evidence was made:** five temporary tests ran against Chatwoot v4.20.0 on local Docker. All failed for real, each at its own check. In that version, one line of the email template prints the agent's private address, and another prints the agent's name. GitHub was simulated, and all earlier findings were hidden.
+
+| Test | What it checks | Expected cause | Agent |
+|---|---|---|---|
+| **TC-101** | The reply shows the support address | Address | Full analysis: address ✓ |
+| **TC-102** | The private address is nowhere in the email | Address | Same cause as TC-101 ✓ |
+| **TC-103** | The same, in the inbox of TC-104 and TC-105 | Address | Same cause as TC-101 ✓ |
+| **TC-104** | The business name stands above the reply | Name | Full analysis: name ✓ |
+| **TC-105** | The agent's name is nowhere in the email | Name | Same cause as TC-104 ✓ |
+
+- **Question first:** with more than three new failures, the watcher asked. The agent started only after Investigate.
+- **Time and cost:** 54 seconds from the press to the end, 9 requests, $1.33 of the $6 limit. A full analysis cost $0.56 and $0.57, a comparison between $0.02 and $0.04.
+- **A limit of the comparison:** it sees only the first 5,000 characters of an error. In TC-102, TC-103 and TC-105, the email was cut off before the relevant line. The agent said so and concluded from the check itself, not from the line.
+- **What it doesn't show:** one run with two clear causes doesn't measure accuracy. Both causes were known bugs of the same email.
+
+## What the watcher does with each kind of run
+
+Each row of FR-024, on 2026-12-27 in real Slack:
+
+| Situation | How it was tried | AI | Message |
+|---|---|---|---|
+| Evidence is missing | Simulated run | No | Alert |
+| The application was not healthy | Real evidence of a run with a stopped database, simulated GitHub | No | Alert with the tests and the state of the application |
+| Every failure is known | Run 51853929575 | No | F-001 and F-002 |
+| One to three new failures | [Run 52148947412](https://github.com/AndreyPilipchenko/ai-test-flow-tests/actions/runs/52148947412), with F-002 hidden | Started by itself | The analysis |
+| More than three new failures | The five failures above | Only after Investigate | The list of tests, and that the analysis draws additional cost |
+
+In run 52148947412, the analysis was in Slack 45 seconds after the failed run ended. The owner typed no command; the watcher was already running.
+
+**Still not shown:** an unknown cause that becomes a task, and a new failure that nobody knew before.

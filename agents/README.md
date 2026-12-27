@@ -43,7 +43,7 @@ python agents/root_cause/stats.py F-003
 
 Shows the last analysis, or the newest one of a finding: result, rounds, why answers were sent back, time, cost, tokens, what is left of the limits, and your answers in Slack. It uses no AI and sends nothing. While the watcher runs, `/stats` in Slack shows the same. Approve and Reject are not part of it, because GitHub keeps them.
 
-**Limits:** 3 rounds, 15 minutes and 2 US dollars per run. Claude Code checks its spending limit only after an answer, so an unusually expensive answer can go slightly over. A normal run cost about $0.54.
+**Limits:** 3 rounds, 15 minutes and 2 US dollars per run. Claude Code checks its spending limit only after an answer, so an unusually expensive answer can go slightly over. A normal run cost about $0.54. Several failures of one run together get at most 6 US dollars; five failures with two causes cost $1.33.
 
 **Please check in each draft:** do the quotes really show the cause? "Confirmed" means that the second run fits, not that the explanation is complete. A possible new vulnerability is reported privately and never committed.
 

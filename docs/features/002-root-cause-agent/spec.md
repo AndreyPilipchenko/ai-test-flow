@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-25
 
-**Status**: Approved by the owner in #11 and built. Changed on 2026-12-26: automatic start, several failed tests, unstable tests, investigation tasks and statistics (User Stories 4 to 7, FR-022 to FR-043). This change is approved when its pull request is merged, and is not built yet.
+**Status**: Approved by the owner in #11 and built. Changed on 2026-12-26: automatic start, several failed tests, unstable tests, investigation tasks and statistics (User Stories 4 to 7, FR-022 to FR-043). This change was approved with its pull request, is built, and was tried with the real model on 2026-12-27 ([results](results.md)).
 
 **Input**: "The owner starts it on the redacted evidence of one finished test run. It proposes ranked causes with quotes for and against, code checks every quote, a fresh review tries to disprove the leading cause, and after at most three rounds it writes a draft finding, plus a bug text only for a product defect, for the owner to review in a pull request. It never decides pass or fail, never approves, and has no access to outside systems other than the AI model."
 
