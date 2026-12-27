@@ -14,10 +14,13 @@ from uuid import uuid4
 import texts
 from github import MAX_BYTES, Refused
 
-# The answers for the watcher of each kind. Request changes is added when something acts on it.
+# The answers for the watcher of each kind.
 BUTTONS = {"alert": (), "known": (), "question": ("investigate",), "remaining": ("investigate",), "analysis": ("continue", "keep-private"), "notice": (), "stats": ()}
 # Rerun is answered on GitHub, so it is not one of them.
 RERUN_KINDS = {"alert", "question", "analysis"}
+# The two answers of the window of Request changes.
+CHANGES = ("change-text", "analyse-again")
+MOST_CHANGES = 3
 REQUIRED = {"id", "kind", "run", "text"}
 # The watcher renews its sign every few seconds.
 WATCHER_SECONDS = 120
@@ -75,7 +78,7 @@ class Inbox:
             raise Refused(texts.LOCAL_WRONG)
         return Message(content["id"], content["kind"], content["run"], content["text"], finding, fingerprint, hashlib.sha256(data).hexdigest())
 
-    def answer(self, name: str, value: str) -> bool:
+    def answer(self, name: str, value: str, note: str = "") -> bool:
         """Stores the first answer, and returns False for every later one. The caller lets in one press at a time."""
         id, _, checksum = value.partition("/")
         if not re.fullmatch(r"[A-Za-z0-9-]{1,100}", id):
@@ -89,13 +92,39 @@ class Inbox:
             raise Refused(texts.LOCAL_CHANGED) from error
         if message.checksum != checksum:
             raise Refused(texts.LOCAL_CHANGED)
-        if name not in BUTTONS[message.kind]:
+        if name not in (CHANGES if note and message.kind == "analysis" else BUTTONS[message.kind]):
             raise Refused(texts.LOCAL_NO_BUTTON)
         content = {"id": id, "answer": name, "time": datetime.now(UTC).isoformat(timespec="seconds")}
         if message.fingerprint:
             content["fingerprint"] = message.fingerprint
+        if note:
+            content |= {"finding": message.finding, "note": note}
         self.store(target, content)
         return True
+
+    def finding(self, value: str) -> str:
+        """The finding of an analysis, or nothing if it was answered already."""
+        id, _, checksum = value.partition("/")
+        if (self.folder / f"{id}.answer.json").exists():
+            return ""
+        try:
+            message = self.load(self.folder / f"{id}.json")
+        except OSError as error:
+            raise Refused(texts.LOCAL_CHANGED) from error
+        if message.checksum != checksum:
+            raise Refused(texts.LOCAL_CHANGED)
+        return message.finding
+
+    def changes(self, finding: str) -> int:
+        """How often changes were requested for a finding. Answers are never deleted, so a restart changes nothing."""
+        answers = [json.loads(path.read_text(encoding="utf-8")) for path in self.folder.glob("*.answer.json")]
+        return sum(answer["answer"] in CHANGES and answer["finding"] == finding for answer in answers)
+
+    def change(self, name: str, finding: str, fingerprint: str, note: str) -> None:
+        """Passes on a note for a request on GitHub, which must be rejected already."""
+        id = f"change-{uuid4().hex[:12]}"
+        self.store(self.folder / f"{id}.answer.json", {"id": id, "answer": name, "finding": finding, "note": note, "fingerprint": fingerprint,
+                                                       "time": datetime.now(UTC).isoformat(timespec="seconds")})  # fmt: skip
 
     def watched(self) -> bool:
         """Whether the watcher runs. A crash is noticed after WATCHER_SECONDS."""

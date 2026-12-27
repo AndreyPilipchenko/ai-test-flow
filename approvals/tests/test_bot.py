@@ -16,6 +16,7 @@ class FakeSlack:
     def __init__(self):
         self.posts = []
         self.updates = []
+        self.windows = []
         self.refuse = lambda message: False
 
     def chat_postMessage(self, **message):
@@ -27,6 +28,11 @@ class FakeSlack:
     def chat_postEphemeral(self, user, **message):
         """Visible only to this user."""
         self.chat_postMessage(only=user, **message)
+
+    def views_open(self, trigger_id, view):
+        if self.refuse(view):
+            raise SlackApiError("refused", {"error": "expired_trigger_id"})
+        self.windows.append(view)
 
     def chat_update(self, **message):
         if self.refuse(message):
