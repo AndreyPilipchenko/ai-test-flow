@@ -88,7 +88,7 @@ class GraphTest(unittest.TestCase):
             result = json.loads((output / "result.json").read_text(encoding="utf-8"))
         self.assertIn("within 1 round.", result["causes"][0]["summary"])
         self.assertEqual((result["ai"]["provider"], result["ai"]["model"], result["ai"]["thinking"], result["ai"]["costFrom"]),
-                         ("anthropic", "claude-sonnet-5-6", "default", "reported"))
+                         ("claude-code", "claude-sonnet-5-6", "default", "reported"))
 
     def test_a_good_cause_needs_two_calls(self):
         finding = self.run_agent(proposal(), review(quotes=[AGAINST]))

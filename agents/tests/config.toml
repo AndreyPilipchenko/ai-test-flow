@@ -1,6 +1,6 @@
 # A fixed sample for the tests, so that a changed limit in agents/config.toml breaks none of them.
 [root-cause]
-provider = "anthropic"
+provider = "claude-code"        # the Claude sign-in, or the name of an entry [providers.<name>]
 model = "claude-opus-5-6"
 thinking = "default"            # the provider's own word, or "default"
 rounds = 3
@@ -10,13 +10,20 @@ usd_per_run = 6.0
 failures_without_question = 3
 new_versions = 3
 
-# A person works with this agent, so it has no limits. It runs only with anthropic.
+# A person works with this agent, so it has no limits. It runs only with claude-code.
 [test-writing]
-provider = "anthropic"
+provider = "claude-code"
 model = "claude-opus-5-6"
 thinking = "default"
 
-# Only for providers that report no cost. US dollars for 1 million tokens, looked up on 2026-12-27.
+# An example, not used: nobody has tried it with the real service.
+[providers.openai]
+site = "api.openai.com"         # the only site that a run can reach
+env = "OPENAI_API_KEY"          # the name of the value in .env
+# Stores no answers, and switches caching off, because writing to the cache has another price.
+options = { use_responses_api = true, store = false, prompt_cache_options = { mode = "explicit" } }
+
+# For every model besides those of claude-code. US dollars for 1 million tokens, looked up on 2026-12-27.
 [prices."gpt-6.2-sol"]
 input = 2.0
 output = 10.0

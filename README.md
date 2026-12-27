@@ -124,6 +124,7 @@ GitHub deletes the evidence files of a run after 90 days. The finding keeps its 
 | **M4** | Workflow that writes automated tests: from a requirement to test cases to a reviewed Playwright test |
 | **M5** | Performance checks |
 | **M6** | Stability checks |
+| **M7** | Optional: tests with models of other AI providers, support for Amazon Bedrock and Azure, and further checks |
 
 ## Structure
 
@@ -161,7 +162,7 @@ node aut/chatwoot/start.ts v4.20.0 --down   # stop it and delete its data
 
 In PowerShell, start the tests with `$env:AUT_VERSION = 'v4.20.0'; npm test`.
 
-With `v4.20.3` in all three places, TC-001 passes. To explain a failed run with the root cause agent, see [agents](agents/README.md); it needs a Claude sign-in. The Slack part needs [its own setup](docs/features/004-slack-approvals/quickstart.md).
+With `v4.20.3` in all three places, TC-001 passes. To explain a failed run with the root cause agent, see [agents](agents/README.md); it needs a sign-in or key of the AI provider that [agents/config.toml](agents/config.toml) names, by default Claude. The Slack part needs [its own setup](docs/features/004-slack-approvals/quickstart.md).
 
 ## Development
 

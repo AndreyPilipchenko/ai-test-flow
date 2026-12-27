@@ -9,6 +9,7 @@ from unittest import mock
 import settings
 from root_cause import graph, start
 from root_cause.evidence import Refused
+from root_cause.tests.openai_server import KEY, OpenAIServer, answered
 from root_cause.tests.samples import CASE, CASES_TABLE, CONFIG_FILE, DOWN, write_config, write_run, write_spec
 from root_cause.tests.test_graph import FakeModel, cause, proposal, review
 
@@ -146,6 +147,69 @@ class StartTest(Folders):
         with mock.patch.object(subprocess, "run") as run:
             RUN_CONTAINER(evidence, output, [], analyses=3)
         self.assertEqual([call.kwargs["timeout"] for call in run.call_args_list if "timeout" in call.kwargs], [3 * 240])
+
+    def compose(self, **changes):
+        """The files and values that the container would get."""
+        folder = self.root / "agent-runs" / "y"
+        (folder / "evidence").mkdir(parents=True, exist_ok=True)
+        write_config(folder / "evidence", **changes)
+        # A key that is set outside .env must not get in either.
+        with mock.patch.object(subprocess, "run") as run, mock.patch.dict("os.environ", OPENAI_API_KEY="outside", MODEL_API_KEY="outside"):
+            RUN_CONTAINER(folder / "evidence", folder / "output", [])
+        command = run.call_args_list[1]
+        names = [Path(value).name for name, value in zip(command.args[0], command.args[0][1:], strict=False) if name == "-f"]
+        self.assertNotIn(KEY, " ".join(command.args[0]))
+        environment = command.kwargs["env"]
+        self.assertNotIn("OPENAI_API_KEY", environment)
+        sites = Path(environment["SITES"]).read_text().split()
+        return names, environment.get("MODEL_API_KEY"), sites
+
+    def test_the_container_gets_only_what_belongs_to_the_chosen_provider(self):
+        with (self.root / ".env").open("a") as file:
+            file.write(f'OPENAI_API_KEY="{KEY}"\nOPENAI_API_KEY_OLD=other\n')
+        self.assertEqual(self.compose(), (["compose.yaml", "compose.claude-code.yaml"], None, ["api.anthropic.com", "claude.ai", "platform.claude.com"]))
+        self.assertEqual(self.compose(provider="openai", model="gpt-6.2-sol"), (["compose.yaml", "compose.key.yaml"], KEY, ["api.openai.com"]))
+
+    def test_openai_without_a_key_stops_before_the_container(self):
+        write_config(self.root, provider="openai", model="gpt-6.2-sol")
+        self.replace(settings, "FILE", self.root / "config.toml")
+        for line in ("", "OPENAI_API_KEY=\n", 'OPENAI_API_KEY=""\n', "OPENAI_API_KEY=   \nOTHER=x\n"):
+            with self.subTest(line):
+                (self.root / ".env").write_text(f"APP_PASSWORD={SECRET}\n{line}")
+                self.assertEqual(self.go(), 2)
+        self.assertEqual((self.containers, self.runs()), (0, []))
+        (self.root / ".env").write_text(f"APP_PASSWORD={SECRET}\nOPENAI_API_KEY={KEY}\n")
+        self.assertEqual((self.go(), self.containers), (0, 1))
+
+    def test_a_draft_made_with_openai_passes_every_check(self):
+        write_config(self.root, provider="openai", model="gpt-6.2-sol")
+        self.replace(settings, "FILE", self.root / "config.toml")
+        with (self.root / ".env").open("a") as file:
+            file.write(f"OPENAI_API_KEY={KEY}\n")
+        server = OpenAIServer(answered(proposal()), answered(review()))
+        self.addCleanup(server.close)
+
+        def container(evidence, output, arguments):
+            with server.used():
+                graph.main([*arguments, "--evidence", str(evidence), "--output", str(output)])
+
+        self.replace(start, "run_container", container)
+        self.assertEqual((self.go(), server.problems), (0, []))
+        draft = self.root / "findings" / "F-001"
+        ai = json.loads((draft / "finding.json").read_text(encoding="utf-8"))["ai"]
+        self.assertEqual((ai["provider"], ai["model"], ai["costUsd"], ai["costFrom"]), ("openai", "gpt-6.2-sol", 0.008, "calculated"))
+        self.assertTrue((draft / "bug.md").is_file())
+        for path in self.root.rglob("*"):
+            if path.is_file() and ".git" not in path.parts and path.name != ".env":
+                self.assertNotIn(KEY, path.read_text(encoding="utf-8", errors="replace"), path.name)
+
+    def test_planted_keys_of_both_providers_never_leave_the_computer(self):
+        with (self.root / ".env").open("a") as file:
+            file.write("OPENAI_API_KEY=sk-planted-4711-one\nANTHROPIC_API_KEY=sk-ant-planted-4711-two\n")
+        for key in ("sk-planted-4711-one", "sk-ant-planted-4711-two"):
+            with self.subTest(key):
+                self.assertEqual(self.go(log=f"value {key}\n"), 2)
+        self.assertEqual((self.containers, self.runs()), (0, []))
 
     def test_leaves_the_html_report_behind(self):
         run = write_run(self.root / "source", commit=self.commit)

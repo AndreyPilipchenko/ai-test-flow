@@ -1,30 +1,32 @@
 # Implementation Plan: One model configuration for all agents
 
+**Changed**: 2026-12-27, after PR 1: LangChain calls all providers besides Claude Code
+
 **Branch**: `feature/005-model-configuration-plan` | **Date**: 2026-12-27 | **Spec**: [spec.md](./spec.md)
 
 ## Summary
 
-One file, `agents/config.toml`, holds provider, model, thinking level, limits and prices. One small module reads and checks it. The root cause agent gets a checked copy with each analysis. `model.py` keeps the limits that count for every provider, and hands each request to one of two connections: Claude Code as today, or OpenAI over HTTPS. The container gets only the key and the network access of the chosen provider.
+One file, `agents/config.toml`, holds provider, model, thinking level, limits and prices. One small module reads and checks it. The root cause agent gets a checked copy with each analysis. `model.py` keeps the limits that count for every provider, and hands each request to one of two connections: Claude Code as today, or LangChain for every other provider. The container gets only the key and the network access of the chosen provider.
 
 ## Technical Context
 
-- **Language**: Python 3.12. No new dependency: `tomllib` reads the file, `urllib` calls OpenAI
+- **Language**: Python 3.12. New dependencies: `langchain` and `langchain-openai`, pinned. The lock file grows from 40 to 46 packages. `langgraph` stays as it is
 - **Storage**: the committed file, and its copy in the evidence folder of each analysis
 - **Testing**: `unittest`, with the fake `claude` command and a local stand-in for OpenAI. No key, no cost
 - **Runs on**: the owner's computer and the agent's container, as today
 - **Limits today**: 3 rounds, 15 minutes, 2 and 6 US dollars, 3 failures, 3 new versions. They become the first values
-- **Not tried**: the real OpenAI service. Everything about it comes from its documentation, read on 2026-12-27, see [research.md](./research.md)
+- **Not tried**: any real service besides Claude. What we know about LangChain comes from a trial against our stand-in, and about OpenAI from its documentation, both on 2026-12-27, see [research.md](./research.md)
 
 ## Constitution Check
 
 | Principle | How the design meets it | Result |
 |---|---|---|
 | **I. A person decides** | A changed limit needs a merged pull request; the file has the highest risk tier. The owner enters the keys | Pass |
-| **II. Evidence before claims** | The documentation says that OpenAI is tested only against a stand-in | Pass |
-| **III. Spec first** | Approved in #67 | Pass |
+| **II. Evidence before claims** | The documentation says that all providers besides Claude Code are tested only against a stand-in | Pass |
+| **III. Spec first** | Approved in #67. The change for LangChain is approved before its code is written | Pass |
 | **IV. Test first** | Each rule of [data-model.md](./data-model.md) gets a failing test first | Pass |
-| **V. Smallest change** | No library for many providers, no plug-in system, no second folder. Two connections in one file | Pass |
-| **Limits: no tools for the model** | OpenAI gets a request without tools, and an answer with anything besides text and thinking is refused | Pass |
+| **V. Smallest change** | One existing library instead of one connection of ours for each provider. No plug-in system of our own, no second folder | Pass |
+| **Limits: no tools for the model** | LangChain gets no tools, and an answer with a tool call is refused | Pass |
 
 Checked again after the design: no exception.
 
@@ -38,9 +40,17 @@ Checked again after the design: no exception.
 
 **Limits for every provider.** `Model.ask` keeps the time limit, the cost limit and the check of the answer. A connection only sends one request and returns data, model, tokens and cost.
 
-**Cost with OpenAI.** Its answers name tokens, not a price. The cost is calculated from the prices in the file. The size of an answer is limited to what the rest of the limit can pay. For this, each byte of the request counts as a full token, which is more than it can be. Caching is switched off, because each request starts with a random mark and nothing could be reused.
+**LangGraph and LangChain.** LangGraph stays and runs the steps of the agent: propose, check, disprove, repeat. LangChain is used only inside one step, for the request to the model. Its agents, tools, memory and tracing are not used.
 
-**Isolation.** `compose.yaml` keeps what all runs share. One small file per provider adds its sites for the proxy, and its key or sign-in. A run with OpenAI cannot see the Claude sign-in, and the other way round.
+**One connection for all other providers.** `init_chat_model` gets provider, model, key, size of the answer and thinking level under the same names for every provider. The answer comes back in the required form, with its tokens and the reason why it ended. What LangChain does not do stays ours: the hard time limit, the cost, only one attempt, the comparison of the model's name, and errors of which only the type is kept, because their text can hold the key. An answer that ended for any reason besides a normal end is refused.
+
+**Claude Code stays.** It is called `claude-code` in the file, so that `anthropic` can mean Claude with a key, as in LangChain. Anthropic allows the sign-in of a subscription only for its own applications.
+
+**Adding a provider.** `uv add` with its package and a pinned version, an entry `[providers.<name>]`, a price, and the key in `.env`. The name is the one that LangChain uses.
+
+**Cost with these providers.** Their answers name tokens, not a price. The cost is calculated from the prices in the file. The size of an answer is limited to what the rest of the limit can pay. For this, each byte of the request counts as a full token, which is more than it can be. Tokens that were written to a cache can have another price, so the cost is then not known and the run ends. The entry of OpenAI switches caching off.
+
+**Isolation.** `compose.yaml` keeps what all runs share. `compose.claude-code.yaml` adds the Claude sign-in, `compose.key.yaml` adds one key. `start.py` writes the one site of the chosen provider into the folder of the run, and the proxy reads it from there. A run with a key cannot see the Claude sign-in, and the other way round.
 
 **Test writing agent.** `agents/write_tests.py` starts Claude Code in the existing container with model and thinking level from the file, and refuses another provider. Rounds, time and cost limits do not apply: a person works with it and can stop it at any time.
 
@@ -65,13 +75,13 @@ agents/
 ├── settings.py                   new: reads and checks it, standard library only
 ├── write_tests.py                new: starts the test writing agent
 ├── compose.yaml                  shared part
-├── compose.anthropic.yaml        new: Claude sign-in and sites
-├── compose.openai.yaml           new: OpenAI key and site
-├── sites.anthropic.txt, sites.openai.txt   new: what the proxy allows
+├── compose.claude-code.yaml      new: Claude sign-in
+├── compose.key.yaml              new: the key of any other provider
+├── pyproject.toml, uv.lock       LangChain
 ├── tests/                        new: tests of settings.py and write_tests.py
 └── root_cause/
     ├── model.py                  limits for every provider
-    ├── connections.py            new: how Claude and OpenAI are called
+    ├── connections.py            new: Claude Code, and LangChain for all others
     └── graph, group, rewrite, start, watch, draft, stats   no fixed numbers any more
 approvals/
 ├── inbox.py, bot.py, texts.py    number of new versions from the file
@@ -85,13 +95,15 @@ approvals/
 | PR | Content | Proof |
 |---|---|---|
 | **1** | This plan, the file, all agents and the bot read it, provider and thinking level in the records | All tests with the stand-in; then one example case with the real Claude, after the owner agreed |
-| **2** | OpenAI, calculated cost, isolation per provider, documentation, results of the trial | Stand-in and network check, without a key |
+| **2** | This change, LangChain, calculated cost, isolation per provider, documentation, results of the trial | Stand-in and network check, without a key; then one example case with the real Claude, after the owner agreed |
 
 ## Risks
 
 | Risk | Answer |
 |---|---|
-| The real OpenAI service behaves differently from its documentation | Said in the README. The first real use starts with one case and a monthly cap |
+| LangChain or a provider's package changes how it behaves | Versions are pinned, and the tests against the stand-in run before every update |
+| More packages see the evidence and the key | Only the packages of providers that are used are installed. The proxy lets a run reach only one site |
+| A real service behaves differently from the stand-in | Said in the README. The first real use starts with one case and a monthly cap |
 | A price in the file is out of date | The date stands next to it. The cap at the provider is the last protection |
 | Claude Code replaces an unknown thinking level silently | The check knows which Claude models have levels and refuses the rest. An organization can still cap a level; Claude Code reports this only in its debug log |
 | The change touches every limit | The first values equal today's, and the existing tests stay as they are, except where they set a limit |

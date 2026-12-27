@@ -21,6 +21,8 @@ from root_cause import readable  # noqa: E402
 from root_cause.evidence import RUN_FILES, SPEC_FILES, Evidence, Refused  # noqa: E402
 
 AGENT = "root-cause"
+# Claude Code and its sign-in.
+CLAUDE_SITES = ("api.anthropic.com", "claude.ai", "platform.claude.com")
 # On top of the agent's own limit, which normally ends the run first.
 EXTRA_SECONDS = 2 * 60
 
@@ -61,13 +63,27 @@ def add_spec(evidence: Path, case: str, target: Path | None = None) -> None:
     raise Refused(f"{case} has no approved test case at commit {commit[:7]}")
 
 
+def read_key(name: str) -> str:
+    """Only this value, so that no other key from .env gets near the agent."""
+    file = ROOT / ".env"
+    found = re.search(rf"^{name}=[\"']?([^\s\"']+)", file.read_text(encoding="utf-8") if file.is_file() else "", re.MULTILINE)
+    return found[1] if found else ""
+
+
+def load_config(file: Path | None = None) -> settings.Config:
+    config = settings.load(AGENT, file)
+    if config.connection and not read_key(config.connection.env):
+        raise settings.Wrong(f"Set {config.connection.env} in .env, because the configuration file names {config.provider}")
+    return config
+
+
 def take_config(evidence: Path) -> settings.Config:
     """Puts a copy of the configuration file next to the evidence and checks it. The agent reads only this copy."""
     target = evidence / settings.COPY
     try:
         if settings.FILE.is_file():
             shutil.copyfile(settings.FILE, target)
-        return settings.load(AGENT, target)
+        return load_config(target)
     except settings.Wrong as error:
         raise Refused(str(error)) from error
 
@@ -85,10 +101,18 @@ def new_folder() -> Path:
 
 
 def run_container(evidence: Path, output: Path, arguments: list[str], module: str = "root_cause.graph", analyses: int = 1) -> None:
-    seconds = analyses * (settings.load(AGENT, evidence / settings.COPY).minutes * 60 + EXTRA_SECONDS)
+    config = settings.load(AGENT, evidence / settings.COPY)
+    seconds = analyses * (config.minutes * 60 + EXTRA_SECONDS)
     # A project of its own, so that runs at the same time do not stop each other.
-    compose = ["docker", "compose", "-p", f"root-cause-{output.parent.name.lower()}", "-f", str(ROOT / "agents" / "compose.yaml")]
-    environment = {**os.environ, "EVIDENCE": evidence.as_posix(), "OUTPUT": output.as_posix()}
+    files = [ROOT / "agents" / name for name in ("compose.yaml", "compose.key.yaml" if config.connection else "compose.claude-code.yaml")]
+    compose = ["docker", "compose", "-p", f"root-cause-{output.parent.name.lower()}", *(text for file in files for text in ("-f", str(file)))]
+    # The proxy lets the agent reach only these.
+    sites = output.parent / "sites.txt"
+    sites.write_text("\n".join([config.connection.site] if config.connection else CLAUDE_SITES) + "\n", encoding="utf-8", newline="\n")
+    environment = {name: value for name, value in os.environ.items() if not name.endswith("_API_KEY")}
+    environment |= {"EVIDENCE": evidence.as_posix(), "OUTPUT": output.as_posix(), "SITES": sites.as_posix()}
+    if config.connection:
+        environment["MODEL_API_KEY"] = read_key(config.connection.env)
     try:
         subprocess.run([*compose, "build", "--quiet", "agent"], env=environment, check=True)
         command = [*compose, "run", "--rm", "-T", "agent", "python", "-m", module, *arguments]

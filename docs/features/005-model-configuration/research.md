@@ -1,17 +1,37 @@
 # Research: One model configuration for all agents
 
-Read on 2026-12-27. Nothing here was tried with the real OpenAI service.
+Read on 2026-12-27. Nothing here was tried with a real service besides Claude.
 
 ## Decisions
 
 | Question | Decision | Why | Not chosen |
 |---|---|---|---|
 | Form of the file | TOML | Python 3.12 reads it without a package, and it allows comments, for example the date of a price | JSON has no comments. YAML needs a package |
-| How to call several providers | One small connection for each | Two connections are about 100 lines that we can read and test | LiteLLM and LangChain models: many more packages that would see the evidence and the key |
-| How to call OpenAI | Responses API over HTTPS with `urllib` | One request and one answer. No package to pin and update | The `openai` package: we would use one function of it, and it repeats failed requests by itself |
-| Time limit | The request runs in its own thread, and the run ends when time is up | `urllib` limits only the wait for the next byte, not the whole request | |
+| How to call several providers | LangChain, for all besides Claude Code | The aim is any supported provider without new code. LangGraph already brings its core package | One connection of ours for each provider: the first plan. It was built for OpenAI and replaced before it was merged |
+| How to call Claude | Claude Code, as today | It works with the owner's Claude sign-in | LangChain: needs a key that is billed separately |
+| Time limit | The request runs in its own thread, and the run ends when time is up | The limit of LangChain counts only the wait for the next byte | |
 | Second attempts | None, as today | A repeated request could cost money twice | |
 | Thinking level | The provider's own word, or `default` | The words differ between providers and models | A scale of our own would hide what is really used |
+
+## LangChain
+
+Tried on 2026-12-27 in a throwaway copy, against our stand-in for OpenAI. LangChain 1.7.1, langchain-openai 1.8.11.
+
+| Topic | Seen |
+|---|---|
+| Providers | `init_chat_model` lists 30 |
+| Packages | 46 in the lock file with OpenAI, 59 with OpenAI, Google and Claude's API, 40 before |
+| Same names for OpenAI, Google and Claude's API | `model`, `api_key`, `max_tokens`, `timeout`, `max_retries`, `reasoning_effort`, and the required form with `method="json_schema"`. Read in their code |
+| Good answer | Data in the required form, tokens, model name, no tools, one request |
+| Wrong form | Reported as an error of reading, with the tokens |
+| Answer cut off at its size | **Looks like a good answer.** Only its status says "incomplete", so we must check it |
+| Error 500 with `max_retries=0` | One request |
+| Attempts after an error 503 with `max_retries=0` | One each with OpenAI, Google and Claude's API, against a server that only fails |
+| Error 401 | **Its text held the key.** We keep only the type |
+| Redirect | Followed on the same site. The proxy refuses other sites |
+| An answer that drips | A limit of 2 seconds ended after 6. We need a limit of our own |
+
+**Claude subscription:** "OAuth authentication is intended exclusively for purchasers of Claude Free, Pro, Max, Ultra, Team, and Enterprise subscription plans and is designed to support ordinary use of Claude Code and other native Anthropic applications." ([Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance), read on 2026-12-27)
 
 ## OpenAI
 

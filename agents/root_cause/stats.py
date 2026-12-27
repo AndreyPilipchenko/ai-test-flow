@@ -81,6 +81,7 @@ def calculate(folder: Path) -> dict:
             "cached": sum(entry.get("cache_read_input_tokens") or 0 for entry in tokens),
             "output": sum(entry.get("output_tokens") or 0 for entry in tokens),
         },
+        "limits": {name: limit for name, limit in limits.items() if limit is not None},
         "left": {name: max(0, limit - used[name]) for name, limit in limits.items() if limit is not None},
         "notRead": sum(draft["notRead"].values()) if "notRead" in draft else None,
         "model": ai.get("model"),
@@ -117,8 +118,9 @@ def step_lines(found: dict) -> list[str]:
 
 
 def left(found: dict) -> str:
-    names = {"rounds": lambda value: f"{value} rounds", "seconds": lambda value: f"{value / 60:.1f} minutes", "costUsd": lambda value: f"${value:.2f}"}
-    return f"Left of the limits: {', '.join(names[name](value) for name, value in found['left'].items()) or 'not recorded'}"
+    names = {"rounds": lambda rest, limit: f"{rest} of {limit} rounds", "seconds": lambda rest, limit: f"{rest / 60:.1f} of {limit / 60:.1f} minutes",
+             "costUsd": lambda rest, limit: f"${rest:.2f} of ${limit:.2f}"}  # fmt: skip
+    return f"Left of the limits: {', '.join(names[name](value, found['limits'][name]) for name, value in found['left'].items()) or 'not recorded'}"
 
 
 def describe(found: dict) -> list[str]:

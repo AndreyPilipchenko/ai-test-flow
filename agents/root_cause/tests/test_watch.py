@@ -293,6 +293,17 @@ class WatchTest(Folders):
         message, = self.answer(question)
         self.assertEqual((message["kind"], len(self.started)), ("analysis", 1))
 
+    def test_a_missing_key_is_treated_like_a_wrong_configuration(self):
+        message = self.analysis()
+        self.configure(provider="openai", model="gpt-6.2-sol")
+        self.assertIn("OPENAI_API_KEY", self.change(message)[0]["text"].splitlines()[0])
+        self.assertEqual(Inbox(self.root / "agent-runs" / "inbox").changes("F-001"), 0)
+        question, = self.fail(201, version="v2")
+        self.assertEqual((question["kind"], len(self.started)), ("question", 1))
+        self.assertIn("OPENAI_API_KEY", question["text"])
+        self.replace(watch, "keys", lambda: ("1", "x"))
+        self.assertEqual(watch.main([]), 2)
+
     def test_known_failures_need_no_configuration(self):
         self.finding()
         self.configure(rounds=0)

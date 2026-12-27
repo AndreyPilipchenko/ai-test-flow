@@ -1,0 +1,16 @@
+# Added to compose.yaml when config.toml names claude-code.
+services:
+  agent:
+    environment:
+      NODE_USE_ENV_PROXY: '1'
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
+      DISABLE_AUTOUPDATER: '1'
+      CLAUDE_CONFIG_DIR: /home/node/.claude
+    volumes:
+      - claude:/home/node/.claude
+
+volumes:
+  claude:
+    # The sign-in made for the test writing agent (agent/README.md).
+    external: true
+    name: ai-test-flow-agent_claude
