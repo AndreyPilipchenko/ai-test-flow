@@ -9,7 +9,7 @@ from pathlib import Path
 
 import bot
 from inbox import Inbox
-from tests.samples import CLOSE, OWNER, FakeServer, connect
+from tests.samples import CLOSE, OWNER, RERUN, FakeServer, connect
 from tests.test_bot import SLACK_OWNER, FakeSlack
 
 PRINT = "f" * 64
@@ -34,7 +34,10 @@ class LocalMessages(unittest.TestCase):
         if kind == "analysis":
             message |= {"finding": "F-003", "fingerprint": PRINT}
         message = {field: value for field, value in {**message, **more}.items() if value is not None}
-        (self.folder / (name or f"{id}.json")).write_text(json.dumps(message), encoding="utf-8")
+        path = self.folder / (name or f"{id}.json")
+        path.write_text(json.dumps(message), encoding="utf-8")
+        # Old enough that the bot does not wait for a rerun.
+        os.utime(path, (time.time() - 600, time.time() - 600))
 
     def show(self, *arguments, **more) -> list[dict]:
         self.slack.posts.clear()
@@ -54,8 +57,8 @@ class LocalMessages(unittest.TestCase):
         return [json.loads(path.read_text(encoding="utf-8")) for path in sorted(self.folder.glob("*.answer.json"))]
 
     def test_each_kind_has_exactly_its_buttons(self):
-        # Rerun and Request changes follow with their own tasks, because nobody could act on them yet.
-        expected = {"alert": [], "known": [], "question": ["investigate"], "analysis": ["continue", "keep-private"], "notice": []}
+        # Request changes follows with its own task, because nobody could act on it yet.
+        expected = {"alert": [], "known": [], "question": ["investigate"], "remaining": ["investigate"], "analysis": ["continue", "keep-private"], "notice": []}
         for number, (kind, names) in enumerate(expected.items()):
             with self.subTest(kind):
                 post, = self.show(f"200-{number}", kind)
@@ -314,6 +317,113 @@ class LocalMessages(unittest.TestCase):
         self.bot.pressed.add(("ai-test-flow", 1))
         self.investigate()
         self.assertEqual((self.answers(), self.slack.updates), ([], []))
+
+    # Rerun
+
+    def press_rerun(self, user=SLACK_OWNER, index=-1):
+        button = next(item for item in self.buttons(index) if item["action_id"] == "rerun")
+        body = {"user": {"id": user}, "actions": [button], "message": {"ts": "7", "blocks": self.slack.posts[index]["blocks"]}}
+        self.bot.press(body, self.replies.append)
+
+    def updated(self) -> tuple[str, list[str]]:
+        blocks = self.slack.updates[-1]["blocks"]
+        return json.dumps(blocks), [item["action_id"] for block in blocks if block["type"] == "actions" for item in block["elements"]]
+
+    def test_rerun_is_offered_only_where_the_spec_says_so(self):
+        self.server.add(300, **RERUN)
+        expected = {"alert": ["rerun"], "known": [], "question": ["investigate", "rerun"], "remaining": ["investigate"],
+                    "analysis": ["continue", "keep-private", "rerun"], "notice": []}
+        for number, (kind, names) in enumerate(expected.items()):
+            with self.subTest(kind):
+                # The waiting step has no message of its own.
+                post, = self.show(f"200-{number}", kind)
+                self.assertEqual([button["action_id"] for button in self.buttons()], names)
+                # What is approved is shown: version, tests, commit and fingerprint.
+                for text in ("Chatwoot v4.20.3", "TC-002", "a" * 40, "Fingerprint"):
+                    self.assertEqual(text in json.dumps(post["blocks"]), "rerun" in names)
+        # A failure of another run.
+        self.show("201-a", "alert", run=201)
+        self.assertEqual(self.buttons(), [])
+
+    def test_rerun_answers_github_and_keeps_the_other_buttons(self):
+        self.server.add(300, **RERUN)
+        self.show(kind="analysis")
+        self.press_rerun()
+        (run, body), = self.server.answers
+        self.assertEqual((run, body["state"], body["environment_name"]), (300, "approved", "rerun"))
+        shown, names = self.updated()
+        self.assertEqual(names, ["continue", "keep-private"])
+        self.assertIn("The same tests run again", shown)
+        self.assertEqual(self.answers(), [])
+        # A second press of the old button.
+        self.press_rerun()
+        self.assertEqual(len(self.server.answers), 1)
+        self.assertIn("already has an answer", self.replies[0])
+        self.press("continue")
+        self.assertEqual(self.answers()[0]["answer"], "continue")
+
+    def test_the_result_of_a_rerun_follows_in_the_thread(self):
+        for conclusion, text in (("success", "intermittent"), ("failure", "ended with: failure")):
+            with self.subTest(conclusion):
+                self.server, self.slack = FakeServer(), FakeSlack()
+                self.bot = self.start()
+                self.server.add(300, **RERUN)
+                self.show(f"200-{conclusion}", "alert")
+                self.press_rerun()
+                self.assertEqual(self.updated()[1], [])
+                self.server.finish(300, conclusion)
+                self.bot.poll()
+                self.bot.poll()
+                self.assertEqual((len(self.slack.posts), self.slack.posts[-1]["thread_ts"]), (2, "7"))
+                self.assertIn(text, self.slack.posts[-1]["text"])
+                self.assertIn("actions/runs/300", self.slack.posts[-1]["text"])
+
+    def test_rerun_only_for_the_owner_and_only_while_it_waits(self):
+        self.server.add(300, **RERUN)
+        self.show(kind="question")
+        self.press_rerun(user="U0OTHER")
+        self.assertEqual((self.server.answers, self.slack.updates), ([], []))
+        self.server.finish(300, "failure")
+        self.press_rerun()
+        shown, names = self.updated()
+        self.assertEqual((self.server.answers, names), ([], ["investigate"]))
+        self.assertIn("Nothing was repeated", shown)
+        # It ended, so a later message does not offer it.
+        self.show("200-b", "question")
+        self.assertEqual([button["action_id"] for button in self.buttons()], ["investigate"])
+
+    def test_without_an_answer_of_github_rerun_can_be_pressed_again(self):
+        self.server.add(300, **RERUN)
+        self.show(kind="alert")
+        self.server.down = True
+        self.press_rerun()
+        self.assertEqual(self.updated()[1], ["rerun"])
+        self.server.down = False
+        self.press_rerun()
+        self.assertEqual(len(self.server.answers), 1)
+
+    def test_a_new_alert_waits_shortly_for_its_rerun(self):
+        def fresh(id, kind):
+            self.write(id, kind)
+            os.utime(self.folder / f"{id}.json")
+            self.bot.poll()
+
+        fresh("200-a", "alert")
+        self.assertEqual(self.slack.posts, [])
+        self.server.add(300, **RERUN)
+        self.bot.poll()
+        self.assertEqual([button["action_id"] for button in self.buttons()], ["rerun"])
+        # Without one, it comes after two minutes. Other kinds never wait.
+        self.server.finish(300, "failure")
+        self.slack.posts.clear()
+        fresh("200-b", "question")
+        self.assertEqual(self.slack.posts, [])
+        fresh("200-c", "remaining")
+        fresh("200-d", "analysis")
+        self.assertEqual(len(self.slack.posts), 2)
+        os.utime(self.folder / "200-b.json", (time.time() - 121, time.time() - 121))
+        self.bot.poll()
+        self.assertEqual(len(self.slack.posts), 3)
 
     # /stats
 

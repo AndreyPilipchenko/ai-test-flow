@@ -14,6 +14,7 @@ const approvalBot = 'ai-test-flow-approvals';
 const agentBot = 'ai-test-flow-bot-ap[bot]';
 const maxDraftBytes = 20_000_000;
 const testWorkflow = '.github/workflows/checks.yml';
+const rerunWorkflow = '.github/workflows/rerun.yml';
 const closedState = 'Done';
 const kinds = { file: 'file-bug', close: 'close-bug', task: 'create-task' } as const;
 type Action = keyof typeof kinds;
@@ -113,6 +114,7 @@ async function checkGate(context: Context): Promise<void> {
 async function fetchEvidence(context: Context, id: string): Promise<{ text: string; outcomes: RunOutcomes; cases: { id: string; status: string }[] }> {
   const repository = testRepository(context.env);
   const run = await github(context, `/actions/runs/${id}`, repository);
+  if (run.path === rerunWorkflow) throw new Stop(`Run ${id} is a rerun, which only shows whether a failure is stable. Start ${testWorkflow} by hand on main`);
   const trusted =
     run.event === 'workflow_dispatch' &&
     run.status === 'completed' &&

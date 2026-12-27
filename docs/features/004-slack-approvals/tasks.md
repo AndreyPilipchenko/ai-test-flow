@@ -73,7 +73,7 @@ Together with phase 7 of [spec 002](../002-root-cause-agent/tasks.md), which bui
 
 **Only if T030 worked. Independent Test**: let one run fail, wait, then press Rerun
 
-- [ ] T037 [US5] Test, then accept the kind `rerun` in the bot, and refuse a rerun as retest in scripts/publish-bug.ts (FR-031)
+- [x] T037 [US5] Test, then accept the kind `rerun` in the bot, and refuse a rerun as retest in scripts/publish-bug.ts (FR-031)
 - [ ] T038 [US5] Add .github/workflows/rerun.yml in `ai-test-flow-tests`: only after a failed run of Checks that the owner started by hand on `main`, with the action `test-chatwoot`, and the same version and commit
 - [ ] T039 [US5] The owner creates the environment `rerun`, for `main` only, with the approval bot as only approver
 

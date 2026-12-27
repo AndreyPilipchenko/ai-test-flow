@@ -14,8 +14,10 @@ from uuid import uuid4
 import texts
 from github import MAX_BYTES, Refused
 
-# The buttons of each kind. Rerun and Request changes are added when something acts on them.
-BUTTONS = {"alert": (), "known": (), "question": ("investigate",), "analysis": ("continue", "keep-private"), "notice": (), "stats": ()}
+# The answers for the watcher of each kind. Request changes is added when something acts on it.
+BUTTONS = {"alert": (), "known": (), "question": ("investigate",), "remaining": ("investigate",), "analysis": ("continue", "keep-private"), "notice": (), "stats": ()}
+# Rerun is answered on GitHub, so it is not one of them.
+RERUN_KINDS = {"alert", "question", "analysis"}
 REQUIRED = {"id", "kind", "run", "text"}
 # The watcher renews its sign every few seconds.
 WATCHER_SECONDS = 120

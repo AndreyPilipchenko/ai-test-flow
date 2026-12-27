@@ -15,6 +15,7 @@ docker compose --env-file .env -f approvals/compose.yaml down
 | **A known request waits** | The complete text arrives, with Approve and Reject under its last part. Approve asks once more |
 | **Anything else waits** | One warning without buttons, with the reason |
 | **The [watcher](../agents/README.md) wrote a message** | It arrives once, with the buttons of its kind. Investigate, Continue and Keep private are stored for the watcher and approve nothing |
+| **Rerun under a message about a failed run** | GitHub runs the same tests once more, with the same version and commit. The result follows in the thread. It changes no finding and cannot close a bug. Needs the workflow `rerun.yml` of `ai-test-flow-tests`; without it, the button is left out |
 | **Investigate in a request to close a bug** | The watcher must be running. Approve and Reject stay, and the request still waits |
 | **You type `/stats` or `/stats F-003`** | The [statistics](../agents/README.md) of the last analysis or of one finding, visible only to you. The watcher must be running |
 | **The bot stops** | Nothing is approved. After a restart, it shows again what still waits. Old messages keep working, but only for the text they show |

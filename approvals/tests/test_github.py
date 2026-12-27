@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest import mock
 
 import github
-from tests.samples import CLOSE, KEY, OWNER, PREVIEW, FakeServer, connect
+from tests.samples import CLOSE, KEY, OWNER, PREVIEW, RERUN, FakeServer, connect
 
 
 class WaitingSteps(unittest.TestCase):
@@ -50,6 +50,26 @@ class WaitingSteps(unittest.TestCase):
         self.server.add(1, repository="ai-test-flow-tests", **spec)
         self.assertEqual(self.github.load("ai-test-flow-tests", 1).preview["kind"], "merge-spec")
         self.refused("kind", repository="ai-test-flow-tests", **{**spec, "preview": {"kind": "file-bug"}})
+
+    def test_a_rerun_is_started_by_github_after_a_run_of_the_owner(self):
+        self.server.add(300, **RERUN)
+        self.assertEqual(self.github.load("ai-test-flow-tests", 300).preview["source"], "200")
+        bot = {"login": github.AGENT_BOT}
+        for reason, change in (
+            ("started by", {"event": "workflow_dispatch"}),
+            ("started by", {"event": "repository_dispatch"}),
+            ("started by", {"actor": bot, "triggering_actor": bot}),
+            ("main", {"head_branch": "feature"}),
+            ("kind", {"preview": {**RERUN["preview"], "kind": "merge-spec", "source": "15"}}),
+            # The bot would not show these.
+            ("preview", {"preview": {**RERUN["preview"], "source": "F-001"}}),
+            ("preview", {"preview": {**RERUN["preview"], "context": PREVIEW["context"]}}),
+            ("preview", {"preview": {**RERUN["preview"], "links": PREVIEW["links"]}}),
+        ):
+            with self.subTest(change):
+                self.refused(reason, **{**RERUN, **change})
+        # Nothing else may be asked for by this event.
+        self.refused("started by", event="workflow_run")
 
     def test_refuses_another_origin(self):
         other = {"login": "someone"}

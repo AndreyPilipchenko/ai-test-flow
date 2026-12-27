@@ -15,6 +15,7 @@ MAX_BLOCKS = 45
 MAX_MESSAGES = 10
 # Not the name of the button in the watcher's own messages, because its value differs.
 INVESTIGATE = "investigate-retest"
+RERUN = "rerun"
 
 SECRETS = re.compile(
     r"xox[a-z]-[\w-]{8,}|xapp-[\w-]{8,}|gh[a-z]_\w{20,}|github_pat_\w{20,}|PRIVATE KEY-----"
@@ -217,14 +218,22 @@ def in_parts(blocks: list[dict], last: list[dict], run: int) -> list[list[dict]]
     return parts
 
 
-def local(message: Message, address: str, secrets: list[str]) -> list[list[dict]]:
-    """A message of the watcher. Its kind decides about the buttons, never the file."""
+def local(message: Message, address: str, secrets: list[str], rerun: Request | None = None) -> list[list[dict]]:
+    """A message of the watcher. Its kind decides about the buttons, never the file. Rerun needs its waiting step."""
     check_secrets(message.text, secrets)
-    buttons = BUTTONS[message.kind]
+    buttons = [*BUTTONS[message.kind], *([RERUN] if rerun else [])]
+    repeated, origin = [], []
+    if rerun:
+        preview = rerun.preview
+        text = f"{preview['title']}\n{preview['text']}"
+        check_secrets(text, secrets)
+        repeated = exact_text(RERUN, text, preview["references"])
+        origin = [note(texts.ORIGIN.format(starter=rerun.starter, repository=rerun.repository, commit=preview["commit"], fingerprint=rerun.fingerprint))]
     blocks = [
         header(texts.LOCAL_TITLES[message.kind].format(run=message.run, finding=message.finding)),
         *[rich("section", words(piece)) for piece in pieces(message.text)],
         *([rich("section", link(texts.RUN_LINK, address))] if message.run else []),
+        *repeated,
     ]
     explained = [words(part, bold=number % 2 == 0) for name in buttons
                  for number, part in enumerate((texts.BUTTONS[name], f" {texts.LOCAL_BUTTONS[name]}\n"))]  # fmt: skip
@@ -232,8 +241,10 @@ def local(message: Message, address: str, secrets: list[str]) -> list[list[dict]
         {"type": "divider"},
         rich("section", *explained),
         {"type": "actions", "elements": [
+            button(rerun, RERUN) if name == RERUN else
             {"type": "button", "action_id": name, "value": f"{message.id}/{message.checksum}", "text": {"type": "plain_text", "text": texts.BUTTONS[name]}}
             for name in buttons]},
+        *origin,
     ] if buttons else []
     return in_parts(blocks, last, message.run)
 
@@ -266,8 +277,9 @@ def decided(blocks: list[dict], text: str) -> list[dict]:
     return [*(block for block in blocks if block["type"] != "actions"), *plain(text)]
 
 
-def investigating(blocks: list[dict]) -> list[dict]:
-    """The same message without Investigate. Approve and Reject stay."""
-    kept = [{**block, "elements": [item for item in block["elements"] if item.get("action_id") != INVESTIGATE]} if block["type"] == "actions" else block
+def without(blocks: list[dict], name: str, text: str) -> list[dict]:
+    """The same message with a text in place of one button. The other buttons stay."""
+    kept = [{**block, "elements": [item for item in block["elements"] if item.get("action_id") != name]} if block["type"] == "actions" else block
             for block in blocks]
-    return [*kept, *plain(texts.INVESTIGATING)]
+    # Slack refuses a row without buttons.
+    return [*(block for block in kept if block.get("elements") != []), *plain(text)]

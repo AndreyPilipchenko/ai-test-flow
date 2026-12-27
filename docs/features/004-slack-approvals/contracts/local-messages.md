@@ -17,16 +17,17 @@ Both programs run on the owner's computer and share one ignored folder, `agent-r
 |---|---|---|
 | `alert` | Application not healthy, or evidence missing | Rerun |
 | `known` | Every failure has a finding | None |
-| `question` | More than three new failures, or tests left at the cost limit | Investigate, and Rerun if nothing was analysed yet |
+| `question` | More than three new failures, or nothing could be analysed | Investigate, Rerun |
+| `remaining` | Some tests are analysed and some are left, for example at the cost limit | Investigate |
 | `analysis` | Finished analysis | Continue, Request changes, Keep private, Rerun |
 | `notice` | Result of an earlier answer | None |
 | `stats` | Answer to `/stats` | None |
 
 The bot takes the buttons from this table, never from the file. A file with an unknown kind, a missing or unknown field, a secret or more than 1 MB is not shown; the bot reports only its name and the reason. The bot adds the link to the run itself.
 
-A button is offered only once something acts on it: Rerun follows with T037, Request changes with T043. The answer to `/stats` is shown only to the owner.
+A button is offered only once something acts on it: Request changes follows with T043. The answer to `/stats` is shown only to the owner.
 
-**Rerun** is not answered here. The bot looks for the waiting step of `rerun.yml` for the same run and answers GitHub, see [approval.md](./approval.md). If there is none, the button is left out.
+**Rerun** is not answered here. The bot looks for the waiting step of `rerun.yml` for the same run and answers GitHub, see [approval.md](./approval.md). If there is none, the button is left out. GitHub needs a moment after a failed run, so the bot holds an `alert` or a `question` back for up to 2 minutes until the step waits. The other buttons stay after Rerun was pressed.
 
 ## From the bot: `<id>.answer.json`
 
