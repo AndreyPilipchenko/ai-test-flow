@@ -67,7 +67,7 @@ Together with phase 7 of [spec 002](../002-root-cause-agent/tasks.md), which bui
 - [x] T034 [US4] Write approvals/inbox.py and move all texts to approvals/texts.py (FR-033)
 - [x] T035 [US4] Test, then let the watcher publish a draft after Continue and start its request: changed draft, failed push, product defect, unknown cause, other cause (FR-026, FR-027)
 - [x] T047 [US4] Test, then add `investigate` to the preview of a request to close a bug, and the button Investigate to the bot: another user, second press, request answered already, no unexplained failure, failure analysed already, watcher not running (FR-043)
-- [ ] T036 [US6] Test, then add `/stats`: last analysis, one finding, unknown finding, nothing stored, another user (FR-032)
+- [x] T036 [US6] Test, then add `/stats`: last analysis, one finding, unknown finding, nothing stored, another user (FR-032)
 
 ## Phase 7: User Story 5 - Rerun (pull requests 4 and 5)
 

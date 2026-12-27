@@ -85,6 +85,7 @@ LOCAL_TITLES = {
     "question": "A test run failed. Start the analysis?",
     "analysis": "Finished analysis: {finding}",
     "notice": "Result of your answer",
+    "stats": "How the agent worked",
 }
 LOCAL_BUTTONS = {
     "investigate": "starts the root cause agent for the new failures of this run. It uses AI, up to the cost named above. Without a press, nothing starts.",
@@ -95,6 +96,11 @@ RUN_LINK = "Test run on GitHub"
 STORED = "You pressed {button}. Your answer is stored and waits for the watcher. If the watcher is not running, start it."
 NOT_STORED = "Nothing was stored. {reason}."
 STORE_FAILED = "Your answer was not stored, because its file could not be written. Press again later."
+STATS_ONLY_OWNER = "Only the owner can see the statistics."
+STATS_USAGE = "Type /stats for the last analysis, or /stats F-003 for one finding."
+STATS_ASKED = "The watcher collects the statistics. They follow in the approvals channel in a few seconds, visible only to you."
+STATS_WATCHER_OFF = "The watcher is not running, so nothing was asked. Start agents/root_cause/watch.py on your computer, then type /stats again."
+STATS_FAILED = "Your question was not stored, because its file could not be written. Try again later."
 CANNOT_SHOW = "A message of the watcher cannot be shown"
 SLACK_REFUSED_LOCAL = "Slack did not take the complete message. Read the file in agent-runs/inbox"
 LOCAL_TOO_LARGE = "The file is too large"

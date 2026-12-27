@@ -9,14 +9,15 @@ import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from uuid import uuid4
 
 import texts
 from github import MAX_BYTES, Refused
 
 # The buttons of each kind. Rerun and Request changes are added when something acts on them.
-BUTTONS = {"alert": (), "known": (), "question": ("investigate",), "analysis": ("continue", "keep-private"), "notice": ()}
+BUTTONS = {"alert": (), "known": (), "question": ("investigate",), "analysis": ("continue", "keep-private"), "notice": (), "stats": ()}
 REQUIRED = {"id", "kind", "run", "text"}
-# The watcher renews its sign every 30 seconds.
+# The watcher renews its sign every few seconds.
 WATCHER_SECONDS = 120
 
 
@@ -62,7 +63,9 @@ class Inbox:
         valid = (
             all(isinstance(value, str) for value in (content["id"], content["kind"], content["text"], finding, fingerprint))
             and re.fullmatch(r"[A-Za-z0-9-]{1,100}", content["id"]) and path.name == f"{content['id']}.json"
-            and content["kind"] in BUTTONS and type(content["run"]) is int and content["run"] > 0 and content["text"].strip()
+            and content["kind"] in BUTTONS and type(content["run"]) is int
+            # Statistics belong to no single run.
+            and (content["run"] == 0 if content["kind"] == "stats" else content["run"] > 0) and content["text"].strip()
             and re.fullmatch(r"F-\d+" if content["kind"] == "analysis" else r"(F-\d+)?", finding, re.ASCII)
             and re.fullmatch(r"[0-9a-f]{64}" if content["kind"] == "analysis" else "", fingerprint)
         )
@@ -107,6 +110,12 @@ class Inbox:
             return False
         self.store(target, {"id": id, "answer": "investigate", "run": run, "cases": cases, "time": datetime.now(UTC).isoformat(timespec="seconds")})
         return True
+
+    def ask_stats(self, finding: str) -> None:
+        """Asks the watcher for the statistics of a finding, or of the last analysis. Its answer has the same id."""
+        id = f"stats-{uuid4().hex[:12]}"
+        self.store(self.folder / f"{id}.answer.json",
+                   {"id": id, "answer": "stats", "finding": finding, "time": datetime.now(UTC).isoformat(timespec="seconds")})  # fmt: skip
 
     def store(self, target: Path, content: dict) -> None:
         # Under another name first, so that the watcher never reads half a file.

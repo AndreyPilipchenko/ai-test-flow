@@ -4,6 +4,7 @@ GitHub keeps the state, so a restart loses nothing. Start: see README.md.
 """
 import logging
 import os
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -80,7 +81,11 @@ class Bot:
         try:
             message = self.inbox.load(path)
             for blocks in messages.local(message, run_link(self.github.owner, REPOSITORIES[1], message.run), self.secrets):
-                self.post(texts.LOCAL_TITLES[message.kind].format(run=message.run, finding=message.finding), blocks=blocks)
+                title = texts.LOCAL_TITLES[message.kind].format(run=message.run, finding=message.finding)
+                if message.kind == "stats":
+                    self.slack.chat_postEphemeral(channel=self.channel, user=self.owner_id, text=title, blocks=blocks)
+                else:
+                    self.post(title, blocks=blocks)
             return
         except Refused as error:
             reason = str(error)
@@ -110,6 +115,24 @@ class Bot:
             self.close(message, texts.STORED.format(button=texts.BUTTONS[action["action_id"]]))
         else:
             reply(texts.ANSWERED)
+
+    def stats(self, body: dict, reply: Callable[[str], object]) -> None:
+        """Passes the question of /stats to the watcher. The bot never sees the stored analyses."""
+        finding = (body.get("text") or "").strip().upper()
+        if body["user_id"] != self.owner_id:
+            reply(texts.STATS_ONLY_OWNER)
+        elif not re.fullmatch(r"(F-\d{3,9})?", finding, re.ASCII):
+            reply(texts.STATS_USAGE)
+        elif not self.inbox.watched():
+            reply(texts.STATS_WATCHER_OFF)
+        else:
+            try:
+                self.inbox.ask_stats(finding)
+            except OSError as error:
+                log.warning("A question was not stored: %s", type(error).__name__)
+                reply(texts.STATS_FAILED)
+                return
+            reply(texts.STATS_ASKED)
 
     def show(self, repository: str, run: int) -> None:
         try:
@@ -241,6 +264,11 @@ def main() -> None:
         ack()
         bot.investigate(body, lambda text: respond(text, response_type="ephemeral", replace_original=False))
 
+    def handle_stats(ack, body, respond):
+        ack()
+        bot.stats(body, lambda text: respond(text, response_type="ephemeral"))
+
+    app.command("/stats")(handle_stats)
     app.action(messages.INVESTIGATE)(handle_investigate)
     for name in ("investigate", "continue", "keep-private"):
         app.action(name)(handle_local)

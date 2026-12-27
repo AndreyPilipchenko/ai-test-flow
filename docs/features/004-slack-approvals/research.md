@@ -71,6 +71,16 @@ The refusals of SC-004, tried with the throwaway pull request [#19](https://gith
 
 In the first case, the buttons disappeared at once after the press.
 
+`/stats`, tried in real Slack on 2026-12-27 with the bot and watcher of T036:
+
+| Typed | Seen |
+|---|---|
+| `/stats` and `/stats F-002` | The statistics of the last analysis and of F-002, sent 7 to 13 seconds after the question |
+| `/stats F-099` | An answer that no analysis is stored |
+| `/stats hello` | How to use the command, at once |
+
+The owner saw all answers marked as visible only to them.
+
 ## Not tested
 
 - **A draft pushed by the agent bot.** Its first push was refused, because the branch existed already.

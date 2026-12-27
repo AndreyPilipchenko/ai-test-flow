@@ -40,7 +40,7 @@ python agents/root_cause/stats.py
 python agents/root_cause/stats.py F-003
 ```
 
-Shows the last analysis, or the newest one of a finding: result, rounds, why answers were sent back, time, cost, tokens, what is left of the limits, and your answers in Slack. It uses no AI and sends nothing. Approve and Reject are not part of it, because GitHub keeps them.
+Shows the last analysis, or the newest one of a finding: result, rounds, why answers were sent back, time, cost, tokens, what is left of the limits, and your answers in Slack. It uses no AI and sends nothing. While the watcher runs, `/stats` in Slack shows the same. Approve and Reject are not part of it, because GitHub keeps them.
 
 **Limits:** 3 rounds, 15 minutes and 2 US dollars per run. Claude Code checks its spending limit only after an answer, so an unusually expensive answer can go slightly over. A normal run cost about $0.54.
 

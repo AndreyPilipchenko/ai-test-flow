@@ -23,7 +23,7 @@ from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "agents")]
-from root_cause import readable, start  # noqa: E402
+from root_cause import readable, start, stats  # noqa: E402
 from root_cause.evidence import RUN_FILES, Refused, Run  # noqa: E402
 from root_cause.publish import Drafts, GitHub, NotAllowed, Unavailable  # noqa: E402
 
@@ -35,7 +35,8 @@ MAX_BYTES = 100_000_000
 MOST_FAILURES = 3
 HIGHEST_COST = "6 US dollars"
 LOCK_PORT = 47653
-SECONDS_BETWEEN_SIGNS = 30
+# Also how long a question for statistics waits.
+SECONDS_BETWEEN_SIGNS = 5
 
 
 class TestRuns(GitHub):
@@ -127,14 +128,38 @@ def read_run(folder: Path, number: int, commit: str) -> Run:
     return run
 
 
+def answer_stats(inbox: Path) -> None:
+    """Answers /stats from the stored records. It changes nothing, so it needs no open message."""
+    for path in inbox.glob("stats-*.answer.json"):
+        id = path.name.removesuffix(".answer.json")
+        # The answer has the same id, so its file shows that the question was answered.
+        if not re.fullmatch(r"stats-[0-9a-f]{12}", id) or (inbox / f"{id}.json").exists():
+            continue
+        try:
+            question = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        if not isinstance(question, dict):
+            continue
+        finding = question.get("finding")
+        if question.get("id") != id or question.get("answer") != "stats" or not isinstance(finding, str) or not re.fullmatch(r"(F-\d+)?", finding, re.ASCII):
+            continue
+        try:
+            text = stats.report(inbox.parent, finding or None) or f"No analysis{f' of {finding}' if finding else ''} is stored on this computer."
+        except Exception as error:
+            text = f"The stored analysis cannot be read: {type(error).__name__}"
+        write_whole(inbox / f"{id}.json", {"id": id, "kind": "stats", "run": 0, "text": text})
+
+
 def show_alive(file: Path, stop: threading.Event) -> None:
-    """Lets the bot see that the watcher runs, also during a long analysis."""
+    """Lets the bot see that the watcher runs, and answers /stats, also during a long analysis."""
     while not stop.is_set():
         try:
             file.parent.mkdir(parents=True, exist_ok=True)
             file.touch()
+            answer_stats(file.parent)
         except OSError as error:
-            print(f"The bot cannot see the watcher: {type(error).__name__}", file=sys.stderr, flush=True)
+            print(f"The bot cannot reach the watcher: {type(error).__name__}", file=sys.stderr, flush=True)
         stop.wait(SECONDS_BETWEEN_SIGNS)
     file.unlink(missing_ok=True)
 

@@ -224,7 +224,7 @@ def local(message: Message, address: str, secrets: list[str]) -> list[list[dict]
     blocks = [
         header(texts.LOCAL_TITLES[message.kind].format(run=message.run, finding=message.finding)),
         *[rich("section", words(piece)) for piece in pieces(message.text)],
-        rich("section", link(texts.RUN_LINK, address)),
+        *([rich("section", link(texts.RUN_LINK, address))] if message.run else []),
     ]
     explained = [words(part, bold=number % 2 == 0) for name in buttons
                  for number, part in enumerate((texts.BUTTONS[name], f" {texts.LOCAL_BUTTONS[name]}\n"))]  # fmt: skip
