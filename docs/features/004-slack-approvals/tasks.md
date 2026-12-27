@@ -88,11 +88,11 @@ After T033 to T035, because the watcher carries it out. **Independent Test**: an
 
 ## Phase 8: Trials and text
 
-- [ ] T026 Try SC-003 to SC-006 on GitHub and in Slack. Also try to answer a waiting step with the agent bot's key (FR-016), and confirm in the settings that no app may merge in `ai-test-flow` (FR-004). A real rejection also covers half of T017 in spec 001
+- [x] T026 Try SC-003 to SC-006 on GitHub and in Slack. Also try to answer a waiting step with the agent bot's key (FR-016), and confirm in the settings that no app may merge in `ai-test-flow` (FR-004). A real rejection also covers half of T017 in spec 001. Done 2026-12-27; a second Slack user and a second press are covered by tests only
 - [ ] T027 Let someone who sees only GitHub name the approver, time and text of a decision (SC-007)
-- [ ] T028 Update README.md, docs/features/001-bug-approval/quickstart.md and specs/README.md of the test repository
+- [x] T028 Update README.md, docs/features/001-bug-approval/quickstart.md and specs/README.md of the test repository
 - [ ] T029 With the next real bug: from failed run to closed bug with three presses, then one records pull request (SC-001). With the next changed expectation: one approval in Slack and one pull request for its test (SC-002)
-- [ ] T040 Try SC-008 and SC-009 in Slack
+- [x] T040 Try SC-008 and SC-009 in Slack. Done 2026-12-27; a rerun that passes, a second Slack user and a second press are covered by tests only
 
 ## Dependencies
 

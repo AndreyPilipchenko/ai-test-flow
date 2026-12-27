@@ -115,11 +115,23 @@ Request changes, tried on 2026-12-27 with real Slack, real GitHub and the real A
 | Analyse again writes the text of the bug new, so an earlier change of the wording was lost without a word | The message names the old and the new title, and says that the text is new |
 | A blank line and part of an indent of the first note were missing in what the bot received | None. It is not known whether copying or Slack removed them |
 
+The last checks of SC-003 to SC-006, FR-004 and FR-016, on 2026-12-27:
+
+| Check | Seen |
+|---|---|
+| The approval bot's key tries to make a branch, create a file, start a workflow and send an event in both repositories, and to merge a closed pull request in the test repository | GitHub refused all nine attempts (403). GitHub lists its rights as: read Actions and metadata, write deployments |
+| Planted links, mentions, formatting, emoji, a button and a hidden character, in a simulated request in real Slack | All shown as plain text, with only the bot's own buttons |
+| A planted secret, in a simulated request in real Slack | A warning without the secret and without buttons |
+| An unknown waiting step, simulated, in real Slack | A warning without buttons |
+| The rules for `main` in this repository, read from GitHub | Only the repository admin role, which is the owner, may bypass them, and only in a pull request. No app is on the lists |
+| The agent bot's key answers a waiting step | Refused (403) in row 5 of the first table, in the trial environment |
+
 ## Not tested
 
-- **A rerun that passes.** Both failures of the trial are real bugs, so only the bot's tests cover the message about intermittent behaviour.
+- **A rerun that passes.** Both failures of the trial are real bugs, so only the bot's tests cover the message about intermittent behaviour. The owner accepted this on 2026-12-27; the first real unstable test can show it.
 - **A draft pushed by the agent bot.** Its first push was refused, because the branch existed already.
-- **A press by a real second Slack user.** The workspace has only the owner. The tests of the bot must cover another user ID.
+- **A press by a real second Slack user.** The workspace has only the owner. The bot's tests cover another user ID. The owner accepted this on 2026-12-27.
+- **A second press in real Slack.** The buttons disappear after the first one, so only the bot's tests cover it.
 - A merge by the spec merger with a failed check. The refused push shows that the rule for checks applies to the app; in the trial of SC-004, our own script stopped the request before that rule was needed.
 - Analyse again from a request on GitHub. The trial used it under an analysis. The way through GitHub is the same as for Change the text.
 - A new version that is cancelled, or stopped in between, with the real AI. The tests cover both.
