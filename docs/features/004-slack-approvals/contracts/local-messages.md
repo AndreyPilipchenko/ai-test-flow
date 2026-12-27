@@ -49,4 +49,5 @@ A button is offered only once something acts on it: Rerun follows with T037, Req
 
 1. It accepts only an answer that fits an open message of its own. `/stats` is one exception, because it changes nothing. The second is `investigate` with a `run`: the watcher reads that run from GitHub itself and accepts it only under the rules for a failed run. The third is a change to a request on GitHub: the fingerprint is then the one of that preview, and the watcher accepts it only for a finding it published itself and after GitHub shows that request as rejected.
 2. For `continue`, it calculates the fingerprint of the draft again. If it differs, nothing is published, and a new message follows.
-3. It writes the answer to the run record, then acts, then sends a `notice`.
+3. It acts, sends a `notice`, and writes the answer to the run record. If it is stopped in between, it repeats the work after its next start. A branch with the same draft is used again, and one with another draft is never replaced.
+4. After `continue`, the leading cause decides: unknown leads to a request for a task, otherwise a product defect among the causes leads to a request for a bug. For other causes only the branch is made.

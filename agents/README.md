@@ -26,11 +26,11 @@ Add `--second <folder>` with a run that separates the possible causes, for examp
 uv run --locked --project approvals python agents/root_cause/watch.py
 ```
 
-It checks once a minute for finished runs of **Checks** that were started by hand on `main`, and writes a message to `agent-runs/inbox/` for each failed one: an alert, the known findings, a finished analysis or a question. Up to three new failures start the agent at once, more only after an answer. It needs the agent bot's app with the right **Actions: Read-only**, and gives its token no other right.
+It checks once a minute for finished runs of **Checks** that were started by hand on `main`, and writes a message to `agent-runs/inbox/` for each failed one: an alert, the known findings, a finished analysis or a question. Up to three new failures start the agent at once, more only after an answer. It needs the agent bot's app with the rights **Actions: Read-only** and **Contents: Read and write**. One token only reads test runs, another only writes content of this repository.
 
 - Runs that ended before the first start are left alone. `--run <number>` handles one of them.
 - `agent-runs/watch.json` holds what was handled. After a stop during an analysis, the watcher asks before it spends money again.
-- Drafts stay in `agent-runs/<time>/output/F-xxx/draft/`. Nothing is published.
+- Drafts stay in `agent-runs/<time>/output/F-xxx/draft/`. **Continue** in Slack pushes exactly the shown draft to the public branch `bot/finding-f-xxx` and requests its bug or task, which still needs Approve. **Keep private** publishes nothing.
 
 **Limits:** 3 rounds, 15 minutes and 2 US dollars per run. Claude Code checks its spending limit only after an answer, so an unusually expensive answer can go slightly over. A normal run cost about $0.54.
 

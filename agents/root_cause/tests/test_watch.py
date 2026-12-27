@@ -7,7 +7,7 @@ import unittest.mock
 import zipfile
 from pathlib import Path
 
-from root_cause import group, start, watch  # watch makes the files of the bot importable
+from root_cause import group, start, watch  # this makes the files of the bot importable
 from inbox import Inbox  # isort: skip
 from root_cause.model import Cancelled
 from root_cause.tests.samples import DOWN, ERROR, write_json, write_run
@@ -15,6 +15,18 @@ from root_cause.tests.test_graph import FakeModel, cause, proposal, review
 from root_cause.tests.test_start import SECRET, Folders
 
 OLD, RUN = 100, 200
+
+
+class FakeDrafts:
+    """Publishing, without GitHub."""
+
+    def __init__(self):
+        self.published, self.error = [], None
+
+    def publish(self, draft, finding, action):
+        if self.error:
+            raise self.error
+        self.published.append((finding, action))
 
 
 class FakeGitHub:
@@ -56,13 +68,16 @@ class WatchTest(Folders):
         self.git("init", "-q", "-b", "main")
         (self.root / ".gitignore").write_text("/agent-runs/\n/ai-test-flow-tests/\n.env\n")
         self.push("main")
-        self.github = FakeGitHub()
+        self.github, self.drafts = FakeGitHub(), FakeDrafts()
         self.answers, self.started = [], []
         self.replace(start, "run_container", self.container)
         self.replace(watch, "fetch", lambda folder: None)
         self.github.add(OLD)
-        self.watcher = watch.Watcher(self.github)
+        self.watcher = self.new_watcher()
         self.watcher.poll()
+
+    def new_watcher(self):
+        return watch.Watcher(self.github, self.drafts)
 
     def git(self, *arguments):
         identity = ["-c", "user.name=test", "-c", "user.email=test@example.test", "-c", "commit.gpgsign=false"]
@@ -183,7 +198,7 @@ class WatchTest(Folders):
                                 (204, {"change": {"TC-001": {"errors": []}}})):  # fmt: skip
             with self.subTest(number):
                 shutil.rmtree(self.root / "agent-runs", ignore_errors=True)
-                self.watcher = watch.Watcher(self.github)
+                self.watcher = self.new_watcher()
                 self.watcher.poll()
                 # Another version has no known finding to compare with.
                 if number != 202:
@@ -245,7 +260,7 @@ class WatchTest(Folders):
         self.github.error = watch.Unavailable("GitHub did not answer")
         self.assertEqual(self.answer(question), [])
         self.github.error = None
-        watch.Watcher(self.github).poll()
+        self.new_watcher().poll()
         self.assertEqual(len(self.started), 1)
 
     def test_a_limit_keeps_the_draft_and_asks_for_the_rest(self):
@@ -290,6 +305,110 @@ class WatchTest(Folders):
         self.assertEqual(message["kind"], "known")
         self.assertIn("TC-002: same cause, F-001", message["text"])
 
+    # Answers to an analysis
+
+    def analysis(self, *answers):
+        self.answers = list(answers) or [proposal(), review()]
+        message, = self.fail()
+        self.draft, = (self.root / "agent-runs").glob("*/output/F-001/draft")
+        return message
+
+    def go_on(self, message, answer="continue", **changes):
+        return self.answer(message, answer, **{"fingerprint": message["fingerprint"], **changes})
+
+    def test_continue_publishes_the_draft_and_asks_by_its_leading_cause(self):
+        defect, unknown, other = cause(), cause("unknown", "Too little evidence"), cause("environment")
+        cases = [([proposal(defect), review()], "file"), ([proposal(unknown)], "task"), ([proposal(unknown, defect)], "task"),
+                 ([proposal(other), review()], None), ([proposal(other, defect), review()], "file")]  # fmt: skip
+        for answers, action in cases:
+            with self.subTest(action):
+                shutil.rmtree(self.root / "agent-runs")
+                shutil.rmtree(self.root / "downloads", ignore_errors=True)
+                self.drafts.published.clear()
+                self.watcher = self.new_watcher()
+                self.github.runs.pop(RUN, None)
+                self.watcher.poll()
+                notice, = self.go_on(self.analysis(*answers))
+                self.assertEqual(self.drafts.published, [("F-001", action)])
+                self.assertEqual((notice["kind"], notice["finding"]), ("notice", "F-001"))
+                self.assertIn("bot/finding-f-001", notice["text"])
+                self.assertIn({"file": "file its bug", "task": "create its task", None: "Nothing more is requested"}[action], notice["text"])
+
+    def test_each_analysis_is_answered_once_and_the_answer_is_recorded(self):
+        message = self.analysis()
+        self.go_on(message)
+        self.watcher.poll()
+        self.new_watcher().poll()
+        self.assertEqual((len(self.drafts.published), self.messages()), (1, []))
+        record = [json.loads(line) for line in (self.draft.parent.parent / "run.jsonl").read_text(encoding="utf-8").splitlines()]
+        answers = [(line["result"], line["finding"], line["message"], line["done"]) for line in record if line["step"] == "answer"]
+        self.assertEqual(answers, [("continue", "F-001", message["id"], True)])
+
+    def test_keep_private_publishes_nothing(self):
+        notice, = self.go_on(self.analysis(), "keep-private")
+        self.assertEqual((notice["kind"], self.drafts.published), ("notice", []))
+        self.assertIn("output/F-001/draft", notice["text"])
+        self.assertTrue(self.draft.is_dir())
+
+    def test_an_answer_with_another_fingerprint_or_name_changes_nothing(self):
+        message = self.analysis()
+        for answer, changes in (("continue", {"fingerprint": "0" * 64}), ("investigate", {}), ("continue", {"id": "x"})):
+            self.assertEqual(self.go_on(message, answer, **changes), [])
+        self.assertEqual((self.drafts.published, len(self.started)), ([], 1))
+
+    def test_a_changed_draft_is_shown_again_before_it_is_published(self):
+        message = self.analysis()
+        path = self.draft / "bug.md"
+        path.write_text(path.read_text(encoding="utf-8") + "\nOne more line\n", encoding="utf-8")
+        again, = self.go_on(message)
+        self.assertEqual((self.drafts.published, again["kind"], again["finding"]), ([], "analysis", "F-001"))
+        self.assertIn("changed", again["text"].splitlines()[0])
+        self.assertNotEqual((again["id"], again["fingerprint"]), (message["id"], message["fingerprint"]))
+        self.go_on(again)
+        self.assertEqual(self.drafts.published, [("F-001", "file")])
+
+    def test_a_draft_that_is_broken_or_gone_is_not_offered_again(self):
+        message = self.analysis()
+        (self.draft / "bug.md").unlink()
+        notice, = self.go_on(message)
+        self.assertEqual((notice["kind"], self.drafts.published), ("notice", []))
+        self.assertIn("finding check", notice["text"])
+        self.answers = [proposal(cause("environment")), review()]
+        self.github.add(201, self.evidence(201, version="v2"), head_sha=self.commit)
+        self.watcher.poll()
+        second, = self.messages()
+        shutil.rmtree(next((self.root / "agent-runs").glob("*/output/F-002")))
+        self.assertEqual([message["kind"] for message in self.go_on(second)], ["notice"])
+
+    def test_a_secret_in_the_draft_stops_the_publishing(self):
+        message = self.analysis()
+        (self.draft / "bug.md").write_text(f"# Title\n\nThe probable cause: {SECRET}\n")
+        again, = self.go_on(message)
+        self.assertEqual((again["kind"], self.drafts.published), ("notice", []))
+        self.assertNotIn(SECRET, again["text"])
+
+    def test_after_a_failed_publishing_the_owner_can_press_again(self):
+        message = self.analysis()
+        for error in (watch.Unavailable("GitHub did not answer"), watch.NotAllowed("GitHub refused the request with HTTP 403"), ZeroDivisionError("x")):
+            self.drafts.error = error
+            again, = self.go_on(message)
+            self.assertEqual((again["kind"], again["fingerprint"]), ("analysis", message["fingerprint"]))
+            self.assertIn("Publishing failed", again["text"].splitlines()[0])
+            self.assertNotEqual(again["id"], message["id"])
+            message = again
+        self.drafts.error = None
+        self.assertEqual([notice["kind"] for notice in self.go_on(message)], ["notice"])
+        self.assertEqual(len(self.drafts.published), 1)
+
+    def test_a_stop_while_publishing_is_made_up_for_after_the_start(self):
+        message = self.analysis()
+        self.drafts.error = KeyboardInterrupt()
+        with self.assertRaises(KeyboardInterrupt):
+            self.go_on(message)
+        self.drafts.error = None
+        self.new_watcher().poll()
+        self.assertEqual(self.drafts.published, [("F-001", "file")])
+
     # Which runs
 
     def test_ignores_every_other_run(self):
@@ -309,21 +428,21 @@ class WatchTest(Folders):
         self.answers = [proposal(cause("environment")), review()]
         self.assertEqual(len(self.fail()), 1)
         self.watcher.poll()
-        watch.Watcher(self.github).poll()
+        self.new_watcher().poll()
         self.assertEqual((self.messages(), len(self.started)), ([], 1))
 
     def test_a_run_that_ended_while_the_watcher_was_off_is_handled_later(self):
         self.github.add(RUN)
-        watch.Watcher(self.github).poll()
+        self.new_watcher().poll()
         self.assertEqual([message["run"] for message in self.messages()], [RUN])
 
     def test_a_stop_during_the_analysis_never_starts_it_again_without_the_owner(self):
         with unittest.mock.patch.object(start, "run_container", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
             self.fail()
-        watch.Watcher(self.github).poll()
+        self.new_watcher().poll()
         message, = self.messages()
         self.assertEqual((message["kind"], message["run"], self.started), ("question", RUN, []))
-        watch.Watcher(self.github).poll()
+        self.new_watcher().poll()
         self.assertEqual(self.messages(), [])
 
     def test_an_outage_is_tried_again(self):
