@@ -28,11 +28,11 @@ expect(received).toBe(expected) // Object.is equality
 Expected: "Support B"
 Received: "Agent B"
 
-Cause (probable): In Chatwoot v4.20.0 the transcript email from the professional inbox Support B shows the agent name Agent B above the agent reply instead of the business name, which violates AC-2 and AC-3. The mail log already names only Support B as the sender of the email, so the fault appears to be in the transcript body, not in the inbox setup.
-To prove it: Open the TC-002 transcript email in Mailpit and read the sender line above the agent reply in the HTML and text parts, and confirm that inbox 2 has the sender name type Professional. If the line shows Agent B with that setting, the defect is confirmed.
+Cause (probable): In Chatwoot v4.20.0 the transcript email for the professional inbox Support B shows the agent name Agent B above the agent reply instead of the business name, which violates AC-2 and AC-3. Chatwoot's own log names Support B as the email sender, so the fault appears to be in the transcript body that Chatwoot renders; nothing in the evidence shows that Mailpit changed a name.
+To prove it: Render the conversation_transcript email for this conversation inside Chatwoot, without sending it, and read the name above the agent reply. If it is already Agent B there, Chatwoot is the cause and Mailpit is ruled out. If it is Support B, the name changed after Chatwoot or the test reads it wrongly.
 
 Evidence:
 - outcomes.json, line 45: Error: Expect the name above the agent reply to be
-- spec.md, line 12: Each agent reply in the transcript shows the inbox
-- spec.md, line 13: name anywhere: headers, HTML or text.
-- logs/chatwoot-v4-20-0-worker-1.log, line 238: Email sent from Support B
+- outcomes.json, line 45: Received: \"Agent B\"
+- spec.md, line 12: Each agent reply in the transcript shows the inbox's business name and support address as its sender.
+- logs/chatwoot-v4-20-0-worker-1.log, line 238: Email sent from Support B <support@account-b.example.test>

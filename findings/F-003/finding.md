@@ -29,11 +29,11 @@ Received: "Agent B"
 
 ## Cause 1: Product defect, probable
 
-In Chatwoot v4.20.0 the transcript email from the professional inbox Support B shows the agent name Agent B above the agent reply instead of the business name, which violates [AC-2](evidence/spec.md?plain=1#L12) and [AC-3](evidence/spec.md?plain=1#L13). The mail log already names only Support B as the sender of the email, so the fault appears to be in the transcript body, not in the inbox setup.
+In Chatwoot v4.20.0 the transcript email for the professional inbox Support B shows the agent name Agent B above the agent reply instead of the business name, which violates [AC-2](evidence/spec.md?plain=1#L12) and [AC-3](evidence/spec.md?plain=1#L13). Chatwoot's own log names Support B as the email sender, so the fault appears to be in the transcript body that Chatwoot renders; nothing in the evidence shows that Mailpit changed a name.
 
 **Why it is only probable:** There is no second run
 
-**What would prove or disprove it:** Open the TC-002 transcript email in Mailpit and read the sender line above the agent reply in the HTML and text parts, and confirm that inbox 2 has the sender name type Professional. If the line shows Agent B with that setting, the defect is confirmed.
+**What would prove or disprove it:** Render the conversation\_transcript email for this conversation inside Chatwoot, without sending it, and read the name above the agent reply. If it is already Agent B there, Chatwoot is the cause and Mailpit is ruled out. If it is Support B, the name changed after Chatwoot or the test reads it wrongly.
 
 **Speaks for it**
 
@@ -43,22 +43,22 @@ In Chatwoot v4.20.0 the transcript email from the professional inbox Support B s
 Error: Expect the name above the agent reply to be
 ```
 
+[outcomes.json, line 45](evidence/outcomes.json#L45)
+
+```text
+Received: \"Agent B\"
+```
+
 [spec.md, line 12](evidence/spec.md?plain=1#L12)
 
 ```text
-Each agent reply in the transcript shows the inbox
-```
-
-[spec.md, line 13](evidence/spec.md?plain=1#L13)
-
-```text
-name anywhere: headers, HTML or text.
+Each agent reply in the transcript shows the inbox's business name and support address as its sender.
 ```
 
 [logs/chatwoot-v4-20-0-worker-1.log, line 238](evidence/logs/chatwoot-v4-20-0-worker-1.log#L238)
 
 ```text
-Email sent from Support B
+Email sent from Support B <support@account-b.example.test>
 ```
 
 **Speaks against it**
@@ -66,15 +66,16 @@ Email sent from Support B
 [spec.md, line 31](evidence/spec.md?plain=1#L31)
 
 ```text
-Use only the configured business name as the sender name in the email header
+Chatwoot's inbox settings, v4.20.3
 ```
 
 ## Doubts from the review
 
-- The body of the transcript email is not in the evidence, so the name above the reply is known only from the test's error.
-- The code that reads the name above the reply is not shown, so a wrong selector or parser cannot be fully excluded.
-- No line shows the sender name setting of the inbox directly; it is only inferred from the sender in the mail log.
-- The spec cites inbox settings from v4.20.3 while the run used v4.20.0, so the expected behaviour may have come in a later version.
+- The transcript email's HTML and text are not in the evidence, so the rendered body cannot be checked directly.
+- The test code that reads the name above the reply is not shown, so a wrong selector or parser cannot be fully ruled out.
+- The inbox's sender name setting is only inferred from the log line, not shown directly.
+- The spec cites inbox settings from v4.20.3 while the tested version is v4.20.0, so the expected behaviour may have come in a later release.
+- The [AC-3](evidence/spec.md?plain=1#L13) violation is inferred from the received name, because no separate [AC-3](evidence/spec.md?plain=1#L13) check result is shown.
 
 ## Lines the AI did not read
 
@@ -92,4 +93,4 @@ Use only the configured business name as the sender name in the email header
 
 ---
 
-Causes proposed by AI (claude-opus-5-6, 2 calls, 23.5 s, $0.61). Code checked that each quote exists. Made from [finding.json](finding.json), which the checks use.
+Causes proposed by AI (claude-opus-5-6, 2 calls, 19.0 s, $0.59). Code checked that each quote exists. Made from [finding.json](finding.json), which the checks use.
