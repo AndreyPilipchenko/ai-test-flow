@@ -94,3 +94,26 @@ Free, without a sign-in:
 ```text
 uv run --locked --project agents python -m unittest discover -s agents
 ```
+
+## Knowledge base
+
+Finds the right place in the documentation, findings, specs and tests of both repositories. Word search only, so it is free and uses no AI. [Spec and plan](../docs/features/006-knowledge-base/spec.md)
+
+**Needs:** Git, Node 24, `.env`, and the clone of `ai-test-flow-tests` in this folder.
+
+```text
+uv run --locked --project approvals python agents/knowledge/ask.py update
+uv run --locked --project approvals python agents/knowledge/ask.py search how many logins are allowed
+uv run --locked --project agents python agents/knowledge/validate.py
+```
+
+| Command | What it does |
+|---|---|
+| `update` | Reads the merged files of both repositories and the newest test results again. Run it after a merge. Drafts and local files never get in |
+| `search` | Shows the five best places with kind, date and link |
+| `validate.py` | Measures how often the right place is among the first five, with the questions of [questions.json](knowledge/questions.json). Also runs in each pull request |
+
+- **It finds words, not meaning.** "Security hole" does not find "vulnerability". Try other words.
+- `update` masks real secrets and names their places: secret values from `.env`, and texts in the fixed format of a key, such as a Slack token. Words like "password" and made-up examples stay. [Exact definition](../docs/features/006-knowledge-base/spec.md) (FR-024)
+- A pull request that removes the right place of a question fails its check. Correct the question in the same pull request.
+- The search file is `agent-runs/knowledge/search.db`. You can delete it; `update` builds it again.
