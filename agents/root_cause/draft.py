@@ -9,7 +9,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from root_cause.evidence import Evidence
-from root_cause.model import MODEL
 from root_cause.rules import is_intermittent
 
 
@@ -46,13 +45,16 @@ class RunRecord:
 
     def summary(self, model, outcome: dict) -> dict:
         return {
-            "model": MODEL,
+            "provider": model.config.provider,
+            "model": model.config.model,
+            "thinking": model.config.thinking,
             "instructions": instructions_checksum(),
             "result": outcome["result"],
             "rounds": outcome.get("rounds"),
             "calls": len(model.calls),
             "durationSeconds": round(time.monotonic() - self.started, 1),
             "costUsd": round(model.spent, 4),
+            "costFrom": model.config.cost_from,
         }
 
     def finish(self, outcome: dict, model, rounds: int | None = None) -> None:

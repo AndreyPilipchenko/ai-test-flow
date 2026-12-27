@@ -1,7 +1,13 @@
 """Small, made-up evidence in the form that scripts/collect-evidence.ts writes."""
 
 import json
+import re
 from pathlib import Path
+
+import settings
+
+CONFIG_FILE = Path(settings.__file__).with_name("tests") / "config.toml"
+CONFIG = CONFIG_FILE.read_text(encoding="utf-8")
 
 CASE = "TC-001"
 COMMIT = "a" * 40
@@ -48,12 +54,22 @@ def write_run(
 
     (folder / "logs").mkdir(parents=True)
     (folder / "logs" / "app.log").write_text(log, newline="\n")
+    write_config(folder)
     write_json(folder / "run.json", {"testsCommit": commit, "collectedAt": "2026-01-01T10:01:00.000Z"})
     if outcomes:
         tests = [result(None, "The app is healthy", health, DOWN), result(case, f"{case}: sender", outcome, diagnostics)]
         write_json(folder / "outcomes.json", {"version": version, "startedAt": "2026-01-01T10:00:00.000Z", "errors": list(errors), "tests": tests})
         write_json(folder / "cases.json", [{"id": case, "status": "automated", "fingerprint": fingerprint}])
     return folder
+
+
+def write_config(folder: Path, **changes) -> None:
+    """The copy of the configuration file, with other values of the root cause agent."""
+    text = CONFIG
+    for name, value in changes.items():
+        text, found = re.subn(rf"^{name} = \S+", f"{name} = {json.dumps(value)}", text, count=1, flags=re.MULTILINE)
+        assert found
+    (folder / "config.toml").write_text(text, encoding="utf-8", newline="\n")
 
 
 def write_spec(folder: Path) -> None:

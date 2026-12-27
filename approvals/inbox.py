@@ -20,7 +20,6 @@ BUTTONS = {"alert": (), "known": (), "question": ("investigate",), "remaining": 
 RERUN_KINDS = {"alert", "question", "analysis"}
 # The two answers of the window of Request changes.
 CHANGES = ("change-text", "analyse-again")
-MOST_CHANGES = 3
 REQUIRED = {"id", "kind", "run", "text"}
 # The watcher renews its sign every few seconds.
 WATCHER_SECONDS = 120
@@ -116,9 +115,9 @@ class Inbox:
         return message.finding
 
     def changes(self, finding: str) -> int:
-        """How often changes were requested for a finding. Answers are never deleted, so a restart changes nothing."""
+        """How often changes were requested for a finding. Answers are never deleted, so a restart changes nothing. The watcher marks those that do not count."""
         answers = [json.loads(path.read_text(encoding="utf-8")) for path in self.folder.glob("*.answer.json")]
-        return sum(answer["answer"] in CHANGES and answer["finding"] == finding for answer in answers)
+        return sum(answer["answer"] in CHANGES and answer["finding"] == finding and answer.get("counts", True) for answer in answers)
 
     def change(self, name: str, finding: str, run: int, fingerprint: str, note: str) -> None:
         """Passes on a note for a request on GitHub, which must be rejected already."""

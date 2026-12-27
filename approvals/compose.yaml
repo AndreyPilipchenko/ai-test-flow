@@ -15,9 +15,10 @@ services:
       SLACK_CHANNEL_ID: ${SLACK_CHANNEL_ID:?}
       APPROVAL_APP_ID: ${APPROVAL_APP_ID:?}
       APPROVAL_APP_PRIVATE_KEY: ${APPROVAL_APP_PRIVATE_KEY:?}
-    # The only folder of the computer that it sees: messages of the watcher, and the owner's answers.
+    # All that it sees of the computer: messages of the watcher with the owner's answers, and the number of new versions.
     volumes:
       - ../agent-runs/inbox:/inbox
+      - ../agents/config.toml:/config.toml:ro
     read_only: true
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']

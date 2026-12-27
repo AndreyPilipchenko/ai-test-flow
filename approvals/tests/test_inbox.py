@@ -27,7 +27,7 @@ class LocalMessages(unittest.TestCase):
         self.bot = self.start()
 
     def start(self) -> bot.Bot:
-        return bot.Bot(connect(self.server), self.slack, SLACK_OWNER, "C1", [SECRET], Inbox(self.folder))
+        return bot.Bot(connect(self.server), self.slack, SLACK_OWNER, "C1", [SECRET], Inbox(self.folder), 3)
 
     def write(self, id="200-a", kind="question", name=None, **more):
         message = {"id": id, "kind": kind, "run": 200, "text": "Chatwoot v1: 4 new failures.\n- TC-001: new"}
@@ -209,7 +209,7 @@ class LocalMessages(unittest.TestCase):
         self.assertEqual(len(self.slack.posts), 1)
 
     def test_a_missing_folder_is_no_error(self):
-        bot.Bot(connect(self.server), self.slack, SLACK_OWNER, "C1", [], Inbox(self.folder / "none")).poll()
+        bot.Bot(connect(self.server), self.slack, SLACK_OWNER, "C1", [], Inbox(self.folder / "none"), 3).poll()
         self.assertEqual(self.slack.posts, [])
 
     def test_ignores_answers_and_unfinished_files(self):

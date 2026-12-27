@@ -27,7 +27,7 @@ The owner wants the agents to use another model, think less, or spend at most 1 
 1. **Given** the configuration file, **When** the owner opens it, **Then** they see provider, model, thinking level and every limit of every agent, and nowhere else is a second value that could win.
 2. **Given** a changed value, **When** an agent starts, **Then** it uses this value, and its record names it.
 3. **Given** a file with the values used today, **When** the root cause agent runs, **Then** it behaves as before this change.
-4. **Given** one agent with its own values, **When** it starts, **Then** it uses them, and all other agents use the shared values.
+4. **Given** a changed value of one agent, **When** the agents start, **Then** this agent uses it, and all other agents keep their values.
 
 ---
 
@@ -81,7 +81,7 @@ Some providers report a price for each answer, others only the number of tokens.
 **One file**
 
 - **FR-001**: Provider, model, thinking level and all limits of all agents MUST be read from one configuration file in the main repository. No agent may hold a second value in its code, and no option or setting may override the file silently.
-- **FR-002**: The file MUST have shared values for all agents. An agent MAY have its own value for any of them, in the same file.
+- **FR-002**: Every agent MUST have its own complete entry in the file. Agents share only the file, no values. A missing entry stops the start.
 - **FR-003**: The file MUST hold these limits: rounds, time and cost of one analysis, cost of one run, number of new failures that start the agent without a question, and number of new versions of a finding. Its first version MUST hold the values used today: 3 rounds, 15 minutes, 2 US dollars, 6 US dollars, 3 failures and 3 versions.
 - **FR-004**: The file MUST NOT hold a key, password or token. It is committed, and its changes are reviewed like code.
 - **FR-005**: The complete file MUST be checked before an agent sends anything. A missing, unknown or invalid value MUST stop the start with a message that names it.
@@ -120,7 +120,7 @@ Some providers report a price for each answer, others only the number of tokens.
 
 ### Key Entities
 
-- **Configuration file**: shared values, own values of single agents, and prices for models whose provider reports only tokens. Holds no secret.
+- **Configuration file**: one entry for each agent, and prices for models whose provider reports only tokens. Holds no secret.
 - **Connection**: the part that knows how one provider is called. Takes instructions, a request and the required form; returns checked data, the model's name, tokens and, if reported, the cost.
 - **Run record**: as in spec 002, now with provider, thinking level, limits and the origin of the cost.
 
@@ -128,7 +128,7 @@ Some providers report a price for each answer, others only the number of tokens.
 
 ### Measurable Outcomes
 
-- **SC-001**: The owner changes the model or a limit of all agents in one file within one minute, without help.
+- **SC-001**: The owner changes the model or a limit of any agent in one file within one minute, without help.
 - **SC-002**: Each value of the file is changed once in a test and appears in the next run. A search of the agents' code finds no second value.
 - **SC-003**: Ten wrong files, one for each kind of mistake, stop the start before anything is sent, each with a message that names the mistake.
 - **SC-004**: With Claude and the first version of the file, one example case of spec 002 gives the same type of leading cause as before. This is the only trial with a real model.

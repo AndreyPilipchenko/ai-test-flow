@@ -9,6 +9,12 @@ docker compose -f agent/compose.yaml exec agent check-isolation     # must repor
 docker compose -f agent/compose.yaml exec agent claude              # the person signs in here
 ```
 
+After the sign-in, start the agent with the model and thinking level of [agents/config.toml](../agents/config.toml):
+
+```sh
+python agents/write_tests.py
+```
+
 For another Chatwoot version, set `CHATWOOT_NETWORK`, `CHATWOOT_CONTAINER` and `MAILPIT_CONTAINER`, for example `chatwoot-v4-20-0_published`, `chatwoot-v4-20-0-rails-1` and `chatwoot-v4-20-0-mailpit-1`.
 
 A person opens a pull request as the bot, from the agent's clone in `/work/repo`:

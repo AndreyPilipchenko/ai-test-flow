@@ -8,10 +8,11 @@ import unittest.mock
 import zipfile
 from pathlib import Path
 
+import settings
 from root_cause import graph, group, rewrite, start, watch  # this makes the files of the bot importable
 from inbox import Inbox  # isort: skip
 from root_cause.model import Cancelled
-from root_cause.tests.samples import DOWN, ERROR, write_json, write_run
+from root_cause.tests.samples import DOWN, ERROR, write_config, write_json, write_run
 from root_cause.tests.test_graph import FakeModel, cause, proposal, review
 from root_cause.tests.test_start import SECRET, Folders
 
@@ -100,6 +101,11 @@ class WatchTest(Folders):
     def new_watcher(self):
         return watch.Watcher(self.github, self.drafts, self.requests)
 
+    def configure(self, **changes):
+        """The owner changes the configuration file while the watcher runs."""
+        write_config(self.root, **changes)
+        self.replace(settings, "FILE", self.root / "config.toml")
+
     def git(self, *arguments):
         identity = ["-c", "user.name=test", "-c", "user.email=test@example.test", "-c", "commit.gpgsign=false"]
         return subprocess.run(["git", "-C", self.root, *identity, *arguments], check=True, capture_output=True, text=True).stdout.strip()
@@ -109,7 +115,7 @@ class WatchTest(Folders):
         self.git("commit", "-q", "--allow-empty", "-m", "x")
         self.git("update-ref", f"refs/remotes/origin/{branch}", "HEAD")
 
-    def container(self, evidence, output, arguments, module="", seconds=0):
+    def container(self, evidence, output, arguments, module="", analyses=1):
         self.started.append(arguments)
         shared = self.answers
         if module != "root_cause.group":
@@ -267,6 +273,36 @@ class WatchTest(Folders):
         self.answers = [{"groups": []}, Cancelled("The time limit is reached")]
         return question
 
+    def test_the_configuration_says_how_many_failures_start_without_a_question(self):
+        self.configure(failures_without_question=1)
+        self.assertEqual([message["kind"] for message in self.fail(201, cases=("TC-001", "TC-002"))], ["question"])
+        self.answers = [proposal(), review()]
+        self.assertEqual([message["kind"] for message in self.fail(202)], ["analysis"])
+
+    def test_with_a_wrong_configuration_the_owner_can_start_later(self):
+        self.configure(rounds=0)
+        question, = self.fail()
+        self.assertEqual((question["kind"], self.started, list((self.root / "agent-runs").glob("2*"))), ("question", [], []))
+        for text in ("rounds must be a whole number", "TC-001"):
+            self.assertIn(text, question["text"])
+        # Still wrong: asked again, and still nothing is lost.
+        question, = self.answer(question)
+        self.assertEqual((question["kind"], self.started), ("question", []))
+        self.configure()
+        self.answers = [proposal(), review()]
+        message, = self.answer(question)
+        self.assertEqual((message["kind"], len(self.started)), ("analysis", 1))
+
+    def test_known_failures_need_no_configuration(self):
+        self.finding()
+        self.configure(rounds=0)
+        self.assertEqual([message["kind"] for message in self.fail()], ["known"])
+
+    def test_does_not_start_with_a_wrong_configuration(self):
+        self.configure(rounds=0)
+        self.replace(watch, "keys", lambda: ("1", "x"))
+        self.assertEqual(watch.main([]), 2)
+
     def test_only_the_answer_to_an_open_question_starts_the_agent(self):
         question = self.ask()
         self.assertEqual(self.answer(question, "continue"), [])
@@ -291,17 +327,13 @@ class WatchTest(Folders):
         self.assertEqual(len(self.started), 1)
 
     def test_a_limit_keeps_the_draft_and_asks_for_the_rest(self):
-        def container(evidence, output, arguments, **more):
-            with unittest.mock.patch.object(group, "RUN_BUDGET_USD", 0.75):
-                self.container(evidence, output, arguments, **more)
-
-        self.replace(start, "run_container", container)
+        self.configure(usd_per_run=0.75)
         self.answers = [{"groups": []}, proposal(cause("environment")), review()]
         analysis, question = self.fail(cases=("TC-001", "TC-002"))
         self.assertEqual((analysis["kind"], analysis["finding"], question["kind"]), ("analysis", "F-001", "remaining"))
         self.assertIn("TC-002: not analysed", analysis["text"])
         self.assertIn("limit", question["text"])
-        self.replace(start, "run_container", self.container)
+        self.configure()
         self.answers = [{"finding": None, "quote": "", "reason": "Different"}, proposal(cause("environment")), review()]
         second, = self.answer(question)
         # Only the test that is left, with the next number.
@@ -356,6 +388,16 @@ class WatchTest(Folders):
         self.watcher.poll()
         self.new_watcher().poll()
         self.assertEqual((self.messages(), len(self.started)), ([], 1))
+
+    def test_a_wrong_configuration_keeps_the_named_tests(self):
+        self.configure(rounds=0)
+        self.old_run(cases=("TC-001", "TC-002"))
+        question, = self.retest(OLD)
+        self.assertEqual((question["kind"], self.started), ("question", []))
+        self.configure()
+        self.answers = [proposal(), review()]
+        self.answer(question)
+        self.assertEqual(self.started[0][:3], ["--cases", "TC-002", "--finding"])
 
     def test_investigate_names_the_finding_of_a_failure_that_was_analysed_already(self):
         self.finding(case="TC-002", cases=("TC-002",))
@@ -636,8 +678,24 @@ class WatchTest(Folders):
             self.answers = [proposal(), review()]
             message, = self.change(message)
         again, = self.change(message)
-        self.assertIn("three", again["text"].splitlines()[0])
+        self.assertIn("at most 3 new versions", again["text"].splitlines()[0])
         self.assertEqual((len(self.started), again["fingerprint"]), (4, message["fingerprint"]))
+
+    def test_a_wrong_configuration_uses_up_no_new_version(self):
+        message = self.analysis()
+        self.configure(rounds=0)
+        for _ in range(4):
+            first, message = message, self.change(message)[0]
+            self.assertIn("rounds must be a whole number", message["text"].splitlines()[0])
+            self.assertEqual((len(self.started), message["fingerprint"]), (1, first["fingerprint"]))
+            # The bot counts too.
+            self.assertEqual(Inbox(self.root / "agent-runs" / "inbox").changes("F-001"), 0)
+        self.configure(new_versions=1)
+        self.answers = [proposal(), review()]
+        message, = self.change(message)
+        self.assertIn("request 1 of at most 1", message["text"])
+        again, = self.change(message)
+        self.assertIn("at most 1 new version.", again["text"].splitlines()[0])
 
     def test_a_stop_during_a_new_version_never_starts_it_again(self):
         message = self.analysis()

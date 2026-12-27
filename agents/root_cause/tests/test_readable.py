@@ -45,6 +45,12 @@ class ReadableTest(unittest.TestCase):
         for part in ("Environment, probable", "There is no second run", "Run it again", "- Not sure", "logs/app.log: 7", "not healthy"):
             self.assertIn(part, self.text())
 
+    def test_says_which_model_was_used_and_how(self):
+        # A finding from before the configuration file.
+        self.assertIn("(m, 2 calls, 3.5 s, $0.50)", self.text())
+        self.finding["ai"] |= {"provider": "openai", "thinking": "high", "costFrom": "calculated"}
+        self.assertIn("(openai, m, thinking level high, 2 calls, 3.5 s, $0.50 calculated)", self.text())
+
     def test_shows_intermittent_behaviour(self):
         self.assertNotIn("Intermittent", self.text())
         self.finding["intermittent"] = True

@@ -10,6 +10,7 @@ WORKDIR /agents
 COPY pyproject.toml uv.lock ./
 ENV UV_PYTHON_INSTALL_DIR=/opt/python
 RUN uv sync --locked --no-cache --python 3.12.13
+COPY settings.py ./
 COPY root_cause root_cause
 RUN mkdir -p /home/node/.claude /output && chown node:node /home/node/.claude /output
 USER node

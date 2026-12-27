@@ -10,13 +10,13 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+import settings
 from root_cause.draft import RunRecord, add_case, write_draft
 from root_cause.evidence import Evidence
-from root_cause.graph import BUDGET_USD, ROUNDS, SECONDS, analyse, ask_model, recorded, request
+from root_cause.graph import AGENT, analyse, ask_model, recorded, request
 from root_cause.model import Cancelled, Model, WrongAnswer
 from root_cause.rules import Overview, SameCause, not_allowed
 
-RUN_BUDGET_USD = 6.0
 LONGEST_FAILURE = 5_000
 
 
@@ -34,10 +34,11 @@ class Found(BaseModel):
 class Spending:
     """Gives each step its own model with its own limits, and adds up what the whole run cost."""
 
-    def __init__(self, make):
-        self.make = make
+    def __init__(self, config: settings.Config, make=None):
+        self.config = config
+        self.make = make or (lambda budget, seconds: Model(config, budget, seconds))
         self.models = []
-        self.budget = RUN_BUDGET_USD
+        self.budget = config.usd_per_run
         # Each analysis has its own time limit.
         self.seconds = None
 
@@ -54,7 +55,7 @@ class Spending:
         # As in Model.ask: a call that probably won't fit is not started.
         if left < max([0.01, *(call["costUsd"] or 0 for call in self.calls)]):
             raise Cancelled("The cost limit of the run is reached")
-        self.models.append(self.make(min(BUDGET_USD, left), SECONDS))
+        self.models.append(self.make(min(self.config.usd_per_analysis, left), self.config.minutes * 60))
         return self.models[-1]
 
 
@@ -119,7 +120,7 @@ def explain(tests: dict[str, Evidence], known: list[Found], first: int, output: 
             write_draft(folder / "draft", finding, evidence, outcome, own_record.summary(model, outcome))
             return outcome
 
-        outcome = recorded(folder, model, work, ROUNDS)
+        outcome = recorded(folder, model, work, spending.config.rounds)
         if "causes" not in outcome:
             raise Cancelled(outcome["reason"])
         leading = outcome["causes"][0]
@@ -148,14 +149,14 @@ def explain(tests: dict[str, Evidence], known: list[Found], first: int, output: 
     return {"result": "incomplete" if stopped else "finished", "reason": stopped, "tests": results}
 
 
-def main(arguments: list[str], make=Model) -> int:
+def main(arguments: list[str], make=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--cases", required=True, nargs="+")
     parser.add_argument("--finding", required=True, help="first free number; each further finding gets the next one")
     parser.add_argument("--evidence", type=Path, default=Path("/evidence"))
     parser.add_argument("--output", type=Path, default=Path("/output"))
     options = parser.parse_args(arguments)
-    spending = Spending(make)
+    spending = Spending(settings.load(AGENT, options.evidence / settings.COPY), make)
 
     def work(record: RunRecord) -> dict:
         tests = {case: Evidence(options.evidence, case, options.evidence / "specs" / case) for case in options.cases}

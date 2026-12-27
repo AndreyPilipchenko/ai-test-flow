@@ -16,11 +16,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "agents"))
+import settings  # noqa: E402
 from root_cause import readable  # noqa: E402
 from root_cause.evidence import RUN_FILES, SPEC_FILES, Evidence, Refused  # noqa: E402
 
-# A little more than the agent's own limit, which normally ends the run first.
-CONTAINER_SECONDS = 17 * 60
+AGENT = "root-cause"
+# On top of the agent's own limit, which normally ends the run first.
+EXTRA_SECONDS = 2 * 60
 
 
 def copy_run(source: Path, target: Path) -> None:
@@ -59,6 +61,17 @@ def add_spec(evidence: Path, case: str, target: Path | None = None) -> None:
     raise Refused(f"{case} has no approved test case at commit {commit[:7]}")
 
 
+def take_config(evidence: Path) -> settings.Config:
+    """Puts a copy of the configuration file next to the evidence and checks it. The agent reads only this copy."""
+    target = evidence / settings.COPY
+    try:
+        if settings.FILE.is_file():
+            shutil.copyfile(settings.FILE, target)
+        return settings.load(AGENT, target)
+    except settings.Wrong as error:
+        raise Refused(str(error)) from error
+
+
 def check_secrets(evidence: Path) -> None:
     command = ["node", f"--env-file={ROOT / '.env'}", str(ROOT / "scripts" / "check-evidence.ts"), str(evidence)]
     if subprocess.run(command).returncode:
@@ -71,7 +84,8 @@ def new_folder() -> Path:
     return Path(tempfile.mkdtemp(prefix=f"{datetime.now(UTC):%Y%m%d-%H%M%S}-", dir=runs))
 
 
-def run_container(evidence: Path, output: Path, arguments: list[str], module: str = "root_cause.graph", seconds: int = CONTAINER_SECONDS) -> None:
+def run_container(evidence: Path, output: Path, arguments: list[str], module: str = "root_cause.graph", analyses: int = 1) -> None:
+    seconds = analyses * (settings.load(AGENT, evidence / settings.COPY).minutes * 60 + EXTRA_SECONDS)
     # A project of its own, so that runs at the same time do not stop each other.
     compose = ["docker", "compose", "-p", f"root-cause-{output.parent.name.lower()}", "-f", str(ROOT / "agents" / "compose.yaml")]
     environment = {**os.environ, "EVIDENCE": evidence.as_posix(), "OUTPUT": output.as_posix()}
@@ -110,6 +124,7 @@ def start(arguments: list[str]) -> int:
             copy_run(options.second, evidence / "second")
         Evidence(evidence, options.case)
         add_spec(evidence, options.case)
+        take_config(evidence)
         check_secrets(evidence)
     except BaseException:
         # Refused evidence may hold a secret, so no copy of it stays here.
@@ -144,7 +159,7 @@ def start(arguments: list[str]) -> int:
         return 0
 
     draft = output / "draft"
-    shutil.copytree(evidence, draft / "evidence")
+    shutil.copytree(evidence, draft / "evidence", ignore=shutil.ignore_patterns(settings.COPY))
     readable.write(draft)
     if not check_finding(draft):
         print(f"The draft did not pass the finding check, so it was not added to findings. It is in {draft}")

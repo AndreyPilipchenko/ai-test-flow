@@ -109,8 +109,11 @@ def text(folder: Path) -> str:
     if finding["notRead"]:
         unread = "\n".join(f"- {file}: {count}" for file, count in finding["notRead"].items())
         parts += ["## Lines the AI did not read", f"<details><summary>{sum(finding['notRead'].values())} lines</summary>\n\n{unread}\n\n</details>"]
+    # Findings from before the configuration file name only the model.
+    used = f"{ai['provider']}, {ai['model']}, thinking level {ai['thinking']}" if "provider" in ai else ai["model"]
+    calculated = " calculated" if ai.get("costFrom") == "calculated" else ""
     parts.append(
-        f"---\n\nCauses proposed by AI ({ai['model']}, {ai['calls']} calls, {ai['durationSeconds']} s, ${ai['costUsd']:.2f}). "
+        f"---\n\nCauses proposed by AI ({used}, {ai['calls']} calls, {ai['durationSeconds']} s, ${ai['costUsd']:.2f}{calculated}). "
         "Code checked that each quote exists. Made from [finding.json](finding.json), which the checks use."
     )
     return "\n\n".join(parts) + "\n"

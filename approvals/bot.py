@@ -7,6 +7,7 @@ import os
 import re
 import threading
 import time
+import tomllib
 from collections.abc import Callable
 from pathlib import Path
 
@@ -15,7 +16,7 @@ from slack_sdk.errors import SlackClientError
 import messages
 import texts
 from github import REPOSITORIES, GitHub, Refused, Request, Unavailable, retest_run, run_link
-from inbox import CHANGES, MOST_CHANGES, RERUN_KINDS, Inbox, Message
+from inbox import CHANGES, RERUN_KINDS, Inbox, Message
 
 SECONDS_BETWEEN_POLLS = 15
 # GitHub needs a moment after a failed run until its rerun waits.
@@ -26,8 +27,9 @@ SLACK_ERRORS = (SlackClientError, OSError)
 
 
 class Bot:
-    def __init__(self, github: GitHub, slack, owner_id: str, channel: str, secrets: list[str], inbox: Inbox):
+    def __init__(self, github: GitHub, slack, owner_id: str, channel: str, secrets: list[str], inbox: Inbox, most_changes: int):
         self.github = github
+        self.most_changes = most_changes
         self.slack = slack
         self.owner_id = owner_id
         self.channel = channel
@@ -238,7 +240,8 @@ class Bot:
                     finding = ""
             if not finding:
                 return texts.ANSWERED
-            return texts.CHANGES_USED.format(finding=finding) if self.inbox.changes(finding) >= MOST_CHANGES else ""
+            most = self.most_changes
+            return texts.CHANGES_USED.format(finding=finding, number=f"{most} request{'' if most == 1 else 's'}") if self.inbox.changes(finding) >= most else ""
         except Refused as error:
             return texts.NOT_STORED.format(reason=error)
 
@@ -359,6 +362,17 @@ class Bot:
             log.warning("Slack did not update a message: %s", type(error).__name__)
 
 
+def most_changes(file: Path) -> int:
+    """New versions for each finding. The watcher checks the whole file, and this number again."""
+    try:
+        number = tomllib.loads(file.read_text(encoding="utf-8"))["root-cause"]["new_versions"]
+    except (OSError, ValueError, KeyError, TypeError):
+        number = None
+    if type(number) is not int or number < 1:
+        raise SystemExit("Refused: agents/config.toml has no valid new_versions")
+    return number
+
+
 def main() -> None:
     from slack_bolt import App
     from slack_bolt.adapter.socket_mode import SocketModeHandler
@@ -368,7 +382,7 @@ def main() -> None:
     app = App(token=env["SLACK_BOT_TOKEN"])
     secrets = [env[name] for name in ("SLACK_APP_TOKEN", "SLACK_BOT_TOKEN", "APPROVAL_APP_PRIVATE_KEY")]
     bot = Bot(GitHub(env["APPROVAL_APP_ID"], env["APPROVAL_APP_PRIVATE_KEY"]), app.client, env["SLACK_OWNER_ID"], env["SLACK_CHANNEL_ID"], secrets,
-              Inbox(Path("/inbox")))
+              Inbox(Path("/inbox")), most_changes(Path("/config.toml")))
 
     def handle(ack, body, respond):
         ack()
