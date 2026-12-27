@@ -92,7 +92,8 @@ class StatsTest(unittest.TestCase):
     def test_names_provider_and_thinking_level_and_where_the_cost_comes_from(self):
         output = self.analyse(proposal(), review())
         text = stats.report(self.runs)
-        self.assertIn("Provider: anthropic. Thinking level: default. Cost: reported", text)
+        self.assertIn("Provider: claude-code. Thinking level: default. Cost: reported", text)
+        self.assertIn("Left of the limits: 2 of 3 rounds, 15.0 of 15.0 minutes, $1.70 of $2.00", text)
         # A record from before the configuration file.
         lines = [json.loads(line) for line in (output / "run.jsonl").read_text(encoding="utf-8").splitlines()]
         for name in ("provider", "thinking", "costFrom"):

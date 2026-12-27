@@ -12,28 +12,24 @@ Only `agents/root_cause/connections.py` knows how a provider is called. This rep
 
 `Model.ask` does the rest for all of them: limits, record, and the check of the answer.
 
-A new provider needs: a connection here, its name and thinking words in `settings.py`, `compose.<provider>.yaml` and `sites.<provider>.txt`.
+A new provider needs no code: its package in `agents/pyproject.toml`, its entry and a price in `agents/config.toml`, and its key in `.env`.
 
-## Anthropic
+## Claude Code
 
 As today, with `--model` from the file, and `--effort` only if the level is not `default`.
 
-## OpenAI
+## Every other provider, through LangChain
 
-`POST https://api.openai.com/v1/responses`. The address is fixed in the code; only tests use another one. Redirects are refused, because they would carry the key along.
-
-```json
-{
-  "model": "<model>", "instructions": "<instructions>", "input": "<request>",
-  "reasoning": { "effort": "<thinking, left out for default>" },
-  "max_output_tokens": 0,
-  "store": false,
-  "prompt_cache_options": { "mode": "explicit" },
-  "text": { "format": { "type": "json_schema", "name": "answer", "schema": {}, "strict": true } }
-}
+```python
+init_chat_model(
+    model, model_provider=<name of the entry>, api_key=<key>, max_tokens=<size>, timeout=<seconds>, max_retries=0,
+    reasoning_effort=<thinking, left out for default>, **options
+).with_structured_output(<form>, method="json_schema", include_raw=True)
 ```
 
-- **Before:** the size of the request in bytes counts as its tokens. More than `most_input` ends the run. `max_output_tokens` is what the rest of the limit can pay, at most `most_output`. Fewer than 16 ends the run.
-- **After:** `status` must be `completed`, and `output` may hold only thinking and one message with text.
-- **Cost:** `input_tokens` × input price + `output_tokens` × output price. Tokens read from a cache count at the full price. If tokens were written to a cache, or `usage` is missing, the cost is not known.
-- **Errors:** only the HTTP status and the short error code are kept. The full text can repeat a part of the key.
+- **Before:** the size of the request in bytes counts as its tokens. More than `most_input` ends the run. `max_tokens` is what the rest of the limit can pay, at most `most_output`. Fewer than 16 ends the run.
+- The form is asked for with `strict` where the package knows this word.
+- **After:** the reason for the end must be one of the known words for a normal end: `completed`, `stop` or `end_turn`. A tool call, a refusal or any other reason ends the run.
+- **Cost:** `input_tokens` × input price + `output_tokens` × output price. Tokens read from a cache count at the full price. If tokens were written to a cache, or no tokens are reported, the cost is not known.
+- **Errors:** only their type and the HTTP status are kept. The full text can hold the key.
+- **Nothing else of LangChain is used:** no agents, tools, memory or tracing. The steps of the agent stay in LangGraph.

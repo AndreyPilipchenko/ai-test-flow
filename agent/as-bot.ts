@@ -44,9 +44,11 @@ console.log(`Bot permissions: ${JSON.stringify(permissions)}`);
 const {
   GITHUB_APP_PRIVATE_KEY, AZURE_DEVOPS_TOKEN, AZURE_DEVOPS_TOKEN_RESTRICTED, SECRET_KEY_BASE, SEED_USER_PASSWORD,
   SLACK_APP_TOKEN, SLACK_BOT_TOKEN, APPROVAL_APP_PRIVATE_KEY, ...rest } = process.env;
+// Nor the key of any AI provider.
+const passed = Object.fromEntries(Object.entries(rest).filter(([name]) => !name.endsWith('_API_KEY')));
 try {
   const args = ['compose', '-f', 'agent/compose.yaml', 'exec', '-T', '-e', 'GH_TOKEN', '-e', `REPO=${repository}`, 'agent', ...command];
-  process.exitCode = spawnSync('docker', args, { stdio: ['ignore', 'inherit', 'inherit'], env: { ...rest, GH_TOKEN: token } }).status ?? 1;
+  process.exitCode = spawnSync('docker', args, { stdio: ['ignore', 'inherit', 'inherit'], env: { ...passed, GH_TOKEN: token } }).status ?? 1;
 } finally {
   await github('DELETE', '/installation/token', token);
 }

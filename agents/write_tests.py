@@ -12,8 +12,8 @@ COMPOSE = Path(__file__).resolve().parents[1] / "agent" / "compose.yaml"
 def main() -> int:
     try:
         config = settings.load("test-writing")
-        if config.provider != "anthropic":
-            raise settings.Wrong(f"The test writing agent works only with anthropic, not with {config.provider}")
+        if config.provider != settings.CLAUDE_CODE:
+            raise settings.Wrong(f"The test writing agent works only with {settings.CLAUDE_CODE}, not with {config.provider}")
     except settings.Wrong as reason:
         print(f"Refused: {reason}")
         return 2

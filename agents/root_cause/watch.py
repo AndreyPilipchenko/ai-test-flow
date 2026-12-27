@@ -403,7 +403,7 @@ class Watcher:
         self.save()
         reason = ""
         try:
-            most = settings.load(start.AGENT).new_versions
+            most = start.load_config().new_versions
             if used > most:
                 raise Refused(f"A finding gets at most {settings.counted(most, 'new version')}")
             draft, changed = self.new_version(answer, analysis)
@@ -660,7 +660,7 @@ class Watcher:
         try:
             most = start.take_config(folder / "evidence").failures_without_question
         except Refused as reason:
-            return self.ask(run["id"], "\n".join([f"{head}: no analysis was started. {reason}. Correct agents/config.toml first.", *lines.values(), *absent]))
+            return self.ask(run["id"], "\n".join([f"{head}: no analysis was started. {reason}. Correct this first.", *lines.values(), *absent]))
         if len(new) > most and not agreed:
             return self.ask(run["id"], "\n".join([f"{head}: {len(new)} new failures.", *lines.values(), *absent]))
         self.analyse(run["id"], folder, result, new, findings, head, lines, absent)
@@ -747,7 +747,7 @@ def main(arguments: list[str]) -> int:
         print("Refused: a watcher is running already")
         return 2
     try:
-        settings.load(start.AGENT)
+        start.load_config()
         watcher = Watcher(TestRuns(*keys()), Drafts(*keys()), Requests(*keys()))
         if options.run:
             watcher.handle_named(options.run)

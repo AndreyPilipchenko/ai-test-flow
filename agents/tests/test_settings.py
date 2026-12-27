@@ -10,6 +10,7 @@ from settings import Wrong, load
 
 SAMPLE = Path(__file__).with_name("config.toml")
 GOOD = SAMPLE.read_text(encoding="utf-8")
+CLAUDE = '"claude-code"        # the Claude sign-in, or the name of an entry [providers.<name>]\nmodel = "claude-opus-5-6"'
 
 
 class SettingsTest(unittest.TestCase):
@@ -27,6 +28,10 @@ class SettingsTest(unittest.TestCase):
         # The first agent in the file is root-cause.
         return GOOD.replace(old, new, 1)
 
+    def other(self) -> str:
+        """The root cause agent with a provider that needs a key."""
+        return self.changed(CLAUDE, '"openai"\nmodel = "gpt-6.2-sol"')
+
     def refused(self, text: str, *named: str) -> str:
         with self.assertRaises(Wrong) as caught:
             self.load(text)
@@ -40,10 +45,10 @@ class SettingsTest(unittest.TestCase):
 
     def test_reads_every_value(self):
         config = load("root-cause", SAMPLE)
-        self.assertEqual((config.provider, config.model, config.thinking), ("anthropic", "claude-opus-5-6", "default"))
+        self.assertEqual((config.provider, config.model, config.thinking), ("claude-code", "claude-opus-5-6", "default"))
         self.assertEqual((config.rounds, config.minutes, config.usd_per_analysis, config.usd_per_run), (3, 15, 2.0, 6.0))
         self.assertEqual((config.failures_without_question, config.new_versions), (3, 3))
-        self.assertIsNone(config.price)
+        self.assertEqual((config.price, config.connection, config.cost_from), (None, None, "reported"))
 
     def test_a_change_for_one_agent_changes_no_other(self):
         text = self.changed('model = "claude-opus-5-6"\nthinking = "default"', 'model = "claude-sonnet-5-6"\nthinking = "high"')
@@ -62,8 +67,33 @@ class SettingsTest(unittest.TestCase):
         self.refused(f"{GOOD}\n[shared]\nrounds = 3\n", "shared")
 
     def test_a_model_with_a_price(self):
-        config = self.load(self.changed('"anthropic"\nmodel = "claude-opus-5-6"', '"openai"\nmodel = "gpt-6.2-sol"'))
-        self.assertEqual((config.price.input, config.price.output), (2.0, 10.0))
+        config = self.load(self.other())
+        self.assertEqual((config.price.input, config.price.output, config.cost_from), (2.0, 10.0, "calculated"))
+        self.assertEqual((config.connection.site, config.connection.env, config.connection.options["store"]), ("api.openai.com", "OPENAI_API_KEY", False))
+        # The provider checks its words itself.
+        self.assertEqual(self.load(self.other().replace('thinking = "default"', 'thinking = "minimal"', 1)).thinking, "minimal")
+
+    def test_a_provider_that_the_program_does_not_know(self):
+        entry = '\n[providers.some_new_one]\nsite = "api.some-new.example"\nenv = "SOME_NEW_API_KEY"\n'
+        config = self.load(self.other().replace('"openai"', '"some_new_one"', 1) + entry)
+        self.assertEqual((config.provider, config.connection), ("some_new_one", settings.Provider("api.some-new.example", "SOME_NEW_API_KEY", {})))
+
+    def test_a_wrong_entry_of_a_provider(self):
+        for old, new, named in (
+            ('site = "api.openai.com"', 'site = ".openai.com"', "site"), ('site = "api.openai.com"', 'site = "*.openai.com"', "site"),
+            ('site = "api.openai.com"', 'site = "https://api.openai.com"', "site"), ('site = "api.openai.com"', 'site = "a.example b.example"', "site"),
+            ('site = "api.openai.com"', 'site = "a.example\\nb.example"', "site"), ('site = "api.openai.com"', 'site = "10.0.0.1"', "site"),
+            ('site = "api.openai.com"', "", "site"), ('env = "OPENAI_API_KEY"', "", "env"),
+            ('env = "OPENAI_API_KEY"', 'env = "SLACK_BOT_TOKEN"', "env"), ('env = "OPENAI_API_KEY"', 'env = "openai_api_key"', "env"),
+            ("store = false", "tools = []", "options"), ("store = false", 'base_url = "https://x.example"', "options"), ("store = false", "max_retries = 5", "options"),
+            ("store = false", 'api_key = "planted-4711"', "options"), ("store = false", "model_kwargs = { tools = [] }", "options"),
+            ("store = false", 'max_output_tokens = 5', "options"), ("store = false", 'reasoning_effort = "low"', "options"),
+            ("options = {", "option = {", "option"), ("[providers.openai]", "[providers.claude-code]", "claude-code"),
+        ):  # fmt: skip
+            with self.subTest(new):
+                self.assertNotIn("planted", self.refused(self.changed(old, new), "providers", named))
+        self.refused(self.changed("[providers.openai]", "[providers]\nopenai = 3\n[other]"), "other")
+        self.refused("providers = 3\n" + GOOD.split("[providers.openai]")[0], "providers")
 
     # The ten mistakes of SC-003.
 
@@ -100,13 +130,13 @@ class SettingsTest(unittest.TestCase):
                 self.refused(self.changed(field, f"{name} = {value}"), "[root-cause]", name)
 
     def test_an_unknown_provider(self):
-        self.refused(self.changed('"anthropic"', '"antropic"'), "provider", "anthropic, openai")
+        self.refused(self.changed('"claude-code"', '"opnai"'), "provider", "claude-code, openai")
 
     def test_an_unknown_thinking_level(self):
         self.refused(self.changed('"default"  ', '"huge"  '), "thinking", "xhigh")
 
     def test_a_model_without_a_price(self):
-        self.refused(self.changed('"anthropic"\nmodel = "claude-opus-5-6"', '"openai"\nmodel = "gpt-9"'), "gpt-9", "prices")
+        self.refused(self.changed(CLAUDE, '"openai"\nmodel = "gpt-9"'), "gpt-9", "prices")
 
     # More rules
 
@@ -142,7 +172,7 @@ class SettingsTest(unittest.TestCase):
             self.assertEqual(done.returncode, 0, done.stderr)
 
     def test_never_shows_what_could_be_a_key(self):
-        for text in (self.changed("rounds = 3", 'rounds = 3\napi_key = "planted-4711"'), self.changed('"anthropic"', '"planted-4711"'), f'{GOOD}\nkey = planted-4711\n'):
+        for text in (self.changed("rounds = 3", 'rounds = 3\napi_key = "planted-4711"'), self.changed('"claude-code"', '"planted-4711"'), f'{GOOD}\nkey = planted-4711\n'):
             with self.subTest(text[-30:]):
                 self.assertNotIn("planted", self.refused(text))
 

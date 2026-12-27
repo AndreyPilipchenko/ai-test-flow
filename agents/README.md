@@ -10,14 +10,43 @@ One folder per agent, in Python with LangGraph. The AI model gets text and retur
 - The watcher reads the file again before each analysis. If it is wrong then, the watcher asks in Slack, and you press **Investigate** after the correction.
 - The Slack bot reads `new_versions` only when it starts, so restart it after a change of this value.
 - `thinking = "default"` leaves the level to the model.
-- Only `anthropic` has a connection so far. The connection to `openai` follows.
-- The test writing agent has no limits, because a person works with it.
+- The test writing agent has no limits, because a person works with it. It runs only with `claude-code`.
+
+### Providers
+
+| `provider` | Called through | Signs in with | Cost | Tried for real |
+|---|---|---|---|---|
+| `claude-code` | Claude Code | The Claude sign-in of the [test writing agent](../agent/README.md), also a subscription | Reported with each answer | Yes |
+| Any entry `[providers.<name>]` | [LangChain](https://docs.langchain.com/oss/python/integrations/chat) | An API key in `.env` | Calculated from the tokens and the price in `config.toml` | **No.** Tested only against a stand-in for OpenAI |
+
+LangGraph runs the steps of the agent, whichever provider is used. The container of a run gets only one key or sign-in, and reaches only the site of this provider.
+
+**To add a provider**, for example Google. No program code changes:
+
+1. Add its LangChain package with a pinned version: `uv add --project agents langchain-google-genai==<version>`.
+2. Add its entry and a price to `config.toml`. The name of the entry is the one that LangChain uses:
+
+   ```toml
+   [providers.google_genai]
+   site = "generativelanguage.googleapis.com"
+   env = "GOOGLE_API_KEY"
+
+   [prices."<model>"]
+   ```
+
+3. Read what the provider does with the data it gets: the evidence of the failed test is sent there. OpenAI says that it does not train on it unless you agree, and keeps logs against abuse for up to 30 days ([Your data](https://developers.openai.com/api/docs/guides/your-data), read on 2026-12-27).
+4. Create a key with a monthly cap and enter it in `.env`.
+5. Set `provider`, `model` and `thinking` of the agent, and start with one example case.
+
+The model must be able to answer in a fixed form and report its tokens. Otherwise the run ends.
+
+**Not supported yet:** Amazon Bedrock and Azure, because they need more than one key and site, and local models. They are planned for M7, like the first real tests with other models.
 
 ## Root cause agent
 
 Explains why one test did not pass, and writes a draft finding for review. Playwright decides pass or fail, never this agent. [Spec and plan](../docs/features/002-root-cause-agent/spec.md)
 
-**Needs:** Docker, Node 24, Python 3.12 or newer, `.env`, an up-to-date clone of `ai-test-flow-tests` in this folder, and the Claude sign-in of the [test writing agent](../agent/README.md).
+**Needs:** Docker, Node 24, Python 3.12 or newer, `.env`, an up-to-date clone of `ai-test-flow-tests` in this folder, and the sign-in or key of the chosen [provider](#providers).
 
 ```text
 gh run download <run> -R <owner>/ai-test-flow-tests -n evidence -D test-results/failed
