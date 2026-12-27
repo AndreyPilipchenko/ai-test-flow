@@ -604,6 +604,15 @@ class WatchTest(Folders):
         shutil.rmtree(old.parents[2])
         self.assertIn("New text only", watch.stats.report(self.root / "agent-runs", "F-001"))
 
+    def test_analyse_again_says_that_it_replaces_the_text(self):
+        message = self.analysis()
+        self.answers = [{**self.new_text("Send the transcript", "Send it"), "title": "My title"}]
+        message, = self.change(message, "change-text")
+        self.answers = [proposal(), review()]
+        again, = self.change(message)
+        self.assertIn("was My title, now Not true in Chatwoot v1", again["text"])
+        self.assertIn("written new from the analysis", again["text"])
+
     def test_without_a_new_version_the_earlier_one_is_offered_again(self):
         message = self.analysis()
         for number, (name, answers) in enumerate((("analyse-again", [Cancelled("The cost limit is reached")]), ("change-text", [self.new_text("(probable)", "(confirmed)")] * 3))):

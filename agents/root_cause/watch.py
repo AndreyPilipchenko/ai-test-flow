@@ -217,6 +217,10 @@ def differences(old: Path, new: Path) -> list[str]:
     compare("Other causes", *(", ".join(readable.name(cause) for cause in finding["causes"][1:]) or "none" for finding in (before, after)))
     quotes = [{(quote["file"], quote["quote"]) for cause in finding["causes"] for quote in cause["evidence"]} for finding in (before, after)]
     lines.append(f"- Quotes: {len(quotes[1])}, of these {len(quotes[1] - quotes[0])} new. {len(quotes[0] - quotes[1])} earlier ones are gone")
+    if text_file(new):
+        titles = [path.read_text(encoding="utf-8").partition("\n")[0].removeprefix("# ") if (path := text_file(draft)) else "none" for draft in (old, new)]
+        compare("Title of the bug or task", *titles)
+        lines.append("- The text of the bug or task is written new from the analysis, without earlier changes of the wording")
     also, kept = ([item["case"] for item in finding.get("alsoCases", [])] for finding in (before, after))
     if kept:
         lines.append(f"- Other tests with this cause, taken over and not checked again: {', '.join(kept)}")

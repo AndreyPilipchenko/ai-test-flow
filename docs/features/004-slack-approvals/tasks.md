@@ -84,7 +84,7 @@ After T033 to T035, because the watcher carries it out. **Independent Test**: an
 - [x] T042 [US7] Try in Slack that the bot can open a window with a choice and a note, and gets both back
 - [x] T043 [US7] Test, then add the button and window to the bot: another user, second press, note too long or with a secret, GitHub does not confirm the rejection, fourth version (FR-036 to FR-038, FR-041)
 - [x] T044 [US7] Test with the fake model, then let watcher and agent make the new version, and offer the button (`CHANGE_KINDS` in approvals/messages.py): changed quote or confidence after Change the text, a note that claims a cause, a cancelled analysis (FR-039 to FR-041)
-- [ ] T045 [US7] Try SC-010 with the real model
+- [x] T045 [US7] Try SC-010 with the real model
 
 ## Phase 8: Trials and text
 
