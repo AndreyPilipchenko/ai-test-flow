@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from root_cause.draft import RunRecord, add_case, write_draft
 from root_cause.evidence import Evidence
-from root_cause.graph import BUDGET_USD, SECONDS, analyse, ask_model, recorded, request
+from root_cause.graph import BUDGET_USD, ROUNDS, SECONDS, analyse, ask_model, recorded, request
 from root_cause.model import Cancelled, Model, WrongAnswer
 from root_cause.rules import Overview, SameCause, not_allowed
 
@@ -37,6 +37,9 @@ class Spending:
     def __init__(self, make):
         self.make = make
         self.models = []
+        self.budget = RUN_BUDGET_USD
+        # Each analysis has its own time limit.
+        self.seconds = None
 
     @property
     def calls(self) -> list[dict]:
@@ -47,7 +50,7 @@ class Spending:
         return sum(model.spent for model in self.models)
 
     def model(self):
-        left = RUN_BUDGET_USD - self.spent
+        left = self.budget - self.spent
         # As in Model.ask: a call that probably won't fit is not started.
         if left < max([0.01, *(call["costUsd"] or 0 for call in self.calls)]):
             raise Cancelled("The cost limit of the run is reached")
@@ -116,7 +119,7 @@ def explain(tests: dict[str, Evidence], known: list[Found], first: int, output: 
             write_draft(folder / "draft", finding, evidence, outcome, own_record.summary(model, outcome))
             return outcome
 
-        outcome = recorded(folder, model, work)
+        outcome = recorded(folder, model, work, ROUNDS)
         if "causes" not in outcome:
             raise Cancelled(outcome["reason"])
         leading = outcome["causes"][0]

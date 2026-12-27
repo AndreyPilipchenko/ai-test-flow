@@ -55,9 +55,10 @@ class RunRecord:
             "costUsd": round(model.spent, 4),
         }
 
-    def finish(self, outcome: dict, model) -> None:
+    def finish(self, outcome: dict, model, rounds: int | None = None) -> None:
         summary = self.summary(model, outcome)
-        self.write("end", outcome.get("rounds") or 0, outcome["result"], reason=outcome.get("reason"), ai=summary)
+        self.write("end", outcome.get("rounds") or 0, outcome["result"], reason=outcome.get("reason"), ai=summary,
+                   limits={"rounds": rounds, "seconds": model.seconds, "costUsd": model.budget})  # fmt: skip
         (self.folder / "result.json").write_text(json.dumps({**outcome, "ai": summary}, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
