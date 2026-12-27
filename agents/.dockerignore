@@ -2,6 +2,11 @@
 !pyproject.toml
 !uv.lock
 !root_cause
+!knowledge
 !settings.py
+!model.py
+!connections.py
 **/__pycache__
 **/tests
+# The answers to the validation questions.
+knowledge/questions.json

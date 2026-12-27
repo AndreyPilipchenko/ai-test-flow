@@ -11,7 +11,7 @@ from pathlib import Path
 import settings
 from root_cause import graph, group, rewrite, start, watch  # this makes the files of the bot importable
 from inbox import Inbox  # isort: skip
-from root_cause.model import Cancelled
+from model import Cancelled
 from root_cause.tests.samples import DOWN, ERROR, write_config, write_json, write_run
 from root_cause.tests.test_graph import FakeModel, cause, proposal, review
 from root_cause.tests.test_start import SECRET, Folders

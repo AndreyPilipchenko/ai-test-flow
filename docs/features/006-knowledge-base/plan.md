@@ -4,7 +4,7 @@
 
 ## Summary
 
-A small program reads the merged files of both repositories, cuts them into passages and puts them into one search file. A question goes through word search. The best passages go to the model in its container, and code checks each source and quote of the answer. In Slack, the bot passes question and answer on, and the watcher does the work, as with `/stats`. A fixed set of questions measures search and answers.
+A small program reads the merged files of both repositories, cuts them into passages and puts them into one search file. The model first writes a made-up answer, and question and made-up answer go through word search together. The best passages go to the model in its container, and code checks each source and quote of the answer. In Slack, the bot passes question and answer on, and the watcher does the work, as with `/stats`. A fixed set of questions measures search and answers.
 
 ## Technical Context
 
@@ -38,13 +38,17 @@ Checked again after the design: no exception.
 
 **Secrets.** `scripts/mask-secrets.ts` masks the real secrets of FR-024 in all passages when the knowledge base is built. It uses the masking in `src/core/redact.ts`, so there is no second copy that could drift. The stricter check for evidence also refuses everything that looks like a password field. It was tried first and lost 11 of 467 passages, all harmless; these files are public already. On 2026-12-28, no passage held a real secret.
 
-**Search.** Words of the question without filler words, ranked by SQLite, with more weight for headings. The first five count for the measures; the model gets the first eight.
+**Search.** Words of the question without filler words, ranked by SQLite, with more weight for headings. `search` shows the first five.
 
-**Answer.** Two steps in LangGraph: answer, then check. The model returns a list of statements, each with passage number and quote, or "not found" with a reason. Code compares each quote word for word. Wrong statements go back once, then they are left out. The kind of each source comes from the search file, never from the model.
+**Answer.** Four steps in LangGraph: the model writes a made-up answer, code searches with the question and these words, the model answers, code checks. The model returns a list of statements, each with passage number and quote, or an empty list with what is missing. Code compares each quote word for word. Wrong statements go back once, then they are left out. The kind of each source comes from the search file, never from the model. The model gets the first 30 passages, about 12,000 tokens; `passages` in the configuration changes this. T015 compares 10 and 30.
+
+**Why a made-up answer.** Questions often use other words than the files. In a free trial with a small local model, a right place was among the first 30 for all 23 questions, instead of 21 ([research.md](./research.md)). It needs one short call and no package.
+
+**Where it runs.** The container gets a copy of the search file, the question and the configuration, all read-only. The copy is deleted afterwards. The record keeps the question, the places of the passages, the answer, what was refused, time and cost.
 
 **Shared code.** `model.py` and `connections.py` move from `root_cause/` up to `agents/`, because a second agent needs them now, as planned in spec 005. The function that starts the container becomes usable for both. Nothing else changes there.
 
-**Configuration.** A new section `[knowledge]` in `agents/config.toml`: `provider`, `model`, `thinking`, `rounds = 2`, `minutes = 2`, `usd_per_question = 0.5`, `usd_per_day = 3.0`. A question whose cost is not known counts with the full 0.50.
+**Configuration.** A new section `[knowledge]` in `agents/config.toml`: `provider`, `model`, `thinking`, `rounds = 2`, `minutes = 2`, `usd_per_question = 0.5`, `usd_per_day = 3.0`, `passages = 30`. A question whose cost is not known counts with the full 0.50.
 
 **Slack.** The bot writes a question file, and the watcher answers with a message of the new kind `answer`. Questions run one after the other in a thread of their own, so that a long analysis or a question never holds up the other. The bot builds the links only for GitHub files of the two repositories and pages of the help center. The contract is extended where it is: [local-messages.md](../004-slack-approvals/contracts/local-messages.md).
 
@@ -52,7 +56,7 @@ Checked again after the design: no exception.
 
 **Validation.** `questions.json` holds the 50 questions, their right places, and which thirteen are held back. A right place is a file and some exact words in it, and the check fails if no passage holds them any more. The owner judges answers on the command line with yes or no. The validation of answers obeys the daily limit and goes on the next day from where it stopped.
 
-**First measurement.** On 2026-12-28, word search found a right place among the first five for 16 of the 23 questions that are not held back: 12 of the first 15, and 4 of the 8 that were added later. Three more were among the first eight. The target is 36 of 40, so it is not met yet.
+**First measurement.** On 2026-12-28, word search found a right place among the first five for 16 of the 23 questions that are not held back: 12 of the first 15, and 4 of the 8 that were added later. Three more were among the first eight. The first target, 36 of 40 among the first five, looked out of reach, so the owner changed it after the research.
 
 **Meaning search.** Tried outside the project first, on the same questions, so that no package comes in before FR-021 is met.
 
@@ -66,7 +70,7 @@ agents/
     ├── sources.py                what is read, passages, search file
     ├── search.py                 word search
     ├── help_center.py            sync
-    ├── answer.py                 the two steps, runs in the container
+    ├── answer.py                 the steps of an answer, runs in the container
     ├── ask.py                    commands of the owner: update, search, ask, metrics
     ├── validate.py               the report of FR-019, and judging
     ├── questions.json            the 50 questions

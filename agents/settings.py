@@ -76,8 +76,20 @@ class LimitedConfig(Config):
     new_versions: int
 
 
+@dataclass(frozen=True)
+class KnowledgeConfig(Config):
+    """Of the agent that answers questions."""
+
+    rounds: int
+    minutes: float
+    usd_per_question: float
+    usd_per_day: float
+    # How many passages the model gets.
+    passages: int
+
+
 # Each agent has its own section in the file, with every field of its form.
-AGENTS = {"root-cause": LimitedConfig, "test-writing": Config}
+AGENTS = {"root-cause": LimitedConfig, "test-writing": Config, "knowledge": KnowledgeConfig}
 
 
 def problem(value: object, kind: type) -> str | None:

@@ -15,7 +15,7 @@ Each task that writes code starts with a failing test. **[P]** means that it can
 - [x] T005 [US1] Test, then write agents/knowledge/search.py, and the commands `update` and `search` in agents/knowledge/ask.py (FR-008)
 - [x] T006 [P] [US5] Draft the first 38 questions with their right places, 8 of them without an answer, in agents/knowledge/questions.json, without the ones about the help center (FR-019, FR-020)
 - [x] T007 [P] [US5] Test, then write the search part of agents/knowledge/validate.py: share in the first five, average rank, places that no longer exist (FR-019)
-- [ ] T008 [US5] The owner checks the 38 questions. The first 25 were accepted on 2026-12-28, with the wish for more; Q-26 to Q-38 were added after that
+- [x] T008 [US5] The owner checks the 38 questions. Accepted on 2026-12-28
 - [x] T009 [US5] Run the search validation in the pull request checks in .github/workflows/ (FR-023)
 - [x] T010 [US1] Describe update and search in agents/README.md
 
@@ -25,12 +25,12 @@ Each task that writes code starts with a failing test. **[P]** means that it can
 
 **Goal**: an answer with checked sources, or "not found".
 
-- [ ] T011 [US2] Move model.py and connections.py from agents/root_cause/ to agents/, and make the start of the container usable for both. The existing tests stay as they are apart from imports
-- [ ] T012 [US2] Test, then add the section `[knowledge]` to agents/settings.py, agents/config.toml and agents/tests/config.toml (FR-011, FR-012)
-- [ ] T013 [US2] Test, then write agents/knowledge/answer.py with the fake model: right answer, wrong source, wrong quote, sent back once, "not found", conflict between sources, instructions inside a source, cancelled (FR-009 to FR-011, SC-003)
-- [ ] T014 [US2] Test, then add `ask` to agents/knowledge/ask.py: check for secrets, limits for question and day, record of each question (FR-012, FR-016, FR-017)
-- [ ] T015 [US2] After the owner agreed: the example question and one without an answer with the real Claude, and example case B of spec 002 again, because of T011
-- [ ] T016 [US2] Describe `ask`, its cost and its records in agents/README.md
+- [x] T011 [US2] Move model.py and connections.py from agents/root_cause/ to agents/, and make the start of the container usable for both. The existing tests stay as they are apart from imports
+- [x] T012 [US2] Test, then add the section `[knowledge]` to agents/settings.py, agents/config.toml and agents/tests/config.toml (FR-011, FR-012)
+- [x] T013 [US2] Test, then write agents/knowledge/answer.py with the fake model: made-up answer for the search (FR-025), right answer, wrong source, wrong quote, sent back once, "not found", conflict between sources, instructions inside a source, cancelled (FR-009 to FR-011, SC-003)
+- [x] T014 [US2] Test, then add `ask` to agents/knowledge/ask.py: check for secrets, limits for question and day, record of each question (FR-012, FR-016, FR-017)
+- [ ] T015 [US2] After the owner agreed: the example question and one without an answer with the real Claude, then the 23 open questions with 10 and with 30 passages, and example case B of spec 002 again, because of T011. Done on 2026-12-28: the example question got six proven statements in 8 s for $0.13, the question about the licence got "not found" in 5 s for $0.11, and case B again "environment, probable" with 2 calls, 15 s and $0.28. Open: the comparison of 10 and 30 passages
+- [x] T016 [US2] Describe `ask`, its cost and its records in agents/README.md
 
 **Checkpoint**: the example of the spec works on the command line.
 

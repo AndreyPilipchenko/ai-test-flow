@@ -12,7 +12,8 @@ from knowledge.sources import Passage, Refused
 FILLERS = frozenset("""a about an and any are as at be been but by can could did do does for from had has have how i if in into is it its may me might
 must my no not of on or our shall should so than that the their them then there these they this those to us was we were what when where which who whom
 whose why will with would you your""".split())
-MOST_WORDS = 50
+# Enough for a question together with a made-up answer.
+MOST_WORDS = 200
 # How much a word counts in the path, in the headings and in the text.
 WEIGHTS = {"path": 1.0, "title": 3.0, "text": 1.0}
 

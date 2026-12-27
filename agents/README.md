@@ -4,7 +4,7 @@ One folder per agent, in Python with LangGraph. The AI model gets text and retur
 
 ## Configuration
 
-[config.toml](config.toml) holds provider, model, thinking level and limits of all agents. Each agent has its own complete section, `[root-cause]` and `[test-writing]`, and a change in one changes no other. [Spec and plan](../docs/features/005-model-configuration/spec.md)
+[config.toml](config.toml) holds provider, model, thinking level and limits of all agents. Each agent has its own complete section, `[root-cause]`, `[test-writing]` and `[knowledge]`, and a change in one changes no other. [Spec and plan](../docs/features/005-model-configuration/spec.md)
 
 - Every start checks the whole file. A mistake stops the start before any cost, and the message names the field.
 - The watcher reads the file again before each analysis. If it is wrong then, the watcher asks in Slack, and you press **Investigate** after the correction.
@@ -97,23 +97,28 @@ uv run --locked --project agents python -m unittest discover -s agents
 
 ## Knowledge base
 
-Finds the right place in the documentation, findings, specs and tests of both repositories. Word search only, so it is free and uses no AI. [Spec and plan](../docs/features/006-knowledge-base/spec.md)
+Finds the right place in the documentation, findings, specs and tests of both repositories, or answers a question from them with sources. [Spec and plan](../docs/features/006-knowledge-base/spec.md)
 
-**Needs:** Git, Node 24, `.env`, and the clone of `ai-test-flow-tests` in this folder.
+**Needs:** Git, Node 24, `.env`, and the clone of `ai-test-flow-tests` in this folder. `ask` also needs Docker and the sign-in or key of the [provider](#providers).
 
 ```text
 uv run --locked --project approvals python agents/knowledge/ask.py update
 uv run --locked --project approvals python agents/knowledge/ask.py search how many logins are allowed
+uv run --locked --project approvals python agents/knowledge/ask.py ask "May a transcript show the agent's email address?"
 uv run --locked --project agents python agents/knowledge/validate.py
 ```
 
 | Command | What it does |
 |---|---|
 | `update` | Reads the merged files of both repositories and the newest test results again. Run it after a merge. Drafts and local files never get in |
-| `search` | Shows the five best places with kind, date and link |
+| `search` | Shows the five best places with kind, date and link. Word search only: free, without AI |
+| `ask` | **Draws additional cost.** Answers with a quote and a link for every statement, or says "Not found" and names the closest places |
 | `validate.py` | Measures how often the right place is among the first five, with the questions of [questions.json](knowledge/questions.json). Also runs in each pull request |
 
-- **It finds words, not meaning.** "Security hole" does not find "vulnerability". Try other words.
+- **`search` finds words, not meaning.** "Security hole" does not find "vulnerability". Try other words. `ask` lets the AI guess fitting words first.
+- **Code checks that every quote exists.** It cannot check that the quote proves the statement, so open the link before you rely on an answer. Statements without a real quote are left out, and the answer says how many.
+- The limits are in the section `[knowledge]` of [config.toml](config.toml): for one question, for one day, and how many passages the AI gets. A question whose cost is not known counts with its whole limit.
+- Each question leaves a folder in `agent-runs/knowledge/questions/`, with question, places, answer, time and cost. It stays on your computer.
 - `update` masks real secrets and names their places: secret values from `.env`, and texts in the fixed format of a key, such as a Slack token. Words like "password" and made-up examples stay. [Exact definition](../docs/features/006-knowledge-base/spec.md) (FR-024)
 - A pull request that removes the right place of a question fails its check. Correct the question in the same pull request.
 - The search file is `agent-runs/knowledge/search.db`. You can delete it; `update` builds it again.

@@ -12,11 +12,15 @@ from root_cause.evidence import Evidence
 from root_cause.rules import is_intermittent
 
 
+PROMPTS = Path(__file__).parent / "prompts"
+
+
 class RunRecord:
     """One line per step, written at once, so that it also exists after a failure."""
 
-    def __init__(self, folder: Path):
+    def __init__(self, folder: Path, prompts: Path = PROMPTS):
         self.folder = folder
+        self.prompts = prompts
         self.started = time.monotonic()
         self.steps = 0
 
@@ -48,7 +52,7 @@ class RunRecord:
             "provider": model.config.provider,
             "model": model.config.model,
             "thinking": model.config.thinking,
-            "instructions": instructions_checksum(),
+            "instructions": instructions_checksum(self.prompts),
             "result": outcome["result"],
             "rounds": outcome.get("rounds"),
             "calls": len(model.calls),
@@ -64,9 +68,9 @@ class RunRecord:
         (self.folder / "result.json").write_text(json.dumps({**outcome, "ai": summary}, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
-def instructions_checksum() -> str:
+def instructions_checksum(prompts: Path = PROMPTS) -> str:
     checksum = hashlib.sha256()
-    for path in sorted((Path(__file__).parent / "prompts").glob("*.md")):
+    for path in sorted(prompts.glob("*.md")):
         checksum.update(path.read_bytes().replace(b"\r\n", b"\n"))
     return checksum.hexdigest()[:12]
 

@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from root_cause import group
-from root_cause.model import Cancelled, WrongAnswer
+from model import Cancelled, WrongAnswer
 from root_cause.tests.samples import DOWN, HEALTHY, write_config, write_json, write_run, write_spec
 from root_cause.tests.test_graph import FakeModel, cause, proposal, review
 

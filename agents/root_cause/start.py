@@ -70,20 +70,20 @@ def read_key(name: str) -> str:
     return found[1] if found else ""
 
 
-def load_config(file: Path | None = None) -> settings.Config:
-    config = settings.load(AGENT, file)
+def load_config(file: Path | None = None, agent: str = AGENT) -> settings.Config:
+    config = settings.load(agent, file)
     if config.connection and not read_key(config.connection.env):
         raise settings.Wrong(f"Set {config.connection.env} in .env, because the configuration file names {config.provider}")
     return config
 
 
-def take_config(evidence: Path) -> settings.Config:
+def take_config(evidence: Path, agent: str = AGENT) -> settings.Config:
     """Puts a copy of the configuration file next to the evidence and checks it. The agent reads only this copy."""
     target = evidence / settings.COPY
     try:
         if settings.FILE.is_file():
             shutil.copyfile(settings.FILE, target)
-        return load_config(target)
+        return load_config(target, agent)
     except settings.Wrong as error:
         raise Refused(str(error)) from error
 
@@ -94,18 +94,18 @@ def check_secrets(evidence: Path) -> None:
         raise Refused("The check for secrets failed. Nothing was sent to the model")
 
 
-def new_folder() -> Path:
-    runs = ROOT / "agent-runs"
-    runs.mkdir(exist_ok=True)
+def new_folder(inside: str = "") -> Path:
+    runs = ROOT / "agent-runs" / inside
+    runs.mkdir(parents=True, exist_ok=True)
     return Path(tempfile.mkdtemp(prefix=f"{datetime.now(UTC):%Y%m%d-%H%M%S}-", dir=runs))
 
 
-def run_container(evidence: Path, output: Path, arguments: list[str], module: str = "root_cause.graph", analyses: int = 1) -> None:
-    config = settings.load(AGENT, evidence / settings.COPY)
+def run_container(evidence: Path, output: Path, arguments: list[str], module: str = "root_cause.graph", analyses: int = 1, agent: str = AGENT) -> None:
+    config = settings.load(agent, evidence / settings.COPY)
     seconds = analyses * (config.minutes * 60 + EXTRA_SECONDS)
     # A project of its own, so that runs at the same time do not stop each other.
     files = [ROOT / "agents" / name for name in ("compose.yaml", "compose.key.yaml" if config.connection else "compose.claude-code.yaml")]
-    compose = ["docker", "compose", "-p", f"root-cause-{output.parent.name.lower()}", *(text for file in files for text in ("-f", str(file)))]
+    compose = ["docker", "compose", "-p", f"{agent}-{output.parent.name.lower()}", *(text for file in files for text in ("-f", str(file)))]
     # The proxy lets the agent reach only these.
     sites = output.parent / "sites.txt"
     sites.write_text("\n".join([config.connection.site] if config.connection else CLAUDE_SITES) + "\n", encoding="utf-8", newline="\n")

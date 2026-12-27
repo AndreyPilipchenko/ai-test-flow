@@ -1,6 +1,6 @@
 # Contract: calling the model
 
-Since [spec 005](../../005-model-configuration/contracts/connection.md), only `agents/root_cause/connections.py` knows this, and `agents/config.toml` holds model, thinking level and limits. `model.py` keeps the limits for every provider. Below is the call of Claude Code with the first values of the file.
+Since [spec 005](../../005-model-configuration/contracts/connection.md), only `agents/connections.py` knows this, and `agents/config.toml` holds model, thinking level and limits. `model.py` keeps the limits for every provider. Below is the call of Claude Code with the first values of the file.
 
 ```text
 claude -p --model claude-opus-5-6 --tools "" --strict-mcp-config --safe-mode --disable-slash-commands

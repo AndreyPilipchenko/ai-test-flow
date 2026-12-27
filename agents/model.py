@@ -4,7 +4,7 @@ import time
 
 from pydantic import BaseModel, ValidationError
 
-from root_cause.connections import Cancelled, connect
+from connections import Cancelled, connect
 from settings import Config
 
 
