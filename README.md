@@ -131,7 +131,7 @@ GitHub deletes the evidence files of a run after 90 days. The finding keeps its 
 | Folder | Purpose |
 |---|---|
 | `agent/` | Isolated container for the test writing agent |
-| `agents/` | [Root cause agent and watcher](agents/README.md), in Python with LangGraph |
+| `agents/` | [Root cause agent, watcher and knowledge base](agents/README.md), in Python with LangGraph |
 | `approvals/` | [Slack bot](approvals/README.md) that shows requests and passes on the owner's answer |
 | `aut/chatwoot/` | Setup of the application under test |
 | `src/core/` | Code that works for any application |

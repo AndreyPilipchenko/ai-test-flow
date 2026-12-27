@@ -78,6 +78,14 @@ jobs:
       - name: Agent tests
         if: '!cancelled()'
         run: pipx run uv==0.14.0 run --locked --project agents python -m unittest discover -s agents
+      - name: Knowledge search
+        if: '!cancelled()'
+        # Fails only if the right place of a question is gone. The numbers are for reading.
+        shell: bash
+        env:
+          # The check for secrets wants at least one to look for.
+          APP_PASSWORD: made-up-for-this-check
+        run: pipx run uv==0.14.0 run --locked --project agents python agents/knowledge/validate.py --ref HEAD | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Approval bot tests
         if: '!cancelled()'
         run: pipx run uv==0.14.0 run --locked --project approvals python -m unittest discover -s approvals

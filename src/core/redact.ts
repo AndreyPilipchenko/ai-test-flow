@@ -48,10 +48,37 @@ export function knownSecrets(env: Record<string, string | undefined> = process.e
   });
 }
 
-export function redact(text: string, secrets: string[] = knownSecrets()): string {
+function maskKnown(text: string, secrets: string[]): string {
   let result = text;
   for (const form of secrets.flatMap(forms)) result = result.replaceAll(form, mark);
-  return redactPasswordFields(result)
+  return result;
+}
+
+// Slack, GitHub, Anthropic and OpenAI, Amazon, Google, and a private key with its content.
+const keyFormats = new RegExp(
+  [
+    'xox[a-z]-[\\w-]{10,}',
+    'xapp-[\\w-]{10,}',
+    '\\bgh[a-z]_\\w{30,}',
+    '\\bgithub_pat_\\w{30,}',
+    '\\bsk-[\\w-]{20,}',
+    '\\bAKIA[A-Z0-9]{16}\\b',
+    '\\bAIza[\\w-]{35}',
+    '-----BEGIN [A-Z ]*PRIVATE KEY-----(?:\\\\n|\\s)*[A-Za-z0-9+/=]{40,}(?:\\\\n|[A-Za-z0-9+/=\\s])*(?:-----END [A-Z ]*PRIVATE KEY-----)?',
+  ].join('|'),
+  'g',
+);
+
+/**
+ * Masks only real secrets, for text that is public already: a secret value of this computer in any form,
+ * or a text in the fixed format of a key. Words, names and made-up examples stay. Evidence needs redact().
+ */
+export function maskRealSecrets(text: string, secrets: string[] = knownSecrets()): string {
+  return maskKnown(text, secrets).replace(keyFormats, mark);
+}
+
+export function redact(text: string, secrets: string[] = knownSecrets()): string {
+  return redactPasswordFields(maskKnown(text, secrets))
     .replace(quotedField, `$1$2${mark}$2`)
     .replace(headerField, `$1${mark}`)
     .replace(plainField, `$1${mark}`);

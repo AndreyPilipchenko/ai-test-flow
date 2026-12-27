@@ -1,0 +1,556 @@
+[
+  {
+    "id": "Q-01",
+    "question": "May a customer see the agent's login address in an emailed conversation?",
+    "places": [
+      {
+        "path": "ai-test-flow-tests/specs/SPEC-001-transcript-privacy/spec.md",
+        "text": "does not contain the agent's sign-in address anywhere"
+      },
+      {
+        "path": "findings/F-001/finding.md",
+        "text": "private sign-in address"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-02",
+    "question": "What was wrong with transcripts from a professional inbox?",
+    "places": [
+      {
+        "path": "findings/F-002/finding.md",
+        "text": "shows the agent's name (Agent B)"
+      },
+      {
+        "path": "findings/F-002/bug.md",
+        "text": "Actual result"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-03",
+    "question": "In which version is the leaked address fixed?",
+    "places": [
+      {
+        "path": "findings/F-001/finding.md",
+        "text": "v4.20.3"
+      },
+      {
+        "path": "findings/F-001/bug.md",
+        "text": "v4.20.3"
+      },
+      {
+        "path": "findings/F-001/prevention.md",
+        "text": "v4.20.3"
+      }
+    ],
+    "heldBack": true
+  },
+  {
+    "id": "Q-04",
+    "question": "Why are the tests kept in a separate repository?",
+    "places": [
+      {
+        "path": "README.md",
+        "text": "cannot loosen the rules that judge it"
+      },
+      {
+        "path": "ai-test-flow-tests/README.md",
+        "text": "cannot loosen the rules that judge it"
+      },
+      {
+        "path": "docs/decisions/0005-test-repository.md",
+        "text": "## Why"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-05",
+    "question": "Why did we choose Python for the agents?",
+    "places": [
+      {
+        "path": "docs/decisions/0004-python-agents.md",
+        "text": "- **Portfolio:**"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-06",
+    "question": "When is a cause confirmed and not just probable?",
+    "places": [
+      {
+        "path": "README.md",
+        "text": "only if a second run proves it"
+      },
+      {
+        "path": "CLAUDE.md",
+        "text": "Without a proving check"
+      },
+      {
+        "path": "docs/features/002-root-cause-agent/data-model.md",
+        "text": "## What a second run proves"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-07",
+    "question": "What happens when someone else presses Approve in Slack?",
+    "places": [
+      {
+        "path": "docs/features/004-slack-approvals/spec.md",
+        "text": "another Slack user"
+      },
+      {
+        "path": "README.md",
+        "text": "accepts only one Slack account"
+      },
+      {
+        "path": "docs/features/004-slack-approvals/quickstart.md",
+        "text": "Press as another user"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-08",
+    "question": "How expensive can one analysis get?",
+    "places": [
+      {
+        "path": "docs/features/005-model-configuration/spec.md",
+        "text": "2 US dollars"
+      },
+      {
+        "path": "docs/features/002-root-cause-agent/spec.md",
+        "text": "2 US dollars"
+      },
+      {
+        "path": "docs/features/002-root-cause-agent/plan.md",
+        "text": "2 US dollars per run"
+      },
+      {
+        "path": "docs/features/005-model-configuration/data-model.md",
+        "text": "usd_per_analysis = 2.0"
+      }
+    ],
+    "heldBack": true
+  },
+  {
+    "id": "Q-09",
+    "question": "What if the text of a bug is edited after I approved it?",
+    "places": [
+      {
+        "path": "README.md",
+        "text": "If the text changes after the preview"
+      },
+      {
+        "path": "docs/features/001-bug-approval/spec.md",
+        "text": "The text changes after the preview"
+      },
+      {
+        "path": "docs/features/004-slack-approvals/spec.md",
+        "text": "calculate the fingerprint again"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-10",
+    "question": "Can I reopen a bug with this workflow?",
+    "places": [
+      {
+        "path": "docs/features/001-bug-approval/spec.md",
+        "text": "reopening"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-11",
+    "question": "What should I do if a finding might be a security hole nobody knows about?",
+    "places": [
+      {
+        "path": "docs/features/002-root-cause-agent/spec.md",
+        "text": "new, non-public vulnerability"
+      },
+      {
+        "path": "CLAUDE.md",
+        "text": "possible Chatwoot vulnerabilities"
+      },
+      {
+        "path": "agents/README.md",
+        "text": "possible new vulnerability"
+      },
+      {
+        "path": "findings/README.md",
+        "text": "reported privately"
+      },
+      {
+        "path": "docs/features/004-slack-approvals/spec.md",
+        "text": "A finding could be a new, non-public vulnerability"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-12",
+    "question": "Is an AI allowed to add a retry to make a flaky test pass?",
+    "places": [
+      {
+        "path": "CLAUDE.md",
+        "text": "or add skips, retries or longer timeouts"
+      },
+      {
+        "path": "ai-test-flow-tests/README.md",
+        "text": "adds no skips, retries or longer timeouts"
+      },
+      {
+        "path": "docs/features/003-test-repository/spec.md",
+        "text": "MUST NOT gain skips, retries"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-13",
+    "question": "How many logins does Chatwoot allow before it blocks us?",
+    "places": [
+      {
+        "path": "docs/technical-debt.md",
+        "text": "5 sign-ins in 5 minutes"
+      },
+      {
+        "path": "docs/decisions/0001-m0-trials.md",
+        "text": "5 sign-ins per address in 5 minutes"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-14",
+    "question": "How long does GitHub keep the evidence?",
+    "places": [
+      {
+        "path": "README.md",
+        "text": "after 90 days"
+      },
+      {
+        "path": "docs/features/001-bug-approval/research.md",
+        "text": "for 90 days"
+      }
+    ],
+    "heldBack": true
+  },
+  {
+    "id": "Q-15",
+    "question": "What happens to a test when its test case changes?",
+    "places": [
+      {
+        "path": "README.md",
+        "text": "the test is shown as outdated"
+      },
+      {
+        "path": "docs/decisions/0006-test-runs-and-case-changes.md",
+        "text": "the test is shown as outdated"
+      },
+      {
+        "path": "ai-test-flow-tests/specs/README.md",
+        "text": "its test counts as outdated"
+      },
+      {
+        "path": "docs/decisions/0005-test-repository.md",
+        "text": "shown as outdated until its test"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-16",
+    "question": "Which class reads the emails that the application sent?",
+    "places": [
+      {
+        "path": "ai-test-flow-tests/src/apis/ApisCapturedMail.ts",
+        "text": "Reads outgoing email"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-17",
+    "question": "What happens if the database dies during a run?",
+    "places": [
+      {
+        "path": "docs/features/002-root-cause-agent/spec.md",
+        "text": "application was not healthy"
+      },
+      {
+        "path": "docs/features/002-root-cause-agent/results.md",
+        "text": "application was not healthy"
+      },
+      {
+        "path": "docs/features/004-slack-approvals/spec.md",
+        "text": "application was not healthy"
+      }
+    ],
+    "heldBack": true
+  },
+  {
+    "id": "Q-18",
+    "question": "Can I use a model from Google?",
+    "places": [
+      {
+        "path": "agents/README.md",
+        "text": "**To add a provider**"
+      },
+      {
+        "path": "docs/features/005-model-configuration/spec.md",
+        "text": "**FR-010**"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-19",
+    "question": "What do I see in Slack when more than three tests fail for new reasons?",
+    "places": [
+      {
+        "path": "docs/features/004-slack-approvals/contracts/local-messages.md",
+        "text": "More than three new failures"
+      },
+      {
+        "path": "README.md",
+        "text": "Up to three new failures"
+      },
+      {
+        "path": "agents/README.md",
+        "text": "Up to `failures_without_question` new failures"
+      },
+      {
+        "path": "docs/features/002-root-cause-agent/spec.md",
+        "text": "more than three"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-20",
+    "question": "Was Spec Kit worth it?",
+    "places": [
+      {
+        "path": "docs/decisions/0003-spec-kit.md",
+        "text": "but write less"
+      },
+      {
+        "path": "docs/decisions/0003-spec-kit.md",
+        "text": "**Keep it.**"
+      }
+    ],
+    "heldBack": true
+  },
+  {
+    "id": "Q-21",
+    "question": "Which phone numbers can customers call for support?",
+    "places": [],
+    "heldBack": false
+  },
+  {
+    "id": "Q-22",
+    "question": "Why does v4.20.3 still show the agent's address in transcripts?",
+    "places": [],
+    "heldBack": false
+  },
+  {
+    "id": "Q-23",
+    "question": "How many people work in the test team?",
+    "places": [],
+    "heldBack": true
+  },
+  {
+    "id": "Q-24",
+    "question": "What was the result of the load test?",
+    "places": [],
+    "heldBack": false
+  },
+  {
+    "id": "Q-25",
+    "question": "Is it faster?",
+    "places": [],
+    "heldBack": false
+  },
+  {
+    "id": "Q-26",
+    "question": "Can the bot merge a pull request by itself?",
+    "places": [
+      {
+        "path": "docs/decisions/0001-m0-trials.md",
+        "text": "A person must do every merge"
+      },
+      {
+        "path": "docs/decisions/0007-approvals-outside-git.md",
+        "text": "No app may merge in `ai-test-flow`"
+      },
+      {
+        "path": "CLAUDE.md",
+        "text": "A person approves every spec, merge"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-27",
+    "question": "What does the Cancel button do?",
+    "places": [
+      {
+        "path": "agents/README.md",
+        "text": "**Cancel** publishes nothing"
+      },
+      {
+        "path": "approvals/README.md",
+        "text": "Cancel are stored for the watcher and approve nothing"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-28",
+    "question": "How do I add a new requirement for Chatwoot?",
+    "places": [
+      {
+        "path": "ai-test-flow-tests/specs/README.md",
+        "text": "One folder per spec"
+      },
+      {
+        "path": "README.md",
+        "text": "Both change only in their own pull request"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-29",
+    "question": "Could my password end up in what the AI reads?",
+    "places": [
+      {
+        "path": "docs/features/002-root-cause-agent/spec.md",
+        "text": "**FR-003**: Evidence MUST be checked again"
+      },
+      {
+        "path": "docs/features/002-root-cause-agent/spec.md",
+        "text": "The evidence contains a known secret"
+      },
+      {
+        "path": "README.md",
+        "text": "without the owner's passwords"
+      },
+      {
+        "path": "docs/technical-debt.md",
+        "text": "Redaction finds sensitive field names"
+      }
+    ],
+    "heldBack": true
+  },
+  {
+    "id": "Q-30",
+    "question": "Which tool catches the emails during a test?",
+    "places": [
+      {
+        "path": "ai-test-flow-tests/src/apis/ApisCapturedMail.ts",
+        "text": "Reads outgoing email that Mailpit captured"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-31",
+    "question": "Am I allowed to run load tests against the cloud version of Chatwoot?",
+    "places": [
+      {
+        "path": "CLAUDE.md",
+        "text": "Never test Chatwoot's hosted service"
+      },
+      {
+        "path": "ai-test-flow-tests/CLAUDE.md",
+        "text": "Never test Chatwoot's hosted service"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-32",
+    "question": "What has to be installed before I can start?",
+    "places": [
+      {
+        "path": "README.md",
+        "text": "Requires Docker, Node.js 24 and Python"
+      },
+      {
+        "path": "ai-test-flow-tests/README.md",
+        "text": "Requires Node.js 24, Docker"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-33",
+    "question": "What does /stats show?",
+    "places": [
+      {
+        "path": "README.md",
+        "text": "shows how the agent worked"
+      },
+      {
+        "path": "agents/README.md",
+        "text": "Shows the last analysis, or the newest one of a finding"
+      },
+      {
+        "path": "approvals/README.md",
+        "text": "of the last analysis or of one finding"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-34",
+    "question": "What if my computer was off when a test failed?",
+    "places": [
+      {
+        "path": "docs/features/002-root-cause-agent/spec.md",
+        "text": "The computer was off when the run failed"
+      }
+    ],
+    "heldBack": true
+  },
+  {
+    "id": "Q-35",
+    "question": "How do I ask for the approval again after I rejected it?",
+    "places": [
+      {
+        "path": "README.md",
+        "text": "After a rejection, or without the watcher"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-36",
+    "question": "What does a Chatwoot licence cost?",
+    "places": [],
+    "heldBack": false
+  },
+  {
+    "id": "Q-37",
+    "question": "Why does the AI close bugs without asking?",
+    "places": [],
+    "heldBack": true
+  },
+  {
+    "id": "Q-38",
+    "question": "When will the tests for the mobile app be ready?",
+    "places": [],
+    "heldBack": false
+  }
+]
