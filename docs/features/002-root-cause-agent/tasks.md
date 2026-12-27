@@ -79,8 +79,8 @@ After the Slack bot of spec 004 works. Tests first, with the fake model.
 - [x] T026 [US4] Test, then write watch.py: every row of FR-024, a run seen twice, a restart, a changed error, number of the next finding (FR-001, FR-022 to FR-027, FR-037)
 - [x] T027 [US7] Test, then write stats.py against stored records, and add searches and group results to the run record (FR-040 to FR-043, SC-011)
 - [x] T028 Real model: run 51853929575, where TC-001 and TC-002 failed on v4.20.0. TC-001 must be recognised as F-001. Write down the expected answer for TC-002 before, outside the repository. Done 2026-12-27 with F-002 hidden, see results.md
-- [ ] T029 Real model: five failures with two causes, made for this purpose, grouping written down before (SC-009)
-- [ ] T030 Trials of SC-008 and SC-010, then update results.md and agents/README.md
+- [x] T029 Real model: five failures with two causes, made for this purpose, grouping written down before (SC-009)
+- [x] T030 Trials of SC-008 and SC-010, then update results.md and agents/README.md
 
 ## Dependencies
 

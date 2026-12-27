@@ -100,7 +100,7 @@ GitHub deletes the evidence files of a run after 90 days. The finding keeps its 
 
 - The root cause agent was tried on five example cases, once each. It found the expected cause every time, but so did one plain request to the same model, at about half the cost: [results](docs/features/002-root-cause-agent/results.md).
 - Two tests and two bugs have gone through the whole process so far. Both bugs were already public and fixed.
-- The way from a failed test to the bug request in Slack was tried once with the real model, on a bug that was known already: [results](docs/features/002-root-cause-agent/results.md#from-a-failed-test-to-slack). No new failure has started the agent by itself yet.
+- The way from a failed test to the bug request in Slack was tried once with the real model, on a bug that was known already: [results](docs/features/002-root-cause-agent/results.md#from-a-failed-test-to-slack). The agent also sorted [five made-up failures](docs/features/002-root-cause-agent/results.md#five-failures-with-two-causes) under their two causes, in one run. A failure that nobody knew before has not come up yet.
 - Masking finds known secrets and typical secret fields. An unknown secret in an unusual place could be missed. This and other gaps are listed in [technical debt](docs/technical-debt.md).
 
 ## Planned tools
