@@ -1,0 +1,217 @@
+import json
+import tempfile
+import threading
+import unittest
+import unittest.mock
+from pathlib import Path
+
+import bot
+from inbox import Inbox
+from tests.samples import OWNER, FakeServer, connect
+from tests.test_bot import SLACK_OWNER, FakeSlack
+
+PRINT = "f" * 64
+SECRET = "planted-Value-4711"
+
+
+class LocalMessages(unittest.TestCase):
+    """Files of the watcher, as the owner sees and answers them in Slack."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.folder = Path(temporary.name)
+        self.server, self.slack, self.replies = FakeServer(), FakeSlack(), []
+        self.bot = self.start()
+
+    def start(self) -> bot.Bot:
+        return bot.Bot(connect(self.server), self.slack, SLACK_OWNER, "C1", [SECRET], Inbox(self.folder))
+
+    def write(self, id="200-a", kind="question", name=None, **more):
+        message = {"id": id, "kind": kind, "run": 200, "text": "Chatwoot v1: 4 new failures.\n- TC-001: new"}
+        if kind == "analysis":
+            message |= {"finding": "F-003", "fingerprint": PRINT}
+        message = {field: value for field, value in {**message, **more}.items() if value is not None}
+        (self.folder / (name or f"{id}.json")).write_text(json.dumps(message), encoding="utf-8")
+
+    def show(self, *arguments, **more) -> list[dict]:
+        self.slack.posts.clear()
+        self.write(*arguments, **more)
+        self.bot.poll()
+        return self.slack.posts
+
+    def buttons(self, index=-1) -> list[dict]:
+        return [item for block in self.slack.posts[index]["blocks"] if block["type"] == "actions" for item in block["elements"]]
+
+    def press(self, name="investigate", user=SLACK_OWNER, index=-1, on=None):
+        button = next(item for item in self.buttons(index) if item["action_id"] == name)
+        body = {"user": {"id": user}, "actions": [button], "message": {"ts": "1", "blocks": self.slack.posts[index]["blocks"]}}
+        (on or self.bot).answer(body, self.replies.append)
+
+    def answers(self) -> list[dict]:
+        return [json.loads(path.read_text(encoding="utf-8")) for path in sorted(self.folder.glob("*.answer.json"))]
+
+    def test_each_kind_has_exactly_its_buttons(self):
+        # Rerun and Request changes follow with their own tasks, because nobody could act on them yet.
+        expected = {"alert": [], "known": [], "question": ["investigate"], "analysis": ["continue", "keep-private"], "notice": []}
+        for number, (kind, names) in enumerate(expected.items()):
+            with self.subTest(kind):
+                post, = self.show(f"200-{number}", kind)
+                self.assertEqual([button["action_id"] for button in self.buttons()], names)
+                shown = json.dumps(post["blocks"])
+                self.assertIn("4 new failures", shown)
+                self.assertIn(f"https://github.com/{OWNER}/ai-test-flow-tests/actions/runs/200", shown)
+
+    def test_a_file_that_does_not_fit_is_named_and_not_shown(self):
+        wrong = {"kind": "merge", "run": "200", "text": " ", "finding": "x", "fingerprint": "x", "buttons": ["approved"]}
+        cases = [{field: value} for field, value in wrong.items()]
+        cases += [{"run": True}, {"run": None}, {"text": None}, {"kind": None}, {"kind": ["alert"]}, {"kind": "stats"}, {"kind": "analysis", "fingerprint": None},
+                  {"kind": "analysis", "finding": None}, {"text": "x" * 1_000_001}, {"name": "200-other.json"}, {"id": "a b"}, {"text": f"HIDDEN {SECRET}"}]  # fmt: skip
+        for number, change in enumerate(cases):
+            with self.subTest(str(change)[:80]):
+                for path in self.folder.iterdir():
+                    path.unlink()
+                self.bot = self.start()
+                post, = self.show(**{"id": f"200-{number}", **change})
+                shown = json.dumps(post)
+                self.assertIn(change.get("name") or f"{change.get('id') or f'200-{number}'}.json", shown)
+                self.assertNotIn("4 new failures", shown)
+                self.assertNotIn("HIDDEN", shown)
+                self.assertNotIn(SECRET, shown)
+                self.assertEqual(self.buttons(), [])
+        for number, text in enumerate(("{", "[]", "[" * 100_000)):
+            (self.folder / f"broken-{number}.json").write_text(text)
+        self.slack.posts.clear()
+        self.bot.poll()
+        self.assertEqual(len(self.slack.posts), 3)
+
+    def test_text_that_looks_like_slack_formatting_stays_text(self):
+        post, = self.show(text="<!channel> <https://evil.example|click> *bold*")
+        texts = [item for block in post["blocks"] if block["type"] == "rich_text" for part in block["elements"] for item in part["elements"]]
+        self.assertIn({"type": "text", "text": "<!channel> <https://evil.example|click> *bold*"}, texts)
+
+    def test_a_long_text_is_complete_and_only_the_last_part_has_buttons(self):
+        lines = [f"- TC-{number:03}: same cause, F-003, \"Error: quote {number}\"" for number in range(400)]
+        posts = self.show(kind="analysis", text="\n".join(lines))
+        self.assertGreater(len(posts), 1)
+        shown = json.dumps([post["blocks"] for post in posts])
+        for number in range(400):
+            self.assertIn(f"TC-{number:03}: same cause", shown)
+        self.assertEqual([bool(self.buttons(index)) for index in range(len(posts))], [False] * (len(posts) - 1) + [True])
+
+    def test_an_answer_is_stored_for_the_watcher(self):
+        self.show()
+        self.press()
+        answer, = self.answers()
+        self.assertEqual((answer["id"], answer["answer"], set(answer)), ("200-a", "investigate", {"id", "answer", "time"}))
+        self.assertRegex(answer["time"], r"^\d{4}-\d\d-\d\dT[\d:]+\+00:00$")
+        shown = json.dumps(self.slack.updates[-1])
+        self.assertIn("You pressed Investigate", shown)
+        # The bot cannot know whether the watcher runs.
+        self.assertIn("waits for the watcher", shown)
+        self.assertNotIn('"actions"', shown)
+        self.assertEqual([path.name for path in self.folder.glob("*.tmp")], [])
+
+    def test_the_answer_to_an_analysis_names_the_shown_draft(self):
+        for number, name in enumerate(("continue", "keep-private")):
+            self.show(f"200-{number}", "analysis")
+            self.press(name)
+            self.assertEqual((self.answers()[-1]["answer"], self.answers()[-1]["fingerprint"]), (name, PRINT))
+
+    def test_another_user_changes_nothing(self):
+        self.show()
+        self.press(user="U0OTHER")
+        self.assertEqual((self.answers(), self.slack.updates), ([], []))
+        self.assertIn("Only the owner", self.replies[0])
+
+    def test_only_the_first_press_counts_also_after_a_restart(self):
+        self.show(kind="analysis")
+        self.press("continue")
+        first = self.answers()
+        self.press("keep-private")
+        self.press("keep-private", on=self.start())
+        self.assertEqual(self.answers(), first)
+        self.assertEqual(len(self.replies), 2)
+        self.assertIn("changed nothing", self.replies[1])
+
+    def test_two_presses_at_once_give_one_answer(self):
+        self.show(kind="analysis")
+        threads = [threading.Thread(target=self.press, args=(name,)) for name in ("continue", "keep-private") * 5]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual((len(self.answers()), len(self.replies)), (1, 9))
+
+    def test_a_press_works_while_the_bot_is_busy(self):
+        self.show()
+        with self.bot.lock:
+            thread = threading.Thread(target=self.press)
+            thread.start()
+            thread.join(5)
+            self.assertEqual(len(self.answers()), 1)
+
+    def test_a_message_that_changed_or_is_gone_takes_no_answer(self):
+        self.show(kind="analysis")
+        self.write(kind="analysis", text="Another text")
+        self.press("continue")
+        self.assertEqual(self.answers(), [])
+        self.assertIn("Nothing was stored", json.dumps(self.slack.updates[-1]))
+        (self.folder / "200-a.json").unlink()
+        self.press("continue")
+        self.assertEqual(self.answers(), [])
+
+    def test_a_forged_button_takes_no_answer(self):
+        self.show()
+        button = {**self.buttons()[0], "action_id": "continue"}
+        for changed in (button, {**button, "action_id": "investigate", "value": f"../x/{PRINT}"}):
+            self.bot.answer({"user": {"id": SLACK_OWNER}, "actions": [changed], "message": {"ts": "1", "blocks": []}}, self.replies.append)
+        self.assertEqual(list(self.folder.rglob("*.answer.json")), [])
+
+    def test_an_answer_that_cannot_be_stored_keeps_the_buttons(self):
+        self.show()
+        with unittest.mock.patch.object(Path, "replace", side_effect=OSError("disk full")):
+            self.press()
+        self.assertEqual((self.answers(), self.slack.updates), ([], []))
+        self.assertIn("not stored", self.replies[0])
+        self.press()
+        self.assertEqual(len(self.answers()), 1)
+
+    def test_shows_each_message_once_also_after_a_restart(self):
+        self.show()
+        (self.folder / "broken.json").write_text("{")
+        self.bot.poll()
+        self.start().poll()
+        self.assertEqual(len(self.slack.posts), 2)
+
+    def test_does_not_repeat_a_message_when_the_folder_is_read_only(self):
+        with unittest.mock.patch.object(Path, "touch", side_effect=OSError("read-only")):
+            self.show()
+            self.bot.poll()
+        self.assertEqual(len(self.slack.posts), 1)
+
+    def test_tries_again_after_an_outage(self):
+        self.write()
+        self.server.down = True
+        self.bot.poll()
+        self.server.down = False
+        self.slack.refuse = lambda message: True
+        self.bot.poll()
+        self.assertEqual(self.slack.posts, [])
+        self.slack.refuse = lambda message: False
+        self.bot.poll()
+        self.assertEqual(len(self.slack.posts), 1)
+
+    def test_a_missing_folder_is_no_error(self):
+        bot.Bot(connect(self.server), self.slack, SLACK_OWNER, "C1", [], Inbox(self.folder / "none")).poll()
+        self.assertEqual(self.slack.posts, [])
+
+    def test_ignores_answers_and_unfinished_files(self):
+        for name in ("200-a.answer.json", "200-b.json.tmp"):
+            (self.folder / name).write_text("{")
+        self.bot.poll()
+        self.assertEqual(self.slack.posts, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

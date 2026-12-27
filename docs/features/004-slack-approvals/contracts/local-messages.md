@@ -22,7 +22,9 @@ Both programs run on the owner's computer and share one ignored folder, `agent-r
 | `notice` | Result of an earlier answer | None |
 | `stats` | Answer to `/stats` | None |
 
-The bot takes the buttons from this table, never from the file. A file with an unknown kind, a missing field or more than 1 MB is not shown; the bot reports only its name.
+The bot takes the buttons from this table, never from the file. A file with an unknown kind, a missing or unknown field, a secret or more than 1 MB is not shown; the bot reports only its name and the reason. The bot adds the link to the run itself.
+
+A button is offered only once something acts on it: Rerun follows with T037, Request changes with T043, and the kind `stats` with T036.
 
 **Rerun** is not answered here. The bot looks for the waiting step of `rerun.yml` for the same run and answers GitHub, see [approval.md](./approval.md). If there is none, the button is left out.
 
@@ -35,10 +37,11 @@ The bot takes the buttons from this table, never from the file. A file with an u
 | `finding` | For `stats`: the number, or empty for the last analysis. For the two change answers: the number |
 | `note` | Only for the two change answers: what the owner wrote |
 | `run`, `cases` | Only for `investigate` from a request to close a bug: the retest and its tests without a finding |
-| `fingerprint` | Copied from the message that was shown |
+| `fingerprint` | Copied from the message that was shown, if it had one |
 | `time` | When the owner pressed |
 
 - The bot checks the Slack user ID before it writes an answer.
+- After a message was shown, the bot adds an empty file `<id>.json.shown`, so that a restart does not show it again.
 - An answer file is written once and never replaced. The first press counts. If publishing fails after Continue, the watcher sends a new `analysis` message with a new `id`.
 - Files are written under another name first and then renamed, so that nobody reads half a file.
 
@@ -46,4 +49,5 @@ The bot takes the buttons from this table, never from the file. A file with an u
 
 1. It accepts only an answer that fits an open message of its own. `/stats` is one exception, because it changes nothing. The second is `investigate` with a `run`: the watcher reads that run from GitHub itself and accepts it only under the rules for a failed run. The third is a change to a request on GitHub: the fingerprint is then the one of that preview, and the watcher accepts it only for a finding it published itself and after GitHub shows that request as rejected.
 2. For `continue`, it calculates the fingerprint of the draft again. If it differs, nothing is published, and a new message follows.
-3. It writes the answer to the run record, then acts, then sends a `notice`.
+3. It acts, sends a `notice`, and writes the answer to the run record. If it is stopped in between, it repeats the work after its next start. A branch with the same draft is used again, and one with another draft is never replaced.
+4. After `continue`, the leading cause decides: unknown leads to a request for a task, otherwise a product defect among the causes leads to a request for a bug. For other causes only the branch is made.

@@ -1,6 +1,7 @@
 """Waits for failed test runs and tells the owner what happened. Starts the root cause agent only where FR-024 allows it.
 
-Runs on the owner's computer. It writes messages to agent-runs/inbox/ and publishes nothing. See agents/README.md.
+Runs on the owner's computer. It writes messages to agent-runs/inbox/, and publishes a draft only after
+the owner pressed Continue. See agents/README.md.
 """
 
 import argparse
@@ -20,12 +21,10 @@ from pathlib import Path
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "agents"), str(ROOT / "approvals")]
-from github import GitHub, Unavailable, run_link  # noqa: E402
-from github import Refused as NotAllowed  # noqa: E402
-
+sys.path[:0] = [str(ROOT / "agents")]
 from root_cause import readable, start  # noqa: E402
 from root_cause.evidence import RUN_FILES, Refused, Run  # noqa: E402
+from root_cause.publish import Drafts, GitHub, NotAllowed, Unavailable  # noqa: E402
 
 TESTS = "ai-test-flow-tests"
 WORKFLOW = "checks.yml"
@@ -134,8 +133,9 @@ def short(errors: list[str]) -> str:
 class Watcher:
     """watch.json holds what was handled. Without the file, all runs that ended before now are left alone."""
 
-    def __init__(self, github):
+    def __init__(self, github, drafts):
         self.github = github
+        self.drafts = drafts
         self.runs_folder = start.ROOT / "agent-runs"
         self.file = self.runs_folder / "watch.json"
         self.state = json.loads(self.file.read_text(encoding="utf-8")) if self.file.is_file() else None
@@ -219,24 +219,85 @@ class Watcher:
 
     def send(self, kind: str, run: int, text: str, **more) -> str:
         id = f"{run}-{uuid4().hex[:12]}"
-        write_whole(self.runs_folder / "inbox" / f"{id}.json", {"id": id, "kind": kind, "run": run, "text": f"{text}\n\n{run_link(self.github.owner, TESTS, run)}", **more})
+        write_whole(self.runs_folder / "inbox" / f"{id}.json", {"id": id, "kind": kind, "run": run, "text": text, **more})
         print(f"{datetime.now():%Y-%m-%d %H:%M} Run {run}: {kind}. {text.splitlines()[0]}", flush=True)
         return id
 
     def ask(self, run: int, text: str) -> None:
         self.state["questions"][self.send("question", run, f"{text}\n\nInvestigate starts the agent. It costs at most {HIGHEST_COST}.")] = run
 
+    def answer_to(self, id: str) -> dict:
+        """The owner's answer to a message, or nothing."""
+        try:
+            answer = json.loads((self.runs_folder / "inbox" / f"{id}.answer.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return answer if isinstance(answer, dict) and answer.get("id") == id else {}
+
     def take_answers(self) -> None:
         """An agreement is stored first, so that an outage cannot lose it."""
+        for id, analysis in list(self.state.get("analyses", {}).items()):
+            answer = self.answer_to(id)
+            if answer.get("answer") in ("continue", "keep-private") and answer.get("fingerprint") == analysis["fingerprint"]:
+                done = self.act(answer["answer"], analysis)
+                # Afterwards, so that a stop in between only repeats the work, which changes nothing twice.
+                output = self.runs_folder / analysis["output"]
+                if output.is_dir():
+                    with (output / "run.jsonl").open("a", encoding="utf-8") as record:
+                        record.write(json.dumps({"at": str(answer.get("time")), "step": "answer", "round": 0, "result": answer["answer"],
+                                                 "finding": analysis["finding"], "message": id, "done": done}) + "\n")  # fmt: skip
+                del self.state["analyses"][id]
+                self.save()
         for id, run in list(self.state["questions"].items()):
-            try:
-                answer = json.loads((self.runs_folder / "inbox" / f"{id}.answer.json").read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                continue
-            if isinstance(answer, dict) and answer.get("id") == id and answer.get("answer") == "investigate":
+            answer = self.answer_to(id)
+            if answer.get("answer") == "investigate":
                 del self.state["questions"][id]
                 self.state.setdefault("agreed", {})[str(run)] = {"message": id, "time": str(answer.get("time"))}
                 self.mark(run, "agreed")
+
+    def offer(self, run: int, draft: Path, head: str, overview: str, first: str = "") -> None:
+        """Shows a finished analysis and remembers exactly which draft was shown."""
+        finding, checksum = draft.parent.name, fingerprint(draft)
+        text = "\n\n".join([*([first] if first else []), self.describe(draft, head), overview])
+        id = self.send("analysis", run, text, finding=finding, fingerprint=checksum)
+        self.state.setdefault("analyses", {})[id] = {"run": run, "finding": finding, "fingerprint": checksum, "head": head, "overview": overview,
+                                                     "output": draft.parent.parent.relative_to(self.runs_folder).as_posix()}  # fmt: skip
+        self.save()
+
+    def act(self, answer: str, analysis: dict) -> bool:
+        """Does what the owner chose, and says what happened. False if the draft stays where it is against their wish."""
+        run, finding = analysis["run"], analysis["finding"]
+        draft = self.runs_folder / analysis["output"] / finding / "draft"
+        place = f"agent-runs/{draft.relative_to(self.runs_folder).as_posix()}"
+        if answer == "keep-private":
+            self.send("notice", run, f"{finding} stays private. Nothing was published. The draft is in {place}", finding=finding)
+            return True
+        try:
+            if not (draft / "finding.json").is_file():
+                raise Refused("The draft is gone")
+            if fingerprint(draft) != analysis["fingerprint"]:
+                readable.write(draft)
+                if not start.check_finding(draft):
+                    raise Refused(f"The draft was changed and does not pass the finding check. It is in {place}")
+                start.check_secrets(draft)
+                self.offer(run, draft, analysis["head"], analysis["overview"], "The draft was changed after the last message, so nothing was published. This is the draft now.")
+                return False
+            start.check_secrets(draft)
+        except Exception as error:
+            reason = str(error) if isinstance(error, Refused) else f"The draft cannot be read: {type(error).__name__}"
+            self.send("notice", run, f"{finding} was not published. {reason}", finding=finding)
+            return False
+        routes = [cause["route"] for cause in json.loads((draft / "finding.json").read_text(encoding="utf-8"))["causes"]]
+        action = "task" if routes[0] == "unknown" else "file" if "product-defect" in routes else None
+        try:
+            self.drafts.publish(draft, finding, action)
+        except Exception as error:
+            reason = str(error) if isinstance(error, (NotAllowed, Unavailable)) else type(error).__name__
+            self.offer(run, draft, analysis["head"], analysis["overview"], f"Publishing failed: {reason}. The draft is still on your computer, and you can press Continue again.")
+            return False
+        follows = {"task": "A request to create its task follows.", "file": "A request to file its bug follows.", None: "Nothing more is requested for this cause."}
+        self.send("notice", run, f"{finding} is published on the branch bot/finding-{finding.lower()}. {follows[action]}", finding=finding)
+        return True
 
     # One round
 
@@ -367,7 +428,7 @@ class Watcher:
             lines[case] = f"- {case}: {what.get(test['result']) or 'not analysed, ' + str(test.get('reason'))}"
         overview = "\n".join(["Tests of this run:", *lines.values(), *absent])
         for draft in drafts:
-            self.send("analysis", number, f"{self.describe(draft, head)}\n\n{overview}", finding=draft.parent.name, fingerprint=fingerprint(draft))
+            self.offer(number, draft, head, overview)
         if any(test["result"] == "not analysed" for test in tests.values()):
             self.ask(number, f"{head}: some tests were not analysed.\n{overview}")
         elif not drafts:
@@ -409,7 +470,7 @@ def main(arguments: list[str]) -> int:
         print("Refused: a watcher is running already")
         return 2
     try:
-        watcher = Watcher(TestRuns(*keys()))
+        watcher = Watcher(TestRuns(*keys()), Drafts(*keys()))
         if options.run:
             watcher.handle_named(options.run)
             return 0

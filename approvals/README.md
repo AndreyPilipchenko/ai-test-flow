@@ -1,6 +1,6 @@
 # Approval bot
 
-Shows waiting GitHub workflows in Slack and passes on the owner's answer. It uses no AI and decides nothing itself. [Spec and plan](../docs/features/004-slack-approvals/spec.md)
+Shows waiting GitHub workflows and messages about failed test runs in Slack, and passes on the owner's answer. It uses no AI and decides nothing itself. [Spec and plan](../docs/features/004-slack-approvals/spec.md)
 
 **Needs:** Docker, and the apps and `.env` entries of the [quickstart](../docs/features/004-slack-approvals/quickstart.md), part 1.
 
@@ -14,9 +14,10 @@ docker compose --env-file .env -f approvals/compose.yaml down
 |---|---|
 | **A known request waits** | The complete text arrives, with Approve and Reject under its last part. Approve asks once more |
 | **Anything else waits** | One warning without buttons, with the reason |
+| **The [watcher](../agents/README.md) wrote a message** | It arrives once, with the buttons of its kind. Investigate, Continue and Keep private are stored for the watcher and approve nothing |
 | **The bot stops** | Nothing is approved. After a restart, it shows again what still waits. Old messages keep working, but only for the text they show |
 
-GitHub keeps every decision. The bot opens no port and stores nothing.
+GitHub keeps every approval. The bot opens no port. It sees one folder of the computer, `agent-runs/inbox/`, and all its texts are in `texts.py`.
 
 ## Tests
 
