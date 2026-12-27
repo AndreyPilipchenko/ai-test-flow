@@ -2,11 +2,10 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 from root_cause import group
 from root_cause.model import Cancelled, WrongAnswer
-from root_cause.tests.samples import DOWN, HEALTHY, write_json, write_run, write_spec
+from root_cause.tests.samples import DOWN, HEALTHY, write_config, write_json, write_run, write_spec
 from root_cause.tests.test_graph import FakeModel, cause, proposal, review
 
 SHARED = "Error: the server answered 500"
@@ -29,11 +28,12 @@ class GroupTest(unittest.TestCase):
     def setUp(self):
         self.answers = [groups(["TC-001", "TC-002", "TC-003"])]
 
-    def go(self, *answers, cases=("TC-001", "TC-002", "TC-003"), known=(), change=None, second=None):
+    def go(self, *answers, cases=("TC-001", "TC-002", "TC-003"), known=(), change=None, second=None, config=None):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         evidence, self.output = Path(temporary.name) / "evidence", Path(temporary.name) / "output"
         write_run(evidence)
+        write_config(evidence, **(config or {}))
         path = evidence / "outcomes.json"
         outcomes = json.loads(path.read_text(encoding="utf-8"))
         health, first = outcomes["tests"]
@@ -163,8 +163,7 @@ class GroupTest(unittest.TestCase):
         self.assertEqual(self.left, [])
 
     def test_the_cost_limit_of_the_run_keeps_what_there_is_and_names_the_rest(self):
-        with mock.patch.object(group, "RUN_BUDGET_USD", 1.0):
-            tests = self.go(proposal(), review(), same("F-003"), same("F-003"))
+        tests = self.go(proposal(), review(), same("F-003"), same("F-003"), config={"usd_per_run": 1.0})
         self.assertEqual(tests, {"TC-001": ("analysed", "F-003"), "TC-002": ("same cause", "F-003"), "TC-003": ("not analysed", None)})
         self.assertEqual((self.code, self.result["result"], self.result["ai"]["costUsd"]), (1, "incomplete", 1.0))
         self.assertIn("cost limit", self.result["tests"]["TC-003"]["reason"])
@@ -174,6 +173,8 @@ class GroupTest(unittest.TestCase):
     def test_each_step_gets_at_most_the_budget_of_one_analysis(self):
         self.go(proposal(), review(), same("F-003"), same("F-003"))
         self.assertEqual(self.budgets, [2.0] * 4)
+        self.go(proposal(), review(), same("F-003"), same("F-003"), config={"usd_per_analysis": 1.5})
+        self.assertEqual(self.budgets, [1.5] * 4)
 
     def test_a_cancelled_step_stops_the_run(self):
         tests = self.go(proposal(), review(), same(), proposal(), Cancelled("The time limit is reached"))

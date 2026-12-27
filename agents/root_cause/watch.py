@@ -23,6 +23,7 @@ from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "agents")]
+import settings  # noqa: E402
 from root_cause import readable, start, stats  # noqa: E402
 from root_cause.evidence import RUN_FILES, Refused, Run  # noqa: E402
 from root_cause.publish import REPOSITORY, Drafts, GitHub, NotAllowed, Unavailable  # noqa: E402
@@ -33,14 +34,11 @@ REQUESTS = ".github/workflows/publish.yml"
 APPROVAL_BOT = "ai-test-flow-approvals[bot]"
 SECONDS_BETWEEN_POLLS = 60
 MAX_BYTES = 100_000_000
-# Without a question first.
-MOST_FAILURES = 3
 LOCK_PORT = 47653
 # Also how long a question for statistics waits.
 SECONDS_BETWEEN_SIGNS = 5
 # The answers of Request changes, with the names of their buttons.
 CHANGES = {"change-text": "Change the text", "analyse-again": "Analyse again"}
-MOST_CHANGES = 3
 MAX_NOTE = 2_000
 
 
@@ -357,7 +355,9 @@ class Watcher:
             answer = self.answer_to(id)
             if answer.get("answer") == "investigate":
                 del self.state["questions"][id]
-                self.state.setdefault("agreed", {})[str(run)] = {"message": id, "time": str(answer.get("time"))}
+                agreed = self.state.setdefault("agreed", {})
+                # Tests that a request to close a bug named stay the only ones.
+                agreed[str(run)] = {**agreed.get(str(run), {}), "message": id, "time": str(answer.get("time"))}
                 self.mark(run, "agreed")
 
     def record_answer(self, id: str, answer: dict, analysis: dict, done: bool, **more) -> None:
@@ -403,16 +403,21 @@ class Watcher:
         self.save()
         reason = ""
         try:
-            if used > MOST_CHANGES:
-                raise Refused("A finding gets at most three new versions")
+            most = settings.load(start.AGENT).new_versions
+            if used > most:
+                raise Refused(f"A finding gets at most {settings.counted(most, 'new version')}")
             draft, changed = self.new_version(answer, analysis)
+        except settings.Wrong as error:
+            # Nothing was tried, so it does not count, here or in the bot.
+            reason, changes[id] = str(error), ""
+            write_whole(self.runs_folder / "inbox" / f"{id}.answer.json", {**answer, "counts": False})
         except Exception as error:
             reason = str(error) if isinstance(error, Refused) else f"The watcher failed: {type(error).__name__}"
         self.record_answer(id, answer, analysis, not reason, note=answer["note"])
         if reason:
             self.keep_earlier(analysis, reason)
         else:
-            first = "\n\n".join([f"New version, request {used} of at most {MOST_CHANGES}. You asked: {CHANGES[answer['answer']]}\nYour note: {answer['note']}", changed])
+            first = "\n\n".join([f"New version, request {used} of at most {most}. You asked: {CHANGES[answer['answer']]}\nYour note: {answer['note']}", changed])
             self.offer(analysis["run"], draft, analysis["head"], analysis["overview"], first, [*analysis.get("earlier", []), analysis["output"]])
         del self.state["changing"]
         self.save()
@@ -443,6 +448,7 @@ class Watcher:
                     shutil.copyfile(path, evidence / path.name)
             earlier = [f"{readable.name(cause)}: {cause['summary']}" for cause in before["causes"]] if again else []
             write_whole(evidence / "hint.json", {"note": answer["note"], "earlier": earlier})
+            start.take_config(evidence)
             start.check_secrets(evidence)
         except BaseException:
             # It may hold a secret.
@@ -651,7 +657,11 @@ class Watcher:
         if not new:
             self.send("known", run["id"], "\n".join([f"{head}: every failure is known.", *lines.values(), *absent]))
             return
-        if len(new) > MOST_FAILURES and not agreed:
+        try:
+            most = start.take_config(folder / "evidence").failures_without_question
+        except Refused as reason:
+            return self.ask(run["id"], "\n".join([f"{head}: no analysis was started. {reason}. Correct agents/config.toml first.", *lines.values(), *absent]))
+        if len(new) > most and not agreed:
             return self.ask(run["id"], "\n".join([f"{head}: {len(new)} new failures.", *lines.values(), *absent]))
         self.analyse(run["id"], folder, result, new, findings, head, lines, absent)
 
@@ -675,7 +685,7 @@ class Watcher:
             with (output / "run.jsonl").open("a", encoding="utf-8") as record:
                 record.write(json.dumps({"at": agreement["time"], "step": "answer", "round": 0, "result": "investigate", "message": agreement["message"]}) + "\n")
         arguments = ["--cases", *new, "--finding", f"F-{self.next_number(findings):03}"]
-        reason = run_agent(evidence, output, arguments, module="root_cause.group", seconds=start.CONTAINER_SECONDS * len(new))
+        reason = run_agent(evidence, output, arguments, module="root_cause.group", analyses=len(new))
         done = json.loads((output / "result.json").read_text(encoding="utf-8")) if (output / "result.json").is_file() else {}
         tests = {**{case: {"result": "not analysed", "reason": done.get("reason") or reason} for case in new}, **done.get("tests", {})}
 
@@ -737,6 +747,7 @@ def main(arguments: list[str]) -> int:
         print("Refused: a watcher is running already")
         return 2
     try:
+        settings.load(start.AGENT)
         watcher = Watcher(TestRuns(*keys()), Drafts(*keys()), Requests(*keys()))
         if options.run:
             watcher.handle_named(options.run)
@@ -747,7 +758,7 @@ def main(arguments: list[str]) -> int:
         while True:
             watcher.poll()
             time.sleep(SECONDS_BETWEEN_POLLS)
-    except (Refused, NotAllowed, Unavailable) as reason:
+    except (Refused, NotAllowed, Unavailable, settings.Wrong) as reason:
         print(f"Refused: {reason}")
         return 2
     except KeyboardInterrupt:

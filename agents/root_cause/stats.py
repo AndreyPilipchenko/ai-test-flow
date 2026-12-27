@@ -84,6 +84,9 @@ def calculate(folder: Path) -> dict:
         "left": {name: max(0, limit - used[name]) for name, limit in limits.items() if limit is not None},
         "notRead": sum(draft["notRead"].values()) if "notRead" in draft else None,
         "model": ai.get("model"),
+        "provider": ai.get("provider"),
+        "thinking": ai.get("thinking"),
+        "costFrom": ai.get("costFrom"),
         "instructions": ai.get("instructions"),
         "tests": dict(Counter(line["result"] for line in lines if line["step"] == "test")),
         "cases": {line["case"]: line.get("finding") for line in lines if line["step"] == "test"},
@@ -133,6 +136,7 @@ def describe(found: dict) -> list[str]:
         left(found),
         f"Lines not read: {known(found['notRead'])}",
         *([f"Sent back: {len(found['sentBack'])}", *(f"- {reason}" for reason in found["sentBack"])] if found["sentBack"] else ["Sent back: nothing"]),
+        f"Provider: {known(found['provider'])}. Thinking level: {known(found['thinking'])}. Cost: {known(found['costFrom'])}",
         f"Model: {known(found['model'])}. Instructions: {known(found['instructions'])}",
     ]  # fmt: skip
 

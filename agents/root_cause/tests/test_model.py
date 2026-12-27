@@ -1,3 +1,4 @@
+import dataclasses
 import json
 import sys
 import time
@@ -5,7 +6,13 @@ import unittest
 
 from pydantic import BaseModel, ConfigDict
 
-from root_cause.model import MODEL, Cancelled, Model, WrongAnswer
+import settings
+from root_cause.connections import Claude
+from root_cause.model import Cancelled, Model, WrongAnswer
+from root_cause.tests.samples import CONFIG_FILE
+
+CONFIG = settings.load("root-cause", CONFIG_FILE)
+MODEL = CONFIG.model
 
 
 class Format(BaseModel):
@@ -31,8 +38,8 @@ for event in json.loads(sys.argv[1]):
 """
 
 
-def model(*events, budget=2.0, seconds=20):
-    return Model(budget, seconds, command=[sys.executable, "-c", FAKE, json.dumps(events)])
+def model(*events, budget=2.0, seconds=20, config=CONFIG):
+    return Model(config, budget, seconds, Claude(config, [sys.executable, "-c", FAKE, json.dumps(events)]))
 
 
 class ModelTest(unittest.TestCase):
@@ -87,7 +94,7 @@ class ModelTest(unittest.TestCase):
 
     def test_missing_command_cancels(self):
         with self.assertRaises(Cancelled):
-            self.ask(Model(2, 20, command=["no-such-command-4711"]))
+            self.ask(Model(CONFIG, 2, 20, Claude(CONFIG, ["no-such-command-4711"])))
 
     def test_time_limit_ends_the_process(self):
         started = time.monotonic()
@@ -116,10 +123,33 @@ class ModelTest(unittest.TestCase):
     def test_each_call_gets_only_what_is_left_and_the_text_stays_off_the_command_line(self):
         fake = model(INIT, result(), budget=0.6)
         self.ask(fake)
-        command = fake.arguments("instructions", Format)
+        command = fake.connection.arguments("instructions", Format.model_json_schema(), fake.budget - fake.spent)
         self.assertEqual(command[command.index("--max-budget-usd") + 1], "0.3500")
         self.assertEqual(command[command.index("--tools") + 1], "")
         self.assertIn("--strict-mcp-config", command)
+
+    def test_uses_model_and_thinking_level_of_the_configuration(self):
+        command = Claude(CONFIG).arguments("instructions", {}, 1)
+        self.assertEqual(command[command.index("--model") + 1], CONFIG.model)
+        # Without a level, the model's own default applies.
+        self.assertNotIn("--effort", command)
+        config = dataclasses.replace(CONFIG, model="claude-sonnet-5-6", thinking="high")
+        command = Claude(config).arguments("instructions", {}, 1)
+        self.assertEqual((command[command.index("--model") + 1], command[command.index("--effort") + 1]), ("claude-sonnet-5-6", "high"))
+        with self.assertRaises(Cancelled):
+            self.ask(model(INIT, result(), config=config))
+
+    def test_accepts_only_a_dated_version_of_the_same_model(self):
+        for name in (f"{MODEL}-20261201", f"{MODEL}-2026-12-01"):
+            fake = model({**INIT, "model": name}, result())
+            self.assertEqual((self.ask(fake).route, fake.calls[0]["model"]), ("flaky", name))
+        for name in (f"{MODEL}-fast", f"{MODEL}1", "claude-opus-5"):
+            with self.subTest(name), self.assertRaises(Cancelled):
+                self.ask(model({**INIT, "model": name}, result()))
+
+    def test_an_answer_without_a_cost_ends_the_run(self):
+        with self.assertRaisesRegex(Cancelled, "cost .* not known"):
+            self.ask(model(INIT, result(total_cost_usd=None)))
 
 
 if __name__ == "__main__":

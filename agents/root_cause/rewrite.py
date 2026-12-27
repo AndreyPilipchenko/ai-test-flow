@@ -9,8 +9,9 @@ import re
 import sys
 from pathlib import Path
 
+import settings
 from root_cause.draft import RunRecord
-from root_cause.graph import BUDGET_USD, ROUNDS, SECONDS, ask_model, read_hint, recorded, request
+from root_cause.graph import ask_model, make_model, read_hint, recorded, request
 from root_cause.model import Cancelled, Model, WrongAnswer
 from root_cause.rules import Answer
 
@@ -54,12 +55,13 @@ def main(arguments: list[str], model: Model | None = None) -> int:
     parser.add_argument("--evidence", type=Path, default=Path("/evidence"))
     parser.add_argument("--output", type=Path, default=Path("/output"))
     options = parser.parse_args(arguments)
-    model = model or Model(BUDGET_USD, SECONDS)
+    model = model or make_model(options.evidence)
+    rounds = model.config.rounds
 
     def work(record: RunRecord) -> dict:
         file = next(path for name in ("bug.md", "task.md") if (path := options.evidence / name).is_file())
         old, sent_back = file.read_text(encoding="utf-8"), []
-        for round in range(1, ROUNDS + 1):
+        for round in range(1, rounds + 1):
             earlier = "\n".join(f"- {text}" for text in sent_back)
             text = request(old, read_hint(options.evidence), earlier and f"Earlier answers were sent back:\n{earlier}")
             try:
@@ -75,9 +77,9 @@ def main(arguments: list[str], model: Model | None = None) -> int:
                 causes = json.loads((options.evidence / "finding.json").read_text(encoding="utf-8"))["causes"]
                 return {"result": "finished", "causes": causes, "rounds": round}
             sent_back += wrong
-        raise Cancelled(f"No new text kept causes, quotes and confidence within {ROUNDS} rounds")
+        raise Cancelled(f"No new text kept causes, quotes and confidence within {settings.counted(rounds, "round")}")
 
-    return 0 if recorded(options.output, model, work, ROUNDS)["result"] == "finished" else 1
+    return 0 if recorded(options.output, model, work, rounds)["result"] == "finished" else 1
 
 
 if __name__ == "__main__":

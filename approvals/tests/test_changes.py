@@ -27,7 +27,7 @@ class RequestChanges(unittest.TestCase):
         self.bot = self.start()
 
     def start(self) -> bot.Bot:
-        return bot.Bot(connect(self.server), self.slack, SLACK_OWNER, "C1", [SECRET], Inbox(self.folder))
+        return bot.Bot(connect(self.server), self.slack, SLACK_OWNER, "C1", [SECRET], Inbox(self.folder), 3)
 
     def analysis(self, id="200-a"):
         path = self.folder / f"{id}.json"
@@ -202,11 +202,37 @@ class RequestChanges(unittest.TestCase):
         self.request()
         self.press()
         self.assertEqual((len(self.slack.windows), len(self.replies)), (3, 2))
-        self.assertIn("three", self.replies[0])
+        self.assertIn("3 requests", self.replies[0])
         # Another finding still has its own three.
         self.request(2, source="F-004")
         self.press()
         self.assertEqual(len(self.slack.windows), 4)
+
+    def test_the_configuration_says_how_many_versions_a_finding_gets(self):
+        self.bot.most_changes = 1
+        for number in range(2):
+            self.analysis(f"200-{number}")
+            self.press()
+            if not number:
+                self.assertEqual(self.send(), {})
+        self.assertEqual(len(self.slack.windows), 1)
+        self.assertIn("1 request ", self.replies[0])
+
+    def test_reads_the_number_like_the_watcher(self):
+        # Also the bot needs it, but it has none of the agents' code.
+        committed = Path(bot.__file__).parents[1] / "agents" / "config.toml"
+        self.assertGreater(bot.most_changes(committed), 0)
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "config.toml"
+            for text, expected in (("[shared]\nnew_versions = 2", 2), ("[shared]\nnew_versions = 2\n[root-cause]\nnew_versions = 5", 5)):
+                file.write_text(text)
+                self.assertEqual(bot.most_changes(file), expected)
+            for text in ("", "[shared]", "[shared]\nnew_versions = 0", "[shared]\nnew_versions = true", '[shared]\nnew_versions = "3"', "shared = 3", "[shared"):
+                file.write_text(text)
+                with self.subTest(text), self.assertRaisesRegex(SystemExit, "config.toml"):
+                    bot.most_changes(file)
+            with self.assertRaises(SystemExit):
+                bot.most_changes(Path(folder) / "none")
 
     def test_two_open_windows_do_not_give_a_fourth_version(self):
         for number in range(2):
@@ -222,7 +248,7 @@ class RequestChanges(unittest.TestCase):
         self.bot.open_window(body, self.replies.append)
         self.assertEqual(self.send(), {})
         self.slack.windows.append(first)
-        self.assertIn("three", self.send()["note"])
+        self.assertIn("3 requests", self.send()["note"])
         self.assertEqual((len(self.answers()), self.server.answers), (3, []))
 
     def test_a_window_from_before_a_restart_says_so(self):

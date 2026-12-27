@@ -6,13 +6,15 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import settings
 from root_cause import graph, start
 from root_cause.evidence import Refused
-from root_cause.tests.samples import CASE, CASES_TABLE, DOWN, write_run, write_spec
+from root_cause.tests.samples import CASE, CASES_TABLE, CONFIG_FILE, DOWN, write_config, write_run, write_spec
 from root_cause.tests.test_graph import FakeModel, cause, proposal, review
 
 REPOSITORY = start.ROOT
 SECRET = "planted-Value-4711"
+RUN_CONTAINER = start.run_container
 
 
 class Folders(unittest.TestCase):
@@ -29,6 +31,7 @@ class Folders(unittest.TestCase):
         (self.root / ".env").write_text(f"APP_PASSWORD={SECRET}\n")
         self.commit = self.make_tests()
         self.replace(start, "ROOT", self.root)
+        self.replace(settings, "FILE", CONFIG_FILE)
 
     def replace(self, module, name, value):
         patch = mock.patch.object(module, name, value)
@@ -118,6 +121,31 @@ class StartTest(Folders):
         self.assertEqual(self.go(log=f"value {SECRET}\n"), 2)
         self.assertEqual(self.go(second={"outcome": "passed", "log": "password=unknown-value\n"}), 2)
         self.assertEqual((self.containers, self.runs()), (0, []))
+
+    def test_gives_the_agent_a_checked_copy_of_the_configuration(self):
+        self.assertEqual(self.go(), 0)
+        run, = self.runs()
+        self.assertEqual((run / "evidence" / "config.toml").read_bytes(), settings.FILE.read_bytes())
+        self.assertFalse((self.root / "findings" / "F-001" / "evidence" / "config.toml").exists())
+
+    def test_a_wrong_configuration_stops_before_the_container(self):
+        for text in (None, "rounds = 0", settings.FILE.read_text(encoding="utf-8") + f"# {SECRET}\n"):
+            with self.subTest(text and text[-20:]):
+                file = self.root / "config.toml"
+                file.unlink(missing_ok=True)
+                if text:
+                    file.write_text(text, encoding="utf-8")
+                with mock.patch.object(settings, "FILE", file):
+                    self.assertEqual(self.go(), 2)
+        self.assertEqual((self.containers, self.runs()), (0, []))
+
+    def test_the_container_ends_a_little_later_than_the_agent(self):
+        evidence, output = self.root / "agent-runs" / "x" / "evidence", self.root / "agent-runs" / "x" / "output"
+        evidence.mkdir(parents=True)
+        write_config(evidence, minutes=2)
+        with mock.patch.object(subprocess, "run") as run:
+            RUN_CONTAINER(evidence, output, [], analyses=3)
+        self.assertEqual([call.kwargs["timeout"] for call in run.call_args_list if "timeout" in call.kwargs], [3 * 240])
 
     def test_leaves_the_html_report_behind(self):
         run = write_run(self.root / "source", commit=self.commit)

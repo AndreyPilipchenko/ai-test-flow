@@ -48,7 +48,7 @@ class Presses(unittest.TestCase):
         self.bot = self.start()
 
     def start(self) -> bot.Bot:
-        return bot.Bot(connect(self.server), self.slack, SLACK_OWNER, "C1", [], Inbox(Path("no-folder")))
+        return bot.Bot(connect(self.server), self.slack, SLACK_OWNER, "C1", [], Inbox(Path("no-folder")), 3)
 
     def buttons(self, index=-1) -> list[dict]:
         return [item for block in self.slack.posts[index].get("blocks", []) if block["type"] == "actions" for item in block["elements"]]

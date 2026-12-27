@@ -1,4 +1,4 @@
-"""One analysis: propose, check, try to disprove, at most three rounds. Runs inside the container; start.py starts it."""
+"""One analysis: propose, check, try to disprove, a limited number of rounds. Runs inside the container; start.py starts it."""
 
 import argparse
 import json
@@ -9,14 +9,13 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
+import settings
 from root_cause.draft import RunRecord, write_draft
 from root_cause.evidence import NOTHING, Evidence, Refused
 from root_cause.model import Cancelled, Model, WrongAnswer
 from root_cause.rules import Proposal, Review, check_cause, check_quotes, is_intermittent, prove
 
-ROUNDS = 3
-BUDGET_USD = 2.0
-SECONDS = 15 * 60
+AGENT = "root-cause"
 PROMPTS = Path(__file__).parent / "prompts"
 PLAIN = "Here is the evidence of a failed automated test. What caused the failure?"
 
@@ -31,6 +30,12 @@ class State(TypedDict, total=False):
     doubts: list[str]
     ruled_out: list[str]
     done: bool
+
+
+def make_model(folder: Path) -> Model:
+    """With the limits of the copy that lies next to the evidence."""
+    config = settings.load(AGENT, folder / settings.COPY)
+    return Model(config, config.usd_per_analysis, config.minutes * 60)
 
 
 def request(evidence_text: str, *parts: str) -> str:
@@ -121,7 +126,7 @@ def analyse(evidence: Evidence, model: Model, record: RunRecord, hint: str = "")
     def after(state: State) -> str:
         if state.get("done"):
             return END
-        return "propose" if state["round"] < ROUNDS else END
+        return "propose" if state["round"] < model.config.rounds else END
 
     graph = StateGraph(State)
     for node in (propose, check, review):
@@ -131,16 +136,16 @@ def analyse(evidence: Evidence, model: Model, record: RunRecord, hint: str = "")
     graph.add_conditional_edges("check", lambda state: "review" if state["causes"] else after(state), ["propose", "review", END])
     graph.add_conditional_edges("review", after, ["propose", END])
     start: State = {"round": 0, "evidence": evidence.select(), "feedback": [], "doubts": [], "ruled_out": [], "next_check": "", "done": False}
-    return conclude(graph.compile().invoke(start), evidence)
+    return conclude(graph.compile().invoke(start, {"recursion_limit": 10 + 3 * model.config.rounds}), evidence, model.config.rounds)
 
 
-def conclude(state: State, evidence: Evidence) -> dict:
+def conclude(state: State, evidence: Evidence, rounds: int) -> dict:
     """Code adds what the model may not decide: "confirmed" or "probable"."""
     causes, doubts = state["causes"], state["doubts"]
     if not state["done"]:
         causes = [{
             "route": "unknown",
-            "summary": f"No cause passed both checks within {ROUNDS} rounds.",
+            "summary": f"No cause passed both checks within {settings.counted(rounds, "round")}.",
             "evidence": [evidence.result_quote(evidence.first)],
             "nextCheck": state["next_check"] or "Run the same test again on the same version, and collect its evidence",
         }]  # fmt: skip
@@ -192,7 +197,7 @@ def main(arguments: list[str], model: Model | None = None) -> int:
     parser.add_argument("--plain", action="store_true")
     options = parser.parse_args(arguments)
 
-    model = model or Model(BUDGET_USD, SECONDS)
+    model = model or make_model(options.evidence)
 
     def work(record: RunRecord) -> dict:
         evidence = Evidence(options.evidence, options.case)
@@ -201,7 +206,7 @@ def main(arguments: list[str], model: Model | None = None) -> int:
             write_draft(options.output / "draft", options.finding, evidence, outcome, record.summary(model, outcome))
         return outcome
 
-    outcome = recorded(options.output, model, work, 1 if options.plain else ROUNDS)
+    outcome = recorded(options.output, model, work, 1 if options.plain else model.config.rounds)
     return {"cancelled": 1, "refused": 2}.get(outcome["result"], 0)
 
 

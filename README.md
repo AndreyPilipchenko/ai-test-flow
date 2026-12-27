@@ -43,7 +43,7 @@ failed run → watcher → AI agent → message in Slack → draft published →
                                   Request changes                      Request changes
 ```
 
-- **The watcher** reads each failed run that the owner started. It names the findings that explain a failure already. Up to three new failures start the agent at once; for more, it asks first.
+- **The watcher** reads each failed run that the owner started. It names the findings that explain a failure already. Up to three new failures (set in [agents/config.toml](agents/config.toml)) start the agent at once; for more, it asks first.
 - **The bot** shows messages and passes on the owner's answer. It uses no AI, cannot change files, and accepts only one Slack account.
 - **An approval** counts for exactly the text that was shown. GitHub keeps the decision, and the workflow checks the text again before it writes.
 - **Request changes** sends the agent a note. It rewrites only the text, or repeats the whole analysis with the note as a hint. The note never counts as evidence, and the new version needs the same decisions again.

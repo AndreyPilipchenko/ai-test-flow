@@ -89,6 +89,17 @@ class StatsTest(unittest.TestCase):
         draft = json.loads((output / "draft" / "finding.json").read_text(encoding="utf-8"))
         self.assertEqual(found["notRead"], sum(draft["notRead"].values()))
 
+    def test_names_provider_and_thinking_level_and_where_the_cost_comes_from(self):
+        output = self.analyse(proposal(), review())
+        text = stats.report(self.runs)
+        self.assertIn("Provider: anthropic. Thinking level: default. Cost: reported", text)
+        # A record from before the configuration file.
+        lines = [json.loads(line) for line in (output / "run.jsonl").read_text(encoding="utf-8").splitlines()]
+        for name in ("provider", "thinking", "costFrom"):
+            del lines[-1]["ai"][name]
+        (output / "run.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+        self.assertIn("Provider: not recorded. Thinking level: not recorded. Cost: not recorded", stats.report(self.runs))
+
     def test_a_cancelled_analysis_agrees_with_its_record(self):
         output = self.analyse(proposal(cause(quotes=[INVENTED])), Cancelled("The cost limit is reached"))
         found, ai = stats.calculate(output), self.end(output)["ai"]

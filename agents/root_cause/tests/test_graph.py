@@ -2,10 +2,13 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
+import settings
+from root_cause import graph
 from root_cause.graph import main
 from root_cause.model import Cancelled, WrongAnswer
-from root_cause.tests.samples import CASE, DOWN, write_run, write_spec
+from root_cause.tests.samples import CASE, CONFIG_FILE, DOWN, write_config, write_run, write_spec
 
 GOOD = {"file": "logs/app.log", "quote": "PG::ConnectionBad", "supports": True}
 AGAINST = {"file": "logs/app.log", "quote": "Email sent to customer", "supports": False}
@@ -26,6 +29,7 @@ def review(disproved=False, quotes=(), doubts=("The template is not shown",)):
 
 class FakeModel:
     budget, seconds = 2.0, 900
+    config = settings.load("root-cause", CONFIG_FILE)
 
     def __init__(self, *answers):
         self.answers, self.instructions, self.requests, self.calls = list(answers), [], [], []
@@ -64,6 +68,27 @@ class GraphTest(unittest.TestCase):
         self.record = [json.loads(line) for line in (self.output / "run.jsonl").read_text(encoding="utf-8").splitlines()]
         draft = self.output / "draft" / "finding.json"
         return json.loads(draft.read_text(encoding="utf-8")) if draft.exists() else None
+
+    def test_takes_its_limits_from_the_copy_next_to_the_evidence(self):
+        made = []
+
+        def make(config, budget, seconds):
+            made.append((config.model, budget, seconds))
+            model = FakeModel(proposal(cause(quotes=[INVENTED])))
+            model.config = config
+            return model
+
+        with tempfile.TemporaryDirectory() as temporary, mock.patch.object(graph, "Model", make):
+            folder, output = write_run(Path(temporary) / "evidence"), Path(temporary) / "output"
+            write_spec(folder)
+            output.mkdir()
+            write_config(folder, model="claude-sonnet-5-6", rounds=1, minutes=2, usd_per_analysis=0.5)
+            self.assertEqual(main(["--case", CASE, "--finding", "F-001", "--evidence", str(folder), "--output", str(output)]), 0)
+            self.assertEqual(made, [("claude-sonnet-5-6", 0.5, 120)])
+            result = json.loads((output / "result.json").read_text(encoding="utf-8"))
+        self.assertIn("within 1 round.", result["causes"][0]["summary"])
+        self.assertEqual((result["ai"]["provider"], result["ai"]["model"], result["ai"]["thinking"], result["ai"]["costFrom"]),
+                         ("anthropic", "claude-sonnet-5-6", "default", "reported"))
 
     def test_a_good_cause_needs_two_calls(self):
         finding = self.run_agent(proposal(), review(quotes=[AGAINST]))
