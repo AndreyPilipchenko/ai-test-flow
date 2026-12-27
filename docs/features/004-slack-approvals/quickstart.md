@@ -116,18 +116,9 @@ Only after `approve-spec.yml` is on `main` of `ai-test-flow-tests`. In that repo
 
 If the key file was deleted, create a new key on the page of the spec merger and delete the old key there. The review rule of step 6 stays as it is.
 
+Reruns wait at the same environment, so they need no further setup.
+
 To ask for an approval: **Actions → Approve spec → Run workflow** on `main`, with the number of the pull request. The bot must be running.
-
-### 10. Environment for reruns
-
-Before `rerun.yml` is merged in `ai-test-flow-tests`. In that repository, **Settings → Environments → New environment**, name `rerun`:
-
-- Deployment protection rules: only the approval bot, no required reviewers and no wait timer
-- **Allow administrators to bypass** switched off
-- Deployment branches: **Selected branches and tags**, with only the branch `main`
-- No secrets
-
-If GitHub meets an environment that does not exist, it creates one without rules. The run would not wait then, but its check would stop it before any test.
 
 ## Part 2: The trial
 

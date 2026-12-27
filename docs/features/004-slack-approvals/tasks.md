@@ -75,7 +75,7 @@ Together with phase 7 of [spec 002](../002-root-cause-agent/tasks.md), which bui
 
 - [x] T037 [US5] Test, then accept the kind `rerun` in the bot, and refuse a rerun as retest in scripts/publish-bug.ts (FR-031)
 - [ ] T038 [US5] Test, then write scripts/rerun_approval.py: preview and check of a rerun. Then add .github/workflows/rerun.yml in `ai-test-flow-tests`: only after a failed run of Checks that the owner started by hand on `main`, with the action `test-chatwoot`, and the same version and commit. The title of Checks names the version, because GitHub does not give out the inputs of a run. Publish bug also refuses a second attempt as retest
-- [ ] T039 [US5] The owner creates the environment `rerun`, for `main` only, with the approval bot as only approver
+- [x] T039 [US5] Reruns wait at the environment `spec-approval`, which has the same rules. The owner decided on 2026-12-27 against one of their own
 
 ## Phase 9: User Story 7 - Request changes (pull request 4)
 

@@ -21,7 +21,7 @@ REPOSITORIES = ["ai-test-flow", "ai-test-flow-tests"]
 KNOWN = {
     ("ai-test-flow", ".github/workflows/publish.yml", "azure-devops"): {"file-bug", "close-bug", "create-task"},
     ("ai-test-flow-tests", ".github/workflows/approve-spec.yml", "spec-approval"): {"merge-spec"},
-    ("ai-test-flow-tests", ".github/workflows/rerun.yml", "rerun"): {"rerun"},
+    ("ai-test-flow-tests", ".github/workflows/rerun.yml", "spec-approval"): {"rerun"},
 }
 AGENT_MAY_ASK = {"file-bug", "create-task"}
 FIELDS = {"kind", "source", "commit", "title", "text", "context", "references", "links", "investigate"}

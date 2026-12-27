@@ -350,7 +350,7 @@ class LocalMessages(unittest.TestCase):
         self.show(kind="analysis")
         self.press_rerun()
         (run, body), = self.server.answers
-        self.assertEqual((run, body["state"], body["environment_name"]), (300, "approved", "rerun"))
+        self.assertEqual((run, body["state"], body["environment_name"]), (300, "approved", "spec-approval"))
         shown, names = self.updated()
         self.assertEqual(names, ["continue", "keep-private"])
         self.assertIn("The same tests run again", shown)
