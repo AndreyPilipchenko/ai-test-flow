@@ -21,7 +21,7 @@ The company in the scenario is fictional. The application under test is real: [C
 | **1. Spec and cases** | A spec lists what must be true, as numbered criteria (`AC-1`). Test cases (`TC-001`) say how to check them. Both change only in their own pull request, apart from tests | A person approves the exact change in Slack, or merges it |
 | **2. Test** | An AI writes a Playwright test for one approved case. The test records a fingerprint of the case. If the case changes later, the test is shown as outdated | A person reviews and merges |
 | **3. Run** | The owner starts the tests against a fresh Chatwoot with made-up data. The run keeps its results, logs and a report, with known secrets masked | Playwright decides pass or fail, never AI |
-| **4. Root cause** | A watcher on the owner's computer notices the failed run. If the failure is new, an AI agent proposes causes, with exact quotes from the evidence. Code checks that each quote exists. A second AI request tries to disprove the leading cause | A person publishes the draft or keeps it private |
+| **4. Root cause** | A watcher on the owner's computer notices the failed run. If the failure is new, an AI agent proposes causes, with exact quotes from the evidence. Code checks that each quote exists. A second AI request tries to disprove the leading cause | A person publishes the draft, keeps it private or asks for a new version |
 | **5. Bug** | A workflow prepares the exact bug text and waits, and a bot shows it in Slack. Only after the approval does the workflow write to Azure DevOps, once, and store a receipt. If the cause is unknown, it creates an investigation task instead | A person approves in Slack |
 | **6. Retest and close** | The same test runs on the fixed version. The bug can be closed only with a run that passed and used the current case. If another test failed there, the request warns about it | A person approves in Slack |
 | **7. Prevention** | A note says what catches the bug from now on, and what could still get through | A person decides what to do next |
@@ -39,13 +39,15 @@ The company in the scenario is fictional. The application under test is real: [C
 
 ```text
 failed run → watcher → AI agent → message in Slack → draft published → exact bug text in Slack → Azure DevOps
-                                  Continue or                          Approve or
-                                  Cancel                               Reject
+                                  Continue, Cancel or                  Approve, Reject or
+                                  Request changes                      Request changes
 ```
 
 - **The watcher** reads each failed run that the owner started. It names the findings that explain a failure already. Up to three new failures start the agent at once; for more, it asks first.
 - **The bot** shows messages and passes on the owner's answer. It uses no AI, cannot change files, and accepts only one Slack account.
 - **An approval** counts for exactly the text that was shown. GitHub keeps the decision, and the workflow checks the text again before it writes.
+- **Request changes** sends the agent a note. It rewrites only the text, or repeats the whole analysis with the note as a hint. The note never counts as evidence, and the new version needs the same decisions again.
+- **Rerun** repeats the same tests of a failed run once, to see whether the failure is stable. The failed run and its finding stay as they are.
 - **`/stats`** shows how the agent worked: rounds, time, cost, tokens and why answers were sent back. `/stats F-002` shows one finding. Only the owner sees it.
 
 Both programs run on the owner's computer: [start the watcher](agents/README.md), [start the bot](approvals/README.md), [set up Slack and GitHub](docs/features/004-slack-approvals/quickstart.md).
