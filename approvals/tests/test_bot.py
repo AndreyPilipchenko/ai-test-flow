@@ -246,7 +246,7 @@ class Presses(unittest.TestCase):
         self.bot.poll()
         self.slack.refuse = lambda message: False
         self.bot.poll()
-        self.assertEqual(len(self.buttons(0)), 2)
+        self.assertEqual(len(self.buttons(0)), 3)
 
 
 if __name__ == "__main__":

@@ -57,8 +57,7 @@ class LocalMessages(unittest.TestCase):
         return [json.loads(path.read_text(encoding="utf-8")) for path in sorted(self.folder.glob("*.answer.json"))]
 
     def test_each_kind_has_exactly_its_buttons(self):
-        # Request changes follows with its own task, because nobody could act on it yet.
-        expected = {"alert": [], "known": [], "question": ["investigate"], "remaining": ["investigate"], "analysis": ["continue", "keep-private"], "notice": []}
+        expected = {"alert": [], "known": [], "question": ["investigate"], "remaining": ["investigate"], "analysis": ["continue", "request-changes", "keep-private"], "notice": []}
         for number, (kind, names) in enumerate(expected.items()):
             with self.subTest(kind):
                 post, = self.show(f"200-{number}", kind)
@@ -122,7 +121,7 @@ class LocalMessages(unittest.TestCase):
             self.show(f"200-{number}", "analysis")
             self.press(name)
             self.assertEqual((self.answers()[-1]["answer"], self.answers()[-1]["fingerprint"]), (name, PRINT))
-        self.assertEqual([button["text"]["text"] for button in self.buttons()], ["Continue", "Cancel"])
+        self.assertEqual([button["text"]["text"] for button in self.buttons()], ["Continue", "Request changes", "Cancel"])
         self.assertIn("You pressed Cancel", json.dumps(self.slack.updates[-1]))
 
     def test_another_user_changes_nothing(self):
@@ -334,7 +333,7 @@ class LocalMessages(unittest.TestCase):
     def test_rerun_is_offered_only_where_the_spec_says_so(self):
         self.server.add(300, **RERUN)
         expected = {"alert": ["rerun"], "known": [], "question": ["investigate", "rerun"], "remaining": ["investigate"],
-                    "analysis": ["continue", "keep-private", "rerun"], "notice": []}
+                    "analysis": ["continue", "request-changes", "keep-private", "rerun"], "notice": []}
         for number, (kind, names) in enumerate(expected.items()):
             with self.subTest(kind):
                 # The waiting step has no message of its own.
@@ -354,7 +353,7 @@ class LocalMessages(unittest.TestCase):
         (run, body), = self.server.answers
         self.assertEqual((run, body["state"], body["environment_name"]), (300, "approved", "spec-approval"))
         shown, names = self.updated()
-        self.assertEqual(names, ["continue", "keep-private"])
+        self.assertEqual(names, ["continue", "request-changes", "keep-private"])
         self.assertIn("The same tests run again", shown)
         self.assertEqual(self.answers(), [])
         # A second press of the old button.
@@ -426,6 +425,12 @@ class LocalMessages(unittest.TestCase):
         os.utime(self.folder / "200-b.json", (time.time() - 121, time.time() - 121))
         self.bot.poll()
         self.assertEqual(len(self.slack.posts), 3)
+
+    def test_a_notice_can_belong_to_no_run(self):
+        shown = json.dumps(self.show("0-a", "notice", run=0, text="No new version"))
+        self.assertIn("No new version", shown)
+        self.assertNotIn("actions/runs", shown)
+        self.assertIn("cannot be shown", json.dumps(self.show("0-b", "question", run=0)))
 
     # /stats
 

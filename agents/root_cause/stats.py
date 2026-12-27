@@ -150,7 +150,7 @@ def report(runs: Path, finding: str | None = None) -> str | None:
         # A record with tests, or one that stopped before its first analysis was done, belongs to a run of the watcher.
         if whole["tests"] or inner:
             counts = [whole["tests"].get(name, 0) for name in ("analysed", "same cause", "not analysed")]
-            text = f"Tests: {counts[0]} with a full analysis, {counts[1]} with the same cause, {counts[2]} not analysed"
+            text = "New text only, without a new analysis" if whole["tests"].get("new text") else f"Tests: {counts[0]} with a full analysis, {counts[1]} with the same cause, {counts[2]} not analysed"
             total = f"Whole run: {whole['result']}{'. ' + whole['reason'] if whole['reason'] else ''}. {whole['calls']} calls, {whole['seconds']:.1f} s, {money(whole)}"
             back = [f"Sent back before an analysis:\n- {'\n- '.join(whole['sentBack'])}"] if whole["sentBack"] else []
             parts.append("\n".join([text, total, *step_lines(whole), left(whole), *back]))

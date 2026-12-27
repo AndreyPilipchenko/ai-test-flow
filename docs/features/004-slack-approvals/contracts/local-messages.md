@@ -8,7 +8,7 @@ Both programs run on the owner's computer and share one ignored folder, `agent-r
 |---|---|
 | `id` | Made by the watcher, unique, only letters, digits and `-` |
 | `kind` | One of the kinds below |
-| `run` | Number of the test run. 0 for `stats`, which belongs to no single run |
+| `run` | Number of the test run. 0 for `stats`, which belongs to no single run, and for a `notice` about a draft that the watcher does not know |
 | `finding` | Number of the finding, if there is one |
 | `text` | What the owner reads. Already redacted |
 | `fingerprint` | SHA-256 of the draft folder's files, only for `analysis` |
@@ -25,7 +25,7 @@ Both programs run on the owner's computer and share one ignored folder, `agent-r
 
 The bot takes the buttons from this table, never from the file. A file with an unknown kind, a missing or unknown field, a secret or more than 1 MB is not shown; the bot reports only its name and the reason. The bot adds the link to the run itself.
 
-A button is offered only once something acts on it: Request changes is built, but stays hidden until the watcher can act on it (T044). The answer to `/stats` is shown only to the owner.
+A button is offered only once something acts on it: The answer to `/stats` is shown only to the owner.
 
 **Rerun** is not answered here. The bot looks for the waiting step of `rerun.yml` for the same run and answers GitHub, see [approval.md](./approval.md). If there is none, the button is left out. GitHub needs a moment after a failed run, so the bot holds an `alert` or a `question` back for up to 2 minutes until the step waits. The other buttons stay after Rerun was pressed.
 
@@ -37,7 +37,8 @@ A button is offered only once something acts on it: Request changes is built, bu
 | `answer` | `investigate`, `continue`, `keep-private` (the button Cancel), `change-text`, `analyse-again` or `stats` |
 | `finding` | For `stats`: the number, or empty for the last analysis. For the two change answers: the number |
 | `note` | Only for the two change answers: what the owner wrote |
-| `run`, `cases` | Only for `investigate` from a request to close a bug: the retest and its tests without a finding |
+| `run` | For `investigate` from a request to close a bug: the retest. For changes to a request on GitHub: the run that asked |
+| `cases` | Only for `investigate` from a request to close a bug: the tests without a finding |
 | `fingerprint` | Copied from the message that was shown, if it had one |
 | `time` | When the owner pressed |
 
@@ -51,7 +52,12 @@ A button is offered only once something acts on it: Request changes is built, bu
 
 ## What the watcher does with an answer
 
-1. It accepts only an answer that fits an open message of its own. `/stats` is one exception, because it changes nothing. The second is `investigate` with a `run`: the watcher reads that run from GitHub itself and accepts it only under the rules for a failed run. The third is a change to a request on GitHub: the fingerprint is then the one of that preview, and the watcher accepts it only for a finding it published itself and after GitHub shows that request as rejected.
+1. It accepts only an answer that fits an open message of its own. `/stats` is one exception, because it changes nothing. The second is `investigate` with a `run`: the watcher reads that run from GitHub itself and accepts it only under the rules for a failed run. The third is a change to a request on GitHub: the fingerprint is then the one of that preview, and the watcher accepts it only for a finding it published itself and after GitHub shows that the approval bot rejected exactly this fingerprint in that run.
 2. For `continue`, it calculates the fingerprint of the draft again. If it differs, nothing is published, and a new message follows.
-3. It acts, sends a `notice`, and writes the answer to the run record. If it is stopped in between, it repeats the work after its next start. A branch with the same draft is used again, and one with another draft is never replaced.
+3. It acts, sends a `notice`, and writes the answer to the run record. If it is stopped in between, it repeats the work after its next start. A branch with the same draft is used again. One with another draft is never replaced, except that a new version follows an earlier version of the same finding from this computer, as the next commit.
 4. After `continue`, the leading cause decides: unknown leads to a request for a task, otherwise a product defect among the causes leads to a request for a bug. For other causes only the branch is made.
+5. For `change-text` and `analyse-again`, it makes a new version in a new folder. The earlier draft is never changed.
+   - `analyse-again` is a full analysis of the same evidence. The agent gets the note and the earlier causes apart from the evidence, and the review does not see them. Other tests with the same cause stay in the finding only if the type of the leading cause is the same, and the message says that they were not checked again.
+   - `change-text` asks only for a new title and text. The parts with facts must stay exactly the same: version, what failed, cause, evidence, and what is ruled out, possible or missing. The watcher takes only the text file and copies everything else from the earlier draft.
+   - The new `analysis` message shows the note and what changed. The note stays in `agent-runs/` and is not part of the draft.
+   - Without a new version, or after a stop in between, the earlier version is offered again with the reason. Nothing is repeated without the owner.
