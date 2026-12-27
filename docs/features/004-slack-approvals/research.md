@@ -100,11 +100,27 @@ The window of Request changes, tried in real Slack on 2026-12-27 with a temporar
 | A note with a planted secret, then Send | The bot refused it, and the same window stayed open for another try |
 | Another choice and note, then Send | Choice, note, the owner's user ID and the message it belongs to arrived together |
 
+Request changes, tried on 2026-12-27 with real Slack, real GitHub and the real AI. The finding was F-003, a deliberate duplicate of a filed bug, so nothing was approved:
+
+| Step | Seen |
+|---|---|
+| Change the text, in a [request to file the bug](https://github.com/AndreyPilipchenko/ai-test-flow/actions/runs/52156701214) | GitHub shows the request as rejected. The new version has another title and one changed step, as the note asked. Every other file is the same. One round, 9 seconds, $0.04 |
+| Analyse again, under the new version, with a note that claims another cause without evidence | The cause stays a product defect, probable, and the text says that nothing in the evidence supports the claim. The review did not get the note. One round, 19 seconds, $0.59 |
+| Cancel under the newest version | Nothing was published or deleted |
+| The same version offered again, then Continue | It follows the earlier version as a second commit on the bot branch. Both notes stay out of it. [A new request](https://github.com/AndreyPilipchenko/ai-test-flow/actions/runs/52158192742) waited |
+| Reject | The write job ended before its first step |
+
+| Finding | Consequence |
+|---|---|
+| Analyse again writes the text of the bug new, so an earlier change of the wording was lost without a word | The message names the old and the new title, and says that the text is new |
+| A blank line and part of an indent of the first note were missing in what the bot received | None. It is not known whether copying or Slack removed them |
+
 ## Not tested
 
 - **A rerun that passes.** Both failures of the trial are real bugs, so only the bot's tests cover the message about intermittent behaviour.
 - **A draft pushed by the agent bot.** Its first push was refused, because the branch existed already.
 - **A press by a real second Slack user.** The workspace has only the owner. The tests of the bot must cover another user ID.
 - A merge by the spec merger with a failed check. The refused push shows that the rule for checks applies to the app; in the trial of SC-004, our own script stopped the request before that rule was needed.
-- A note with several lines or special characters in the window of Request changes. The trial used one short line.
+- Analyse again from a request on GitHub. The trial used it under an analysis. The way through GitHub is the same as for Change the text.
+- A new version that is cancelled, or stopped in between, with the real AI. The tests cover both.
 - What happens after 30 days without an answer. GitHub's documentation says that the job fails.
