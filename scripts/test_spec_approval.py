@@ -105,6 +105,7 @@ class SpecApproval(unittest.TestCase):
         self.assertEqual((preview["kind"], preview["source"], preview["commit"], preview["title"]), ("merge-spec", "7", self.head, "Clearer privacy"))
         self.assertTrue(preview["text"].startswith(f"diff --git a/{SPEC} b/{SPEC}\n"))
         self.assertIn("\n-- **AC-1:** Old text\n+- **AC-1:** New text, see TC-001\n", preview["text"])
+        self.assertEqual(preview["investigate"], [])
         [section] = preview["context"]
         self.assertEqual(section["items"], [
             {"text": "TC-001", "quote": "", "name": TEST, "link": f"{REPOSITORY}/blob/main/{TEST}"},

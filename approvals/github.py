@@ -23,7 +23,7 @@ KNOWN = {
     ("ai-test-flow-tests", ".github/workflows/approve-spec.yml", "spec-approval"): {"merge-spec"},
 }
 AGENT_MAY_ASK = {"file-bug", "create-task"}
-FIELDS = {"kind", "source", "commit", "title", "text", "context", "references", "links"}
+FIELDS = {"kind", "source", "commit", "title", "text", "context", "references", "links", "investigate"}
 ITEM_FIELDS = {"text", "quote", "name", "link"}
 MAX_BYTES = 1_000_000
 
@@ -49,6 +49,12 @@ class Request:
 
 def run_link(owner: str, repository: str, run: int) -> str:
     return f"https://github.com/{owner}/{repository}/actions/runs/{run}"
+
+
+def retest_run(preview: dict) -> int:
+    """The test run that a request to close a bug relies on, or 0."""
+    found = re.fullmatch(rf"https://github\.com/[\w-]+/{REPOSITORIES[1]}/actions/runs/(\d{{1,20}})", preview["links"].get("Retest", ""), re.ASCII)
+    return int(found[1]) if found else 0
 
 
 def unpack(file: bytes) -> bytes:
@@ -90,7 +96,7 @@ def parse(data: bytes, owner: str) -> dict:
                 and isinstance(section["items"], list) and all(map(good_item, section["items"])))
 
     valid = (
-        all(isinstance(preview[name], str) for name in FIELDS - {"links", "references", "context"})
+        all(isinstance(preview[name], str) for name in FIELDS - {"links", "references", "context", "investigate"})
         and preview["title"].strip() and preview["text"].strip()
         and re.fullmatch(r"F-\d+|\d+", preview["source"], re.ASCII)
         and re.fullmatch(r"[0-9a-f]{40}", preview["commit"])
@@ -98,6 +104,8 @@ def parse(data: bytes, owner: str) -> dict:
         and isinstance(preview["references"], dict)
         and all(re.fullmatch(r"(AC|TC|SPEC|F)-\d+", name, re.ASCII) and good_link(name, link) for name, link in preview["references"].items())
         and isinstance(preview["context"], list) and all(map(good_section, preview["context"]))
+        and isinstance(preview["investigate"], list) and all(isinstance(case, str) and re.fullmatch(r"TC-\d+", case, re.ASCII) for case in preview["investigate"])
+        and (not preview["investigate"] or (preview["kind"] == "close-bug" and retest_run(preview)))
     )
     if not valid:
         raise Refused(texts.WRONG_VALUE)

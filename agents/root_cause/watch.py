@@ -13,6 +13,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import threading
 import time
 import zipfile
 from dataclasses import dataclass, field
@@ -34,6 +35,7 @@ MAX_BYTES = 100_000_000
 MOST_FAILURES = 3
 HIGHEST_COST = "6 US dollars"
 LOCK_PORT = 47653
+SECONDS_BETWEEN_SIGNS = 30
 
 
 class TestRuns(GitHub):
@@ -123,6 +125,18 @@ def read_run(folder: Path, number: int, commit: str) -> Run:
     if not good:
         raise Refused("The evidence cannot be read")
     return run
+
+
+def show_alive(file: Path, stop: threading.Event) -> None:
+    """Lets the bot see that the watcher runs, also during a long analysis."""
+    while not stop.is_set():
+        try:
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.touch()
+        except OSError as error:
+            print(f"The bot cannot see the watcher: {type(error).__name__}", file=sys.stderr, flush=True)
+        stop.wait(SECONDS_BETWEEN_SIGNS)
+    file.unlink(missing_ok=True)
 
 
 def short(errors: list[str]) -> str:
@@ -255,6 +269,28 @@ class Watcher:
                 self.state.setdefault("agreed", {})[str(run)] = {"message": id, "time": str(answer.get("time"))}
                 self.mark(run, "agreed")
 
+    def take_retests(self) -> None:
+        """Investigate in a request to close a bug. The file only names a run; whether it may be analysed is checked here."""
+        for path in sorted((self.runs_folder / "inbox").glob("retest-*.answer.json")):
+            id = path.name.removesuffix(".answer.json")
+            if id in self.state.setdefault("retests", []):
+                continue
+            answer = self.answer_to(id)
+            number, cases = answer.get("run"), answer.get("cases")
+            good = (answer.get("answer") == "investigate" and type(number) is int and id == f"retest-{number}" and isinstance(cases, list) and cases
+                    and all(isinstance(case, str) and re.fullmatch(r"TC-\d+", case, re.ASCII) for case in cases))  # fmt: skip
+            if not good:
+                continue
+            run = self.get(f"runs/{number}")
+            self.state["retests"].append(id)
+            if not self.is_manual(run):
+                self.save()
+                self.send("notice", number, "No analysis was started. This is not a finished run of Checks that was started by hand on main.")
+                continue
+            self.state.setdefault("agreed", {})[str(number)] = {"message": id, "time": str(answer.get("time")), "cases": cases}
+            self.mark(number, "agreed")
+            self.handle(run)
+
     def offer(self, run: int, draft: Path, head: str, overview: str, first: str = "") -> None:
         """Shows a finished analysis and remembers exactly which draft was shown."""
         finding, checksum = draft.parent.name, fingerprint(draft)
@@ -313,6 +349,8 @@ class Watcher:
             agreed = [self.get(f"runs/{number}") for number, state in self.state["runs"].items() if state == "agreed"]
             for run in [*agreed, *(run for run in self.finished() if str(run["id"]) not in self.state["runs"])]:
                 self.handle(run)
+            # Last, so that a run that GitHub no longer has cannot stop the others.
+            self.take_retests()
         except (Unavailable, NotAllowed) as error:
             print(f"{error}. Trying again later", file=sys.stderr, flush=True)
 
@@ -375,7 +413,12 @@ class Watcher:
             return next((finding.id for finding in findings if result.version and test["errors"] and same in finding.failures), None)
 
         lines = {test["id"]: line(test, f"known, {known(test)}" if known(test) else f"new, {short(test['errors'])}") for test in cases}
-        new = [test["id"] for test in cases if not known(test)]
+        # Only after Investigate in a request to close a bug.
+        named = self.state["agreed"][str(run["id"])].get("cases") if agreed else None
+        new = [test["id"] for test in cases if not known(test) and (not named or test["id"] in named)]
+        if not new and named:
+            self.send("notice", run["id"], "\n".join([f"{head}: nothing is left to analyse.", *lines.values(), *absent]))
+            return
         if not new:
             self.send("known", run["id"], "\n".join([f"{head}: every failure is known.", *lines.values(), *absent]))
             return
@@ -462,6 +505,7 @@ def main(arguments: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Tells the owner what happened after each failed test run.")
     parser.add_argument("--run", type=int, help="handle only this run, now, also if it ended before the first start")
     options = parser.parse_args(arguments)
+    stop, signs = threading.Event(), None
     # The system frees the port also after a crash. Two watchers would pay twice.
     lock = socket.socket()
     try:
@@ -475,6 +519,8 @@ def main(arguments: list[str]) -> int:
             watcher.handle_named(options.run)
             return 0
         print("Waiting for failed runs. Stop with Ctrl+C", flush=True)
+        signs = threading.Thread(target=show_alive, args=(watcher.runs_folder / "inbox" / "watcher.alive", stop))
+        signs.start()
         while True:
             watcher.poll()
             time.sleep(SECONDS_BETWEEN_POLLS)
@@ -484,6 +530,10 @@ def main(arguments: list[str]) -> int:
     except KeyboardInterrupt:
         return 0
     finally:
+        stop.set()
+        # Before the lock, so that it cannot remove the sign of the next watcher.
+        if signs:
+            signs.join()
         lock.close()
 
 

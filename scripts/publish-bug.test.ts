@@ -412,7 +412,8 @@ function otherFinding(values: object = {}, test: object = {}, version = 'v1.0.1'
 
 const close = async () => {
   const shown = await preview(context);
-  return { text: shown.text, sections: JSON.parse(shown.content).context as { title: string; folded: boolean; items: any[] }[] };
+  const { context: sections, investigate } = JSON.parse(shown.content) as { context: { title: string; folded: boolean; items: any[] }[]; investigate: string[] };
+  return { text: shown.text, sections, investigate };
 };
 
 for (const [name, prepare] of [
@@ -431,7 +432,8 @@ for (const [name, prepare] of [
 ] as [string, () => void][]) {
   test(`close: names the finding when a test outside this one ${name}`, async () => {
     prepare();
-    const { text, sections } = await close();
+    const { text, sections, investigate } = await close();
+    assert.deepEqual(investigate, []);
     assert.match(text, /\nNot part of this bug: TC-005 failed, see F-002\n/);
     assert.equal(sections[0]!.title, 'TC-005 also failed. F-002 describes it');
     assert.match(sections[0]!.items[0].link, /owner\/repo\/blob\/c{40}\/findings\/F-002\/finding\.json$/);
@@ -448,10 +450,11 @@ for (const [name, prepare] of [
 ] as [string, () => void][]) {
   test(`close: warns first and in the closing note when a test outside the finding ${name}`, async () => {
     prepare();
-    const { text, sections } = await close();
+    const { text, sections, investigate } = await close();
+    assert.deepEqual(investigate, ['TC-005']);
     assert.match(text, /\nNot part of this bug: TC-005 failed, no finding yet\n/);
     assert.deepEqual([sections[0]!.title, sections[0]!.folded], ['Warning: TC-005 also failed, and no finding describes it', false]);
-    assert.match(sections[0]!.items[0].text, /Approve only if this is a different problem.*TC-005.*run 200/s);
+    assert.match(sections[0]!.items[0].text, /Approve only if this is a different problem.*Investigate.*TC-005/s);
     assert.equal((await approveAndWrite()).result, 'written');
     assert.match(items[0]!.comments[0]!, /TC-005 failed, no finding yet/);
   });
@@ -466,12 +469,18 @@ test('close: the warning shows the error and its test run', async () => {
 
 test('close: warns when a test ended differently or has no result', async () => {
   retestAlso({ ...later, outcome: 'timeout' });
-  assert.match((await close()).text, /TC-005 ended with timeout, no finding yet/);
+  const { text, investigate } = await close();
+  assert.match(text, /TC-005 ended with timeout, no finding yet/);
+  assert.deepEqual(investigate, ['TC-005']);
 });
 
 test('close: warns when a test has no result', async () => {
   retestAlso(null, 'error');
-  assert.match((await close()).text, /TC-005 has no result, no finding yet/);
+  const { text, sections, investigate } = await close();
+  assert.match(text, /TC-005 has no result, no finding yet/);
+  // The agent needs a result to explain.
+  assert.deepEqual(investigate, []);
+  assert.match(sections[0]!.items[0].text, /no result to analyse/);
 });
 
 test('close: refused when the check of the application failed in the retest', async () => {
@@ -614,7 +623,7 @@ test('preview file: has the fields of the contract, and its fingerprint covers e
   assert.equal(fingerprint, createHash('sha256').update(content).digest('hex'));
   assert.equal((await preview(context)).content, content);
   const file = JSON.parse(content);
-  assert.deepEqual(Object.keys(file).sort(), ['commit', 'context', 'kind', 'links', 'references', 'source', 'text', 'title']);
+  assert.deepEqual(Object.keys(file).sort(), ['commit', 'context', 'investigate', 'kind', 'links', 'references', 'source', 'text', 'title']);
   assert.deepEqual([file.kind, file.source, file.commit], ['file-bug', 'F-001', commit]);
   const evidenceUrl = `https://github.com/owner/repo/blob/${commit}/findings/F-001/evidence`;
   assert.deepEqual(file.references, {

@@ -23,10 +23,16 @@ REJECT = {
 }
 BUTTONS = {
     "approved": "Approve", "rejected": "Reject",
-    "investigate": "Investigate", "continue": "Continue", "keep-private": "Keep private",
+    "investigate": "Investigate", "investigate-retest": "Investigate", "continue": "Continue", "keep-private": "Keep private",
 }
 
 # Requests on GitHub
+# The limit is FR-026 of spec 002.
+INVESTIGATE = ("starts the root cause agent for {cases}. It uses AI and costs at most 6 US dollars. "
+               "This request stays as it is and still waits for Approve or Reject.")
+INVESTIGATING = "You pressed Investigate. The watcher starts the analysis, and its result follows as a new message. This request still waits for your answer."
+INVESTIGATED = "Investigate was pressed already for this test run. This press changed nothing."
+WATCHER_OFF = "The watcher is not running, so nothing was stored. Start agents/root_cause/watch.py on your computer, then press Investigate again."
 REQUEST_LINK = "Request on GitHub"
 NOTHING_YET = "Nothing has been written yet."
 ORIGIN = "Started by {starter} in {repository}\nCommit {commit}\nFingerprint {fingerprint}"
