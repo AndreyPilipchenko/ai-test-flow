@@ -62,7 +62,7 @@
 
 - [x] T020 Plant keys of both providers in evidence, answers and errors, and show that they reach no record, message or draft (SC-008)
 - [x] T021 [P] Update README.md, agents/README.md, docs/technical-debt.md and the contract model-call.md of spec 002: how to change a value, how to add a provider, what OpenAI does with the data, and that its connection is tested only against a stand-in (FR-010, FR-018)
-- [ ] T022 The owner changes one limit without help and measures the time (SC-001)
+- [x] T022 The owner changes one limit without help and measures the time (SC-001). Done on 2026-12-28: less than a minute
 - [x] T023 Run `/speckit-converge` and mark this list
 
 **Checkpoint**: PR 2, with the results of T011.

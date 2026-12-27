@@ -44,3 +44,37 @@ New parts of the framework are built with [Spec Kit](https://github.com/github/s
 - Changing a design is painful, because several documents must follow, but worth it.
 
 The extra time was not measured.
+
+## Result after five features, 2026-12-28
+
+**Keep it for new parts of the framework, but write less.**
+
+| Measured in the repository | |
+|---|---|
+| Features | 5: bug approval, root cause agent, test repository, Slack approvals, model configuration |
+| Requirements and tasks | 168 requirements, 175 tasks, 3 of them still open |
+| Documents | About 46,000 words, for about 8,300 lines of program code and 7,300 lines of tests |
+| Changes after the first version | The five specs were changed 25 more times. Slack approvals alone changed 11 times |
+| Gaps found by the last step, which compares spec and code | 3: a key left in an unused place, a trial that was missing, and limits that `/stats` did not name |
+
+**What helped**
+
+- The owner decided on behaviour before code existed. Limits, "what if" cases and the owner's own tasks were in one place.
+- Numbered requirements connect spec, tasks, tests and trials. After a break, it was clear what was done and what was open.
+- The last step found the key that was left behind. No test looked for it.
+
+**What did not help**
+
+- An approved spec did not prevent a wrong direction. Spec 005 said "any provider", and a connection to OpenAI was then written by hand. Only the owner's questions showed that adding any provider should be easy. That work was replaced before it was merged.
+- One change touches up to seven documents. The same rule often stands in the spec, the data model, the contract and the tasks. The owner's view after three features still holds: painful, but worth it.
+- Most changes to the Slack spec came from using the buttons, not from reading the spec. A trial taught more there than more text.
+
+**What changes from now on**
+
+1. Small changes get no new spec, only a changed requirement in the existing one.
+2. The spec starts with the aim in one sentence and one example of how the owner will use it. The owner corrects this first.
+3. Data model and contract are written only if another program depends on them.
+4. Whatever people see or press is tried early, before the spec is finished in detail.
+5. The step that compares spec and code stays, for every feature.
+
+**Not known:** how much time Spec Kit cost, and whether the result would be worse without it. Neither was measured, and no feature was built without it for comparison.
