@@ -33,7 +33,6 @@ SECONDS_BETWEEN_POLLS = 60
 MAX_BYTES = 100_000_000
 # Without a question first.
 MOST_FAILURES = 3
-HIGHEST_COST = "6 US dollars"
 LOCK_PORT = 47653
 # Also how long a question for statistics waits.
 SECONDS_BETWEEN_SIGNS = 5
@@ -263,7 +262,7 @@ class Watcher:
         return id
 
     def ask(self, run: int, text: str, kind: str = "question") -> None:
-        self.state["questions"][self.send(kind, run, f"{text}\n\nInvestigate starts the agent. It costs at most {HIGHEST_COST}.")] = run
+        self.state["questions"][self.send(kind, run, f"{text}\n\nInvestigate starts the agent and draws additional cost.")] = run
 
     def answer_to(self, id: str) -> dict:
         """The owner's answer to a message, or nothing."""

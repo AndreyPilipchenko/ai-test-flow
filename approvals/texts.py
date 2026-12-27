@@ -25,12 +25,11 @@ REJECT = {
 BUTTONS = {
     "approved": "Approve", "rejected": "Reject",
     "investigate": "Investigate", "investigate-retest": "Investigate", "continue": "Continue", "keep-private": "Cancel",
-    "rerun": "Rerun",
+    "rerun": "Rerun", "request-changes": "Request changes", "change-text": "Change the text", "analyse-again": "Analyse again",
 }
 
 # Requests on GitHub
-# The limit is FR-026 of spec 002.
-INVESTIGATE = ("starts the root cause agent for {cases}. It uses AI and costs at most 6 US dollars. "
+INVESTIGATE = ("starts the root cause agent for {cases}. It uses AI and draws additional cost. "
                "This request stays as it is and still waits for Approve or Reject.")
 INVESTIGATING = "You pressed Investigate. The watcher starts the analysis, and its result follows as a new message. This request still waits for your answer."
 INVESTIGATED = "Investigate was pressed already for this test run. This press changed nothing."
@@ -80,6 +79,28 @@ APPROVED = "Approved. The workflow checks the text again and then does the work.
 ENDED = "The workflow ended with: {result}. Details: {link}"
 TOO_LARGE = "The preview is too large"
 
+# Request changes. Slack allows 75 characters in the name and the description of a choice.
+REQUEST_CHANGES = "rejects this request and asks the agent for a new version with your note. You choose what it may change."
+CHANGE_CHOICES = {
+    "change-text": "Only the title and text. Causes, quotes and confidence stay the same.",
+    "analyse-again": "A full new analysis. Your note is a hint and never counts as evidence.",
+}
+CHANGE_COST = "The agent makes a new version. It uses AI and draws additional cost."
+WHAT_CHANGES = "What should change?"
+YOUR_NOTE = "Your note"
+NOTE_HINT = "At most 2,000 characters. The AI reads it. It is never published."
+SEND = "Send"
+CHOICE_MISSING = "Choose one of the two."
+NOTE_MISSING = "Write a note, so that the agent knows what to change."
+NOTE_TOO_LONG = "The note has {number} characters. At most 2,000 are allowed."
+NOTE_SECRET = "The note seems to contain a secret or the address of the tracker. Remove it, then send again."
+CHANGES_USED = "{finding} already had three requests for changes, and more are not allowed. Use one of the other buttons."
+WINDOW_FAILED = "Slack did not open the window. Nothing was changed. Press Request changes again."
+WINDOW_OLD = "The bot was restarted after this window opened. Copy your note, close the window and press Request changes again."
+REJECTED_FOR_CHANGES = "The request is rejected on GitHub, so its text can no longer be approved. {stored}"
+NOTE_LOST = "Your note was not stored, because its file could not be written. No new version follows. Start the request again on GitHub."
+NOTE_NOT_PASSED = "Your note was not passed to the agent. Here it is again:"
+
 # Messages of the watcher
 LOCAL_TITLES = {
     "alert": "A test run failed, and no analysis was started",
@@ -91,9 +112,10 @@ LOCAL_TITLES = {
     "stats": "How the agent worked",
 }
 LOCAL_BUTTONS = {
-    "investigate": "starts the root cause agent for the new failures of this run. It uses AI, up to the cost named above. Without a press, nothing starts.",
+    "investigate": "starts the root cause agent for the new failures of this run. It uses AI and draws additional cost. Without a press, nothing starts.",
     "continue": "publishes exactly this draft on a public branch. A bug or task still needs your Approve on its exact text.",
     "keep-private": "publishes nothing and deletes nothing. The draft stays on your computer. Use it for a possible new vulnerability.",
+    "request-changes": "asks the agent for a new version with your note. You choose what it may change. This draft stays on your computer.",
     "rerun": "runs the same tests once more, with the same version and commit, to see whether the failure is stable. "
              "The failed run and its finding stay as they are. A rerun cannot close a bug.",
 }

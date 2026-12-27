@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Approved by the owner in #38. Changed on 2026-12-26: messages about failed runs, new buttons, reruns, investigation tasks and `/stats` (User Stories 4 to 6, FR-025 to FR-033). That change was approved in #39. Changed again on 2026-12-26 after the first tests in Slack: folded parts and links (FR-005 to FR-007, FR-034, FR-035), and the button Request changes (User Story 7, FR-036 to FR-041). That change was approved in #41, and User Story 7 is not built yet. Changed again on 2026-12-26 after the first real bug request: Approve asks once more (FR-042). That change was approved in #42. Changed again on 2026-12-27: a request to close a bug warns about other failed tests and offers Investigate (FR-043). That change was approved in #50. On the same day, the owner renamed the button Keep private to Cancel. It does the same as before.
+**Status**: Approved by the owner in #38. Changed on 2026-12-26: messages about failed runs, new buttons, reruns, investigation tasks and `/stats` (User Stories 4 to 6, FR-025 to FR-033). That change was approved in #39. Changed again on 2026-12-26 after the first tests in Slack: folded parts and links (FR-005 to FR-007, FR-034, FR-035), and the button Request changes (User Story 7, FR-036 to FR-041). That change was approved in #41, and User Story 7 is not built yet. Changed again on 2026-12-26 after the first real bug request: Approve asks once more (FR-042). That change was approved in #42. Changed again on 2026-12-27: a request to close a bug warns about other failed tests and offers Investigate (FR-043). That change was approved in #50. On the same day, the owner renamed the button Keep private to Cancel. It does the same as before. Also on that day, the owner decided that messages name no amount before an analysis, only that it draws additional cost (FR-037, and User Story 4 of spec 002). The limits still apply.
 
 **Input**: "Approving findings, filing and closing bugs, and approving specs and test cases moves from pull request reviews to our own Slack bot. Every approval is a GitHub workflow that waits; the bot only shows it and passes on the owner's answer. Finished records are collected in one shared pull request. Tests, code, rules and workflows stay in pull requests."
 
@@ -244,7 +244,7 @@ In each case the owner can start a new request later.
 **Requested changes**
 
 - **FR-036**: Request changes MUST be offered for a finished analysis and for requests to file a bug or create a task. It is not offered for closing a bug, whose text is fixed, or for a spec, which is changed in its pull request.
-- **FR-037**: The owner MUST choose between Change the text and Analyse again, and write a note of at most 2,000 characters. The window MUST show the cost limit. FR-009 and FR-019 apply to it.
+- **FR-037**: The owner MUST choose between Change the text and Analyse again, and write a note of at most 2,000 characters. The window MUST say that a new version draws additional cost, without an amount, because none is calculated before. FR-009 and FR-019 apply to it.
 - **FR-038**: A request that waits on GitHub MUST be rejected there before the note is passed to the watcher.
 - **FR-039**: Change the text MUST change only the title and text of the bug or task. Code MUST check that causes, quotes and confidence are unchanged.
 - **FR-040**: Analyse again MUST be a full analysis with all checks and limits of spec 002. The note is a hint from the owner. It MUST NOT count as evidence, and MUST NOT loosen a check.

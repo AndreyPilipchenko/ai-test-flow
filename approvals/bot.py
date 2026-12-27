@@ -15,7 +15,7 @@ from slack_sdk.errors import SlackClientError
 import messages
 import texts
 from github import REPOSITORIES, GitHub, Refused, Request, Unavailable, retest_run, run_link
-from inbox import RERUN_KINDS, Inbox, Message
+from inbox import CHANGES, MOST_CHANGES, RERUN_KINDS, Inbox, Message
 
 SECONDS_BETWEEN_POLLS = 15
 # GitHub needs a moment after a failed run until its rerun waits.
@@ -46,6 +46,8 @@ class Bot:
         # Reruns have no message of their own. The watcher's message about the failed run offers them.
         self.waiting: list[tuple[str, int]] = []
         self.reruns: dict[tuple[str, int], Request] = {}
+        # Messages whose window of Request changes was opened. Slack does not send the message again with the note.
+        self.windows: dict[str, tuple[str, dict]] = {}
 
     def post(self, text: str, **more) -> dict:
         return self.slack.chat_postMessage(channel=self.channel, text=text, unfurl_links=False, unfurl_media=False, **more)
@@ -176,19 +178,24 @@ class Bot:
         action, message = body["actions"][0], body["message"]
         name = action["action_id"]
         repository, run, fingerprint = action["value"].split("/")
-        step = (repository, int(run))
+        self.take((repository, int(run)), name, fingerprint, message, reply)
+
+    def take(self, step: tuple[str, int], name: str, fingerprint: str, message: dict, reply: Callable[[str], object]) -> bool:
+        """Lets in one press for each step, and says whether GitHub confirmed the answer."""
         with self.marking:
             if step in self.pressed or step in self.answered:
                 reply(texts.ANSWERED)
-                return
+                return False
             self.pressed.add(step)
         try:
             self.close(message, texts.PRESSED.format(button=texts.BUTTONS[name]), name)
             self.send(step, name, fingerprint, message, reply)
+            return step in self.answered
         finally:
             self.pressed.discard(step)
 
     def send(self, step: tuple[str, int], name: str, fingerprint: str, message: dict, reply: Callable[[str], object]) -> None:
+        approves = name in ("approved", messages.RERUN)
         refused = texts.NOT_REPEATED if name == messages.RERUN else texts.NOT_APPROVED
         with self.lock:
             try:
@@ -203,7 +210,7 @@ class Bot:
                 self.close(message, refused.format(reason=error), name)
                 return
             try:
-                self.github.answer(request, "rejected" if name == "rejected" else "approved")
+                self.github.answer(request, "approved" if approves else "rejected")
             except Unavailable as error:
                 self.update(message, message["blocks"], texts.WAITING)
                 reply(texts.UNKNOWN_RESULT.format(reason=error, link=run_link(request.owner, *step)))
@@ -214,11 +221,96 @@ class Bot:
             self.answered.add(step)
             if name == messages.RERUN:
                 self.reruns[step] = request
-            if name != "rejected":
+            if approves:
                 self.following[step] = message["ts"]
                 self.close(message, texts.RERUN_APPROVED if name == messages.RERUN else texts.APPROVED, name)
             else:
                 self.close(message, texts.REJECTED.format(result=texts.REJECT[request.preview["kind"]]))
+
+    def not_changeable(self, value: str) -> str:
+        """Why changes cannot be requested now, or nothing. Asks only this computer, because Slack waits 3 seconds."""
+        try:
+            if value.count("/") == 1:
+                finding = self.inbox.finding(value)
+            else:
+                repository, run, _, finding = value.split("/")
+                if (repository, int(run)) in self.pressed | self.answered:
+                    finding = ""
+            if not finding:
+                return texts.ANSWERED
+            return texts.CHANGES_USED.format(finding=finding) if self.inbox.changes(finding) >= MOST_CHANGES else ""
+        except Refused as error:
+            return texts.NOT_STORED.format(reason=error)
+
+    def open_window(self, body: dict, reply: Callable[[str], object]) -> None:
+        """Request changes: asks for a choice and a note. Nothing changes until Send."""
+        if body["user"]["id"] != self.owner_id:
+            reply(texts.ONLY_OWNER)
+            return
+        value, message = body["actions"][0]["value"], body["message"]
+        if reason := self.not_changeable(value):
+            reply(reason)
+            return
+        self.windows[message["ts"]] = (value, message)
+        try:
+            self.slack.views_open(trigger_id=body["trigger_id"], view=messages.window(message["ts"]))
+        except SLACK_ERRORS as error:
+            log.warning("Slack did not open a window: %s", type(error).__name__)
+            reply(texts.WINDOW_FAILED)
+
+    def change(self, body: dict, ack: Callable[..., object]) -> None:
+        """Send in the window. An error keeps it open, so that the note is not lost."""
+        def refuse(reason: str, field: str = "note") -> None:
+            ack(response_action="errors", errors={field: reason})
+
+        values, key = body["view"]["state"]["values"], body["view"]["private_metadata"]
+        name = (values["choice"]["choice"]["selected_option"] or {}).get("value")
+        note = values["note"]["note"]["value"] or ""
+        if body["user"]["id"] != self.owner_id:
+            return refuse(texts.ONLY_OWNER)
+        if name not in CHANGES:
+            return refuse(texts.CHOICE_MISSING, "choice")
+        if not note.strip():
+            return refuse(texts.NOTE_MISSING)
+        if len(note) > messages.MAX_NOTE:
+            return refuse(texts.NOTE_TOO_LONG.format(number=len(note)))
+        try:
+            messages.check_secrets(note, self.secrets)
+        except Refused:
+            return refuse(texts.NOTE_SECRET)
+        if key not in self.windows:
+            return refuse(texts.WINDOW_OLD)
+        value, message = self.windows[key]
+        stored = texts.STORED.format(button=texts.BUTTONS[name])
+        with self.marking:
+            if reason := self.not_changeable(value):
+                return refuse(reason)
+            if value.count("/") == 1:
+                try:
+                    self.inbox.answer(name, value, note)
+                except OSError as error:
+                    log.warning("A note was not stored: %s", type(error).__name__)
+                    return refuse(texts.STORE_FAILED)
+        ack()
+        if value.count("/") == 1:
+            self.close(message, stored)
+            return
+        repository, run, fingerprint, finding = value.split("/")
+        reasons: list[str] = []
+        # Rejected first, so that the old text can no longer be approved (FR-038).
+        if self.take((repository, int(run)), messages.CHANGE, fingerprint, message, reasons.append):
+            try:
+                self.inbox.change(name, finding, fingerprint, note)
+                self.close(message, texts.REJECTED_FOR_CHANGES.format(stored=stored))
+                return
+            except OSError as error:
+                log.warning("A note was not stored: %s", type(error).__name__)
+                self.close(message, texts.REJECTED_FOR_CHANGES.format(stored=texts.NOTE_LOST))
+        text = "\n".join([*reasons, texts.NOTE_NOT_PASSED])
+        try:
+            self.slack.chat_postEphemeral(channel=self.channel, user=self.owner_id, text=text, blocks=messages.plain(f"{text}\n\n{note}"))
+        except SLACK_ERRORS as error:
+            log.warning("Slack did not take a note back: %s", type(error).__name__)
 
     def investigate(self, body: dict, reply: Callable[[str], object]) -> None:
         """Asks the watcher to analyse the other failures of a retest. The request itself keeps waiting."""
@@ -290,6 +382,13 @@ def main() -> None:
         ack()
         bot.investigate(body, lambda text: respond(text, response_type="ephemeral", replace_original=False))
 
+    def handle_window(ack, body, respond):
+        ack()
+        bot.open_window(body, lambda text: respond(text, response_type="ephemeral", replace_original=False))
+
+    def handle_change(ack, body):
+        bot.change(body, ack)
+
     def handle_stats(ack, body, respond):
         ack()
         bot.stats(body, lambda text: respond(text, response_type="ephemeral"))
@@ -301,6 +400,8 @@ def main() -> None:
     app.action("approved")(handle)
     app.action("rejected")(handle)
     app.action(messages.RERUN)(handle)
+    app.action(messages.CHANGE)(handle_window)
+    app.view(messages.CHANGE)(handle_change)
     SocketModeHandler(app, env["SLACK_APP_TOKEN"]).connect()
     log.info("Connected to Slack")
     while True:

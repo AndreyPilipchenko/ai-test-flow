@@ -5,7 +5,7 @@ from collections.abc import Iterator
 
 import texts
 from github import Refused, Request, run_link
-from inbox import BUTTONS, Message
+from inbox import BUTTONS, CHANGES, Message
 from texts import APPROVE, REJECT, TEXT_NAMES, TITLE_NAMES, TITLES
 
 # Slack allows 3,000 characters in a text and 50 blocks in a message. The total is kept low, because its limit is not documented.
@@ -16,6 +16,10 @@ MAX_MESSAGES = 10
 # Not the name of the button in the watcher's own messages, because its value differs.
 INVESTIGATE = "investigate-retest"
 RERUN = "rerun"
+CHANGE = "request-changes"
+# shortcut: empty, so nobody sees the button; T044 adds "analysis", "file-bug" and "create-task" when the watcher can act on the answers
+CHANGE_KINDS: set[str] = set()
+MAX_NOTE = 2_000
 
 SECRETS = re.compile(
     r"xox[a-z]-[\w-]{8,}|xapp-[\w-]{8,}|gh[a-z]_\w{20,}|github_pat_\w{20,}|PRIVATE KEY-----"
@@ -197,13 +201,15 @@ def approval(request: Request, secrets: list[str]) -> list[list[dict]]:
     ]
     cases = ", ".join(preview["investigate"])
     more = [words(f"\n{texts.BUTTONS[INVESTIGATE]}", bold=True), words(f" {texts.INVESTIGATE.format(cases=cases)}")] if cases else []
+    if kind in CHANGE_KINDS:
+        more += [words(f"\n{texts.BUTTONS[CHANGE]}", bold=True), words(f" {texts.REQUEST_CHANGES}")]
     last = [
         {"type": "divider"},
         rich("section", words(f"{texts.NOTHING_YET}\n"), words(texts.BUTTONS["approved"], bold=True), words(f" {APPROVE[kind]}\n"),
              words(texts.BUTTONS["rejected"], bold=True), words(f": {REJECT[kind]}"), *more),
         {"type": "actions", "elements": [
             {**button(request, "approved", "primary"), "confirm": question(request)}, button(request, "rejected", "danger"),
-            *([button(request, INVESTIGATE)] if cases else [])]},
+            *([button(request, INVESTIGATE)] if cases else []), *([button(request, CHANGE)] if kind in CHANGE_KINDS else [])]},
         note(texts.ORIGIN.format(starter=request.starter, repository=request.repository, commit=preview["commit"], fingerprint=request.fingerprint)),
     ]
     return in_parts(blocks, last, request.run)
@@ -222,6 +228,8 @@ def local(message: Message, address: str, secrets: list[str], rerun: Request | N
     """A message of the watcher. Its kind decides about the buttons, never the file. Rerun needs its waiting step."""
     check_secrets(message.text, secrets)
     buttons = [*BUTTONS[message.kind], *([RERUN] if rerun else [])]
+    if message.kind in CHANGE_KINDS:
+        buttons.insert(1, CHANGE)
     repeated, origin = [], []
     if rerun:
         preview = rerun.preview
@@ -252,6 +260,9 @@ def local(message: Message, address: str, secrets: list[str], rerun: Request | N
 def button(request: Request, state: str, style: str = "") -> dict:
     # The value lets an old message work after a restart, but only for the text that it shows.
     value = f"{request.repository}/{request.run}/{request.fingerprint}"
+    if state == CHANGE:
+        # The window must open within 3 seconds, too fast to ask GitHub for the finding.
+        value += f"/{request.preview['source']}"
     return {"type": "button", "action_id": state, "value": value, "text": {"type": "plain_text", "text": texts.BUTTONS[state]},
             **({"style": style} if style else {})}
 
@@ -262,6 +273,25 @@ def question(request: Request) -> dict:
     parts = {"title": f"{TITLES[kind]}?", "text": texts.ASK_AGAIN.format(source=request.preview["source"], action=APPROVE[kind]),
              "confirm": texts.YES, "deny": texts.GO_BACK}
     return {name: {"type": "plain_text", "text": text} for name, text in parts.items()}
+
+
+def window(key: str) -> dict:
+    """Asks what should change. The key leads back to the message."""
+    def text(value: str) -> dict:
+        return {"type": "plain_text", "text": value}
+
+    choices = [{"value": name, "text": text(texts.BUTTONS[name]), "description": text(texts.CHANGE_CHOICES[name])} for name in CHANGES]
+    return {
+        "type": "modal", "callback_id": CHANGE, "private_metadata": key,
+        "title": text(texts.BUTTONS[CHANGE]), "submit": text(texts.SEND), "close": text(texts.GO_BACK),
+        "blocks": [
+            {"type": "section", "text": text(texts.CHANGE_COST)},
+            {"type": "input", "block_id": "choice", "label": text(texts.WHAT_CHANGES),
+             "element": {"type": "radio_buttons", "action_id": "choice", "options": choices}},
+            {"type": "input", "block_id": "note", "label": text(texts.YOUR_NOTE), "hint": text(texts.NOTE_HINT),
+             "element": {"type": "plain_text_input", "action_id": "note", "multiline": True, "max_length": MAX_NOTE}},
+        ],
+    }
 
 
 def warning(repository: str, owner: str, run: int, reason: str) -> list[dict]:

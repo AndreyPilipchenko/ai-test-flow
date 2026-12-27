@@ -74,7 +74,7 @@ A run fails. Without any command, the owner gets either an explained cause, or a
 
 1. **Given** a failed run with one to three new failures and a healthy application, **When** the run ends, **Then** the agent starts by itself and the owner gets its result.
 2. **Given** a run after which the application was not healthy, **When** the run ends, **Then** the owner gets an alert with the state of the application, and no AI is used.
-3. **Given** more than three new failures, **When** the run ends, **Then** the owner is asked first, and sees the list of tests and the highest cost.
+3. **Given** more than three new failures, **When** the run ends, **Then** the owner is asked first, and sees the list of tests and that the analysis draws additional cost.
 4. **Given** a failure that a finding already explains, **When** the run ends, **Then** the owner is told the number of that finding, and no AI is used.
 5. **Given** a cancelled run, a passed run or a run of a pull request, **When** it ends, **Then** nothing happens.
 
@@ -197,7 +197,7 @@ After an analysis, the owner asks for its statistics, to see how the agent behav
 | The application was not healthy after a test that did not pass | No | Alert with the tests and the state of the application |
 | Every failure is known | No | The numbers of the findings |
 | One to three new failures | Starts | The result |
-| More than three new failures | Only after the owner agrees | The list of tests and the highest cost |
+| More than three new failures | Only after the owner agrees | The list of tests, and that the analysis draws additional cost |
 
 - **FR-025**: A failure is known only if a finding names the same case, the same Chatwoot version and exactly the same error. Known failures MUST be listed next to new ones.
 - **FR-026**: One run MUST NOT cost more than 6 US dollars without a new agreement. The limits of FR-019 still apply to each full analysis.

@@ -25,7 +25,7 @@ Both programs run on the owner's computer and share one ignored folder, `agent-r
 
 The bot takes the buttons from this table, never from the file. A file with an unknown kind, a missing or unknown field, a secret or more than 1 MB is not shown; the bot reports only its name and the reason. The bot adds the link to the run itself.
 
-A button is offered only once something acts on it: Request changes follows with T043. The answer to `/stats` is shown only to the owner.
+A button is offered only once something acts on it: Request changes is built, but stays hidden until the watcher can act on it (T044). The answer to `/stats` is shown only to the owner.
 
 **Rerun** is not answered here. The bot looks for the waiting step of `rerun.yml` for the same run and answers GitHub, see [approval.md](./approval.md). If there is none, the button is left out. GitHub needs a moment after a failed run, so the bot holds an `alert` or a `question` back for up to 2 minutes until the step waits. The other buttons stay after Rerun was pressed.
 
@@ -45,6 +45,8 @@ A button is offered only once something acts on it: Request changes follows with
 - After a message was shown, the bot adds an empty file `<id>.json.shown`, so that a restart does not show it again.
 - An answer file is written once and never replaced. The first press counts. If publishing fails after Continue, the watcher sends a new `analysis` message with a new `id`.
 - While the watcher runs, it renews the empty file `watcher.alive` every 5 seconds, and removes it at the end. If the file is missing or older than 2 minutes, the bot stores neither Investigate from a request to close a bug nor `/stats`, and says that the watcher is not running.
+- Before the bot opens the window of Request changes, and again after Send, it counts the stored `change-text` and `analyse-again` answers for the finding. After three, it refuses. A request whose new analysis was cancelled counts too. Answer files are therefore never deleted.
+- For a request on GitHub, the bot stores the note only after GitHub confirmed the rejection. If GitHub does not, or the file cannot be written, the owner gets the note back in Slack, visible only to them.
 - Files are written under another name first and then renamed, so that nobody reads half a file.
 
 ## What the watcher does with an answer

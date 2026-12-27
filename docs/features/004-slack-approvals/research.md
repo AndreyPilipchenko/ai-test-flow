@@ -88,8 +88,17 @@ Rerun, tried on 2026-12-27 with real runs, the real AI and one hidden finding, s
 | [Checks v4.20.0](https://github.com/AndreyPilipchenko/ai-test-flow-tests/actions/runs/52148947412) fails | [The rerun](https://github.com/AndreyPilipchenko/ai-test-flow-tests/actions/runs/52149267388) was started by GitHub and waited |
 | The analysis arrives in Slack | It offers Rerun next to the watcher's buttons |
 | The owner presses Rerun | Only that button disappears. The workflow accepts the fingerprint, then runs the same version and commit once. The same two tests fail with the same errors |
+| The rerun ends | Its result arrives in the thread of the message |
 | The failed run afterwards | Still attempt 1 and failed, with the same time of the last change |
 | Publish bug, preview only, with the rerun as retest | Refused, because it is a rerun |
+
+The window of Request changes, tried in real Slack on 2026-12-27 with a temporary script, without GitHub and AI:
+
+| Step | Seen |
+|---|---|
+| Request changes, then Go back | The window opened in 0.3 seconds. Closing it was reported, and nothing was sent |
+| A note with a planted secret, then Send | The bot refused it, and the same window stayed open for another try |
+| Another choice and note, then Send | Choice, note, the owner's user ID and the message it belongs to arrived together |
 
 ## Not tested
 
@@ -97,4 +106,5 @@ Rerun, tried on 2026-12-27 with real runs, the real AI and one hidden finding, s
 - **A draft pushed by the agent bot.** Its first push was refused, because the branch existed already.
 - **A press by a real second Slack user.** The workspace has only the owner. The tests of the bot must cover another user ID.
 - A merge by the spec merger with a failed check. The refused push shows that the rule for checks applies to the app; in the trial of SC-004, our own script stopped the request before that rule was needed.
+- A note with several lines or special characters in the window of Request changes. The trial used one short line.
 - What happens after 30 days without an answer. GitHub's documentation says that the job fails.
