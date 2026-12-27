@@ -39,14 +39,14 @@ class FakeModel:
         self.requests.append(request)
         self.calls.append({"seconds": 1, "costUsd": 0.25, "tokens": None})
         value = self.answers.pop(0)
-        if isinstance(value, Exception):
+        if isinstance(value, BaseException):
             raise value
         # Every format forbids other fields, so a wrong answer for a step cannot pass.
         return answer.model_validate(value)
 
 
 class GraphTest(unittest.TestCase):
-    def run_agent(self, *answers, second=None, plain=False, **first):
+    def run_agent(self, *answers, second=None, plain=False, hint=None, **first):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         folder, self.output = Path(temporary.name) / "evidence", Path(temporary.name) / "output"
@@ -55,6 +55,8 @@ class GraphTest(unittest.TestCase):
         if second is not None:
             write_run(folder / "second", **second)
         self.output.mkdir()
+        if hint:
+            (folder / "hint.json").write_text(json.dumps(hint), encoding="utf-8")
         self.model = FakeModel(*answers)
         options = ["--case", CASE, "--finding", "F-001", "--evidence", str(folder), "--output", str(self.output)]
         self.code = main([*options, *(["--plain"] if plain else [])], self.model)
@@ -98,6 +100,19 @@ class GraphTest(unittest.TestCase):
         self.assertIn("this never happened", self.model.requests[1])
         self.assertNotIn("this never happened", json.dumps(finding))
         self.assertEqual(finding["ai"]["rounds"], 2)
+
+    def test_a_note_is_a_hint_and_never_evidence(self):
+        note = "It is surely the mail template of the vendor"
+        quoted = cause("environment", quotes=[{"file": "hint.json", "quote": note, "supports": True}])
+        copied = cause("environment", quotes=[{"file": "logs/app.log", "quote": note, "supports": True}])
+        finding = self.run_agent(proposal(quoted), proposal(copied), proposal(), review(), hint={"note": note, "earlier": ["Unknown, probable: No log"]})
+        self.assertEqual((finding["causes"][0]["route"], finding["ai"]["rounds"]), ("product-defect", 3))
+        self.assertIn(note, self.model.requests[0])
+        self.assertIn("No log", self.model.requests[0])
+        self.assertIn("not evidence", self.model.instructions[0])
+        # The review stays independent of the owner's opinion.
+        self.assertNotIn(note, self.model.requests[-1])
+        self.assertNotIn(note, json.dumps(finding))
 
     def test_a_second_cause_with_an_invented_quote_is_dropped(self):
         finding = self.run_agent(proposal(cause(), cause("test-defect", quotes=[INVENTED])), review())

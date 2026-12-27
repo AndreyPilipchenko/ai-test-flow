@@ -26,12 +26,13 @@ Add `--second <folder>` with a run that separates the possible causes, for examp
 uv run --locked --project approvals python agents/root_cause/watch.py
 ```
 
-It checks once a minute for finished runs of **Checks** that were started by hand on `main`, and writes a message to `agent-runs/inbox/` for each failed one: an alert, the known findings, a finished analysis or a question. Up to three new failures start the agent at once, more only after an answer. It needs the agent bot's app with the rights **Actions: Read-only** and **Contents: Read and write**. One token only reads test runs, another only writes content of this repository.
+It checks once a minute for finished runs of **Checks** that were started by hand on `main`, and writes a message to `agent-runs/inbox/` for each failed one: an alert, the known findings, a finished analysis or a question. Up to three new failures start the agent at once, more only after an answer. It needs the agent bot's app with the rights **Actions: Read-only** and **Contents: Read and write**. One token only reads test runs, one only reads the requests of this repository, and one only writes its content.
 
 - Runs that ended before the first start are left alone. `--run <number>` handles one of them.
 - `agent-runs/watch.json` holds what was handled. After a stop during an analysis, the watcher asks before it spends money again.
 - **Investigate** in a request to close a bug works only while the watcher runs. It analyses only the tests that the request names, or names the finding that explains them already.
 - Drafts stay in `agent-runs/<time>/output/F-xxx/draft/`. **Continue** in Slack pushes exactly the shown draft to the public branch `bot/finding-f-xxx` and requests its bug or task, which still needs Approve. **Cancel** publishes nothing and deletes nothing.
+- **Request changes** in Slack makes a new version in a new folder, at most three times for a finding. **Change the text** rewrites only the title and text; **Analyse again** repeats the whole analysis with your note as a hint. Both use AI and draw additional cost. The earlier version stays, and your note is never published.
 
 ### See how it worked
 

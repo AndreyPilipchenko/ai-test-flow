@@ -17,8 +17,7 @@ MAX_MESSAGES = 10
 INVESTIGATE = "investigate-retest"
 RERUN = "rerun"
 CHANGE = "request-changes"
-# shortcut: empty, so nobody sees the button; T044 adds "analysis", "file-bug" and "create-task" when the watcher can act on the answers
-CHANGE_KINDS: set[str] = set()
+CHANGE_KINDS = {"analysis", "file-bug", "create-task"}
 MAX_NOTE = 2_000
 
 SECRETS = re.compile(

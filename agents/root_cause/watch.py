@@ -25,10 +25,12 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "agents")]
 from root_cause import readable, start, stats  # noqa: E402
 from root_cause.evidence import RUN_FILES, Refused, Run  # noqa: E402
-from root_cause.publish import Drafts, GitHub, NotAllowed, Unavailable  # noqa: E402
+from root_cause.publish import REPOSITORY, Drafts, GitHub, NotAllowed, Unavailable  # noqa: E402
 
 TESTS = "ai-test-flow-tests"
 WORKFLOW = "checks.yml"
+REQUESTS = ".github/workflows/publish.yml"
+APPROVAL_BOT = "ai-test-flow-approvals[bot]"
 SECONDS_BETWEEN_POLLS = 60
 MAX_BYTES = 100_000_000
 # Without a question first.
@@ -36,12 +38,22 @@ MOST_FAILURES = 3
 LOCK_PORT = 47653
 # Also how long a question for statistics waits.
 SECONDS_BETWEEN_SIGNS = 5
+# The answers of Request changes, with the names of their buttons.
+CHANGES = {"change-text": "Change the text", "analyse-again": "Analyse again"}
+MOST_CHANGES = 3
+MAX_NOTE = 2_000
 
 
 class TestRuns(GitHub):
     """The agent bot's app, with a token that can only read test runs."""
 
     rights = {"repositories": [TESTS], "permissions": {"actions": "read"}}
+
+
+class Requests(GitHub):
+    """The same app, with a token that can only read the requests of this repository and their answers."""
+
+    rights = {"repositories": [REPOSITORY], "permissions": {"actions": "read"}}
 
 
 @dataclass
@@ -168,12 +180,58 @@ def short(errors: list[str]) -> str:
     return text if len(text) <= 300 else f"{text[:300]} (cut)"
 
 
+def run_agent(evidence: Path, output: Path, arguments: list[str], **more) -> str:
+    """Runs the container. Returns why there is no result, for the case that it wrote none."""
+    try:
+        start.run_container(evidence, output, arguments, **more)
+    except subprocess.TimeoutExpired:
+        return "The time limit is reached"
+    except (subprocess.CalledProcessError, OSError) as error:
+        return f"The container did not start: {error}"
+    return "The container gave no result"
+
+
+def is_note(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip()) and len(value) <= MAX_NOTE
+
+
+def text_file(draft: Path) -> Path | None:
+    return next((path for name in ("bug.md", "task.md") if (path := draft / name).is_file()), None)
+
+
+def read_finding(draft: Path) -> dict:
+    return json.loads((draft / "finding.json").read_text(encoding="utf-8"))
+
+
+def differences(old: Path, new: Path) -> list[str]:
+    """What changed between two versions of a finding."""
+    before, after = read_finding(old), read_finding(new)
+    lines = []
+
+    def compare(what: str, first: str, second: str) -> None:
+        lines.append(f"- {what}: {f'was {first}, now {second}' if first != second else f'still {second}'}")
+
+    compare("Leading cause", readable.name(before["causes"][0]), readable.name(after["causes"][0]))
+    if before["causes"][0]["summary"] != after["causes"][0]["summary"]:
+        lines.append(f"- Its explanation was: {before['causes'][0]['summary']}")
+    compare("Other causes", *(", ".join(readable.name(cause) for cause in finding["causes"][1:]) or "none" for finding in (before, after)))
+    quotes = [{(quote["file"], quote["quote"]) for cause in finding["causes"] for quote in cause["evidence"]} for finding in (before, after)]
+    lines.append(f"- Quotes: {len(quotes[1])}, of these {len(quotes[1] - quotes[0])} new. {len(quotes[0] - quotes[1])} earlier ones are gone")
+    also, kept = ([item["case"] for item in finding.get("alsoCases", [])] for finding in (before, after))
+    if kept:
+        lines.append(f"- Other tests with this cause, taken over and not checked again: {', '.join(kept)}")
+    if lost := [case for case in also if case not in kept]:
+        lines.append(f"- The cause is another one, so these tests are no longer part of it: {', '.join(lost)}")
+    return lines
+
+
 class Watcher:
     """watch.json holds what was handled. Without the file, all runs that ended before now are left alone."""
 
-    def __init__(self, github, drafts):
+    def __init__(self, github, drafts, requests):
         self.github = github
         self.drafts = drafts
+        self.requests = requests
         self.runs_folder = start.ROOT / "agent-runs"
         self.file = self.runs_folder / "watch.json"
         self.state = json.loads(self.file.read_text(encoding="utf-8")) if self.file.is_file() else None
@@ -223,7 +281,7 @@ class Watcher:
     # Findings
 
     def findings(self) -> list[Finding]:
-        """On main, on the branches of drafts, and on this computer. The first one with a number counts."""
+        """On main, on this computer, and on the branches of drafts. The first one with a number counts, and here the newest version."""
         found: dict[str, Finding] = {}
 
         def add(content: str, outcomes: str | None) -> None:
@@ -236,16 +294,21 @@ class Watcher:
         root = start.ROOT
         fetch(root)
         drafts = "refs/remotes/origin/bot/finding-"
-        for ref in ["refs/remotes/origin/main", *git(root, "for-each-ref", "--format=%(refname)", f"{drafts}*").split()]:
+
+        def read(ref: str) -> None:
             own = ref.removeprefix(drafts).upper() if ref.startswith(drafts) else r"F-\d+"
             files = git(root, "ls-tree", "-r", "--name-only", ref, "--", "findings").splitlines()
             for path in files:
                 if re.fullmatch(rf"findings/{own}/finding\.json", path):
                     results = path.replace("finding.json", "evidence/outcomes.json")
                     add(git(root, "show", f"{ref}:{path}"), git(root, "show", f"{ref}:{results}") if results in files else None)
-        for path in [*sorted(root.glob("findings/F-*/finding.json")), *sorted(self.runs_folder.glob("*/output/F-*/draft/finding.json"))]:
+
+        read("refs/remotes/origin/main")
+        for path in [*sorted(root.glob("findings/F-*/finding.json")), *sorted(self.runs_folder.glob("*/output/F-*/draft/finding.json"), reverse=True)]:
             results = path.parent / "evidence" / "outcomes.json"
             add(path.read_text(encoding="utf-8"), results.read_text(encoding="utf-8") if results.is_file() else None)
+        for branch in git(root, "for-each-ref", "--format=%(refname)", f"{drafts}*").split():
+            read(branch)
         return list(found.values())
 
     def next_number(self, findings: list[Finding]) -> int:
@@ -276,14 +339,14 @@ class Watcher:
         """An agreement is stored first, so that an outage cannot lose it."""
         for id, analysis in list(self.state.get("analyses", {}).items()):
             answer = self.answer_to(id)
-            if answer.get("answer") in ("continue", "keep-private") and answer.get("fingerprint") == analysis["fingerprint"]:
+            if answer.get("fingerprint") != analysis["fingerprint"]:
+                continue
+            if answer.get("answer") in CHANGES and is_note(answer.get("note")):
+                self.change(id, answer, analysis)
+            elif answer.get("answer") in ("continue", "keep-private"):
                 done = self.act(answer["answer"], analysis)
                 # Afterwards, so that a stop in between only repeats the work, which changes nothing twice.
-                output = self.runs_folder / analysis["output"]
-                if output.is_dir():
-                    with (output / "run.jsonl").open("a", encoding="utf-8") as record:
-                        record.write(json.dumps({"at": str(answer.get("time")), "step": "answer", "round": 0, "result": answer["answer"],
-                                                 "finding": analysis["finding"], "message": id, "done": done}) + "\n")  # fmt: skip
+                self.record_answer(id, answer, analysis, done)
                 del self.state["analyses"][id]
                 self.save()
         for id, run in list(self.state["questions"].items()):
@@ -292,6 +355,127 @@ class Watcher:
                 del self.state["questions"][id]
                 self.state.setdefault("agreed", {})[str(run)] = {"message": id, "time": str(answer.get("time"))}
                 self.mark(run, "agreed")
+
+    def record_answer(self, id: str, answer: dict, analysis: dict, done: bool, **more) -> None:
+        output = self.runs_folder / analysis["output"]
+        if output.is_dir():
+            with (output / "run.jsonl").open("a", encoding="utf-8") as record:
+                record.write(json.dumps({"at": str(answer.get("time")), "step": "answer", "round": 0, "result": answer["answer"],
+                                         "finding": analysis["finding"], "message": id, "done": done, **more}) + "\n")  # fmt: skip
+
+    def take_changes(self) -> None:
+        """Changes to a request on GitHub. Only after GitHub shows that exactly this request was rejected (FR-038)."""
+        for path in sorted((self.runs_folder / "inbox").glob("change-*.answer.json")):
+            id = path.name.removesuffix(".answer.json")
+            answer = self.answer_to(id)
+            finding, number = str(answer.get("finding")), answer.get("run")
+            good = (answer.get("answer") in CHANGES and is_note(answer.get("note")) and re.fullmatch(r"F-\d+", finding, re.ASCII)
+                    and type(number) is int and re.fullmatch(r"[0-9a-f]{64}", str(answer.get("fingerprint"))))  # fmt: skip
+            if not good or id in self.state.setdefault("changes", {}):
+                continue
+            run = json.loads(self.requests.actions(REPOSITORY, f"runs/{number}"))
+            rejected = (run["path"] == REQUESTS and finding in run["display_title"].split() and any(
+                review["state"] == "rejected" and review["user"]["login"] == APPROVAL_BOT and answer["fingerprint"] in review["comment"].split()
+                for review in json.loads(self.requests.actions(REPOSITORY, f"runs/{number}/approvals"))))  # fmt: skip
+            if not rejected and run["status"] != "completed":
+                continue
+            analysis = self.state.get("published", {}).get(finding)
+            if rejected and analysis:
+                self.change(id, answer, analysis)
+                continue
+            reason = "This watcher did not publish its draft, so it has nothing to change" if rejected else "GitHub does not show that its request was rejected"
+            self.state["changes"][id] = ""
+            self.save()
+            self.send("notice", analysis["run"] if analysis else 0, f"No new version of {finding} was made. {reason}.", finding=finding)
+
+    def change(self, id: str, answer: dict, analysis: dict) -> None:
+        """Makes a new version, or offers the present one again and says why."""
+        finding, changes = analysis["finding"], self.state.setdefault("changes", {})
+        used = 1 + list(changes.values()).count(finding)
+        # Stored first: a restart must not spend money again without the owner.
+        changes[id] = finding
+        self.state.get("analyses", {}).pop(id, None)
+        self.state["changing"] = analysis
+        self.save()
+        reason = ""
+        try:
+            if used > MOST_CHANGES:
+                raise Refused("A finding gets at most three new versions")
+            draft, changed = self.new_version(answer, analysis)
+        except Exception as error:
+            reason = str(error) if isinstance(error, Refused) else f"The watcher failed: {type(error).__name__}"
+        self.record_answer(id, answer, analysis, not reason, note=answer["note"])
+        if reason:
+            self.keep_earlier(analysis, reason)
+        else:
+            first = "\n\n".join([f"New version, request {used} of at most {MOST_CHANGES}. You asked: {CHANGES[answer['answer']]}\nYour note: {answer['note']}", changed])
+            self.offer(analysis["run"], draft, analysis["head"], analysis["overview"], first, [*analysis.get("earlier", []), analysis["output"]])
+        del self.state["changing"]
+        self.save()
+
+    def keep_earlier(self, analysis: dict, reason: str) -> None:
+        try:
+            self.offer_again(analysis, f"No new version was made. {reason}. This is still the earlier version, and you can press Continue for it.")
+        except Exception as error:
+            why = str(error) if isinstance(error, Refused) else f"The draft cannot be read: {type(error).__name__}"
+            self.send("notice", analysis["run"], f"No new version of {analysis['finding']} was made. {reason}. {why}.", finding=analysis["finding"])
+
+    def new_version(self, answer: dict, analysis: dict) -> tuple[Path, str]:
+        """The new draft and what changed. The earlier draft stays as it is."""
+        finding, old, again = analysis["finding"], self.place(analysis), answer["answer"] == "analyse-again"
+        if not (old / "finding.json").is_file() or fingerprint(old) != analysis["fingerprint"]:
+            raise Refused("The draft was changed or is gone")
+        before, text = read_finding(old), text_file(old)
+        if not again and not text:
+            raise Refused("This finding has no text of a bug or task, so it can only be analysed again")
+        folder = start.new_folder()
+        evidence, output = folder / "evidence", folder / "output"
+        try:
+            if again:
+                shutil.copytree(old / "evidence", evidence)
+            else:
+                evidence.mkdir()
+                for path in (old / "finding.json", text):
+                    shutil.copyfile(path, evidence / path.name)
+            earlier = [f"{readable.name(cause)}: {cause['summary']}" for cause in before["causes"]] if again else []
+            write_whole(evidence / "hint.json", {"note": answer["note"], "earlier": earlier})
+            start.check_secrets(evidence)
+        except BaseException:
+            # It may hold a secret.
+            shutil.rmtree(folder)
+            raise
+        (output / finding).mkdir(parents=True)
+        arguments = ["--finding", finding, *(["--case", before["case"]] if again else []), "--output", f"/output/{finding}"]
+        reason = run_agent(evidence, output, arguments, module="root_cause.graph" if again else "root_cause.rewrite")
+        made = output / finding / "draft"
+        try:
+            if not made.is_dir():
+                raise Refused(str(stats.read(output / finding / "result.json").get("reason") or reason))
+            if again:
+                shutil.copytree(old / "evidence", made / "evidence")
+                content = read_finding(made)
+                if content["causes"][0]["route"] == before["causes"][0]["route"]:
+                    write_whole(made / "finding.json", {**content, "alsoCases": before.get("alsoCases", [])})
+            else:
+                # Only the text comes from the agent, so causes, quotes and confidence cannot change (FR-039).
+                shutil.copytree(old, made, ignore=shutil.ignore_patterns(text.name), dirs_exist_ok=True)
+            readable.write(made)
+            if not start.check_finding(made):
+                # Under another name it explains no later failure.
+                made.rename(made.with_name("refused"))
+                raise Refused("The new version did not pass the finding check")
+            result = "analysed" if again else "new text"
+        except Refused as error:
+            result, reason = "not analysed", str(error)
+        now = datetime.now(UTC).isoformat(timespec="seconds")
+        with (output / "run.jsonl").open("a", encoding="utf-8") as record:
+            for line in ({"step": "test", "result": result, "case": before["case"], "finding": finding}, {"step": "end", "result": "incomplete" if result == "not analysed" else "finished"}):
+                record.write(json.dumps({"at": now, "round": 0, **line}) + "\n")
+        if result == "not analysed":
+            raise Refused(reason.rstrip("."))
+        if again:
+            return made, "\n".join(["What changed:", *differences(old, made)])
+        return made, f"What changed: only the text below. Causes, quotes and confidence are the same.\n\n{(made / text.name).read_text(encoding='utf-8').strip()}"
 
     def take_retests(self) -> None:
         """Investigate in a request to close a bug. The file only names a run; whether it may be analysed is checked here."""
@@ -315,19 +499,34 @@ class Watcher:
             self.mark(number, "agreed")
             self.handle(run)
 
-    def offer(self, run: int, draft: Path, head: str, overview: str, first: str = "") -> None:
+    def place(self, analysis: dict) -> Path:
+        return self.runs_folder / analysis["output"] / analysis["finding"] / "draft"
+
+    def offer_again(self, analysis: dict, first: str) -> None:
+        """Shows the draft as it is now, after the checks if someone changed it."""
+        draft = self.place(analysis)
+        if not (draft / "finding.json").is_file():
+            raise Refused("The draft is gone")
+        if fingerprint(draft) != analysis["fingerprint"]:
+            readable.write(draft)
+            if not start.check_finding(draft):
+                raise Refused(f"The draft was changed and does not pass the finding check. It is in agent-runs/{draft.relative_to(self.runs_folder).as_posix()}")
+            start.check_secrets(draft)
+        self.offer(analysis["run"], draft, analysis["head"], analysis["overview"], first, analysis.get("earlier", []))
+
+    def offer(self, run: int, draft: Path, head: str, overview: str, first: str = "", earlier: list[str] | None = None) -> None:
         """Shows a finished analysis and remembers exactly which draft was shown."""
         finding, checksum = draft.parent.name, fingerprint(draft)
         text = "\n\n".join([*([first] if first else []), self.describe(draft, head), overview])
         id = self.send("analysis", run, text, finding=finding, fingerprint=checksum)
         self.state.setdefault("analyses", {})[id] = {"run": run, "finding": finding, "fingerprint": checksum, "head": head, "overview": overview,
-                                                     "output": draft.parent.parent.relative_to(self.runs_folder).as_posix()}  # fmt: skip
+                                                     "output": draft.parent.parent.relative_to(self.runs_folder).as_posix(), "earlier": earlier or []}  # fmt: skip
         self.save()
 
     def act(self, answer: str, analysis: dict) -> bool:
         """Does what the owner chose, and says what happened. False if the draft stays where it is against their wish."""
         run, finding = analysis["run"], analysis["finding"]
-        draft = self.runs_folder / analysis["output"] / finding / "draft"
+        draft = self.place(analysis)
         place = f"agent-runs/{draft.relative_to(self.runs_folder).as_posix()}"
         if answer == "keep-private":
             self.send("notice", run, f"{finding} was not published, and nothing was deleted. The draft is in {place}", finding=finding)
@@ -336,11 +535,7 @@ class Watcher:
             if not (draft / "finding.json").is_file():
                 raise Refused("The draft is gone")
             if fingerprint(draft) != analysis["fingerprint"]:
-                readable.write(draft)
-                if not start.check_finding(draft):
-                    raise Refused(f"The draft was changed and does not pass the finding check. It is in {place}")
-                start.check_secrets(draft)
-                self.offer(run, draft, analysis["head"], analysis["overview"], "The draft was changed after the last message, so nothing was published. This is the draft now.")
+                self.offer_again(analysis, "The draft was changed after the last message, so nothing was published. This is the draft now.")
                 return False
             start.check_secrets(draft)
         except Exception as error:
@@ -350,11 +545,12 @@ class Watcher:
         routes = [cause["route"] for cause in json.loads((draft / "finding.json").read_text(encoding="utf-8"))["causes"]]
         action = "task" if routes[0] == "unknown" else "file" if "product-defect" in routes else None
         try:
-            self.drafts.publish(draft, finding, action)
+            self.drafts.publish(draft, finding, action, [self.runs_folder / output / finding / "draft" for output in analysis.get("earlier", [])])
         except Exception as error:
             reason = str(error) if isinstance(error, (NotAllowed, Unavailable)) else type(error).__name__
-            self.offer(run, draft, analysis["head"], analysis["overview"], f"Publishing failed: {reason}. The draft is still on your computer, and you can press Continue again.")
+            self.offer_again(analysis, f"Publishing failed: {reason}. The draft is still on your computer, and you can press Continue again.")
             return False
+        self.state.setdefault("published", {})[finding] = analysis
         follows = {"task": "A request to create its task follows.", "file": "A request to file its bug follows.", None: "Nothing more is requested for this cause."}
         self.send("notice", run, f"{finding} is published on the branch bot/finding-{finding.lower()}. {follows[action]}", finding=finding)
         return True
@@ -369,12 +565,17 @@ class Watcher:
                 if state == "working":
                     self.ask(int(number), "The watcher was stopped during the analysis. Its result may be incomplete.")
                     self.mark(int(number), "handled")
+            if analysis := self.state.get("changing"):
+                self.keep_earlier(analysis, "The watcher was stopped while it made one")
+                del self.state["changing"]
+                self.save()
             self.take_answers()
             agreed = [self.get(f"runs/{number}") for number, state in self.state["runs"].items() if state == "agreed"]
             for run in [*agreed, *(run for run in self.finished() if str(run["id"]) not in self.state["runs"])]:
                 self.handle(run)
             # Last, so that a run that GitHub no longer has cannot stop the others.
             self.take_retests()
+            self.take_changes()
         except (Unavailable, NotAllowed) as error:
             print(f"{error}. Trying again later", file=sys.stderr, flush=True)
 
@@ -469,14 +670,8 @@ class Watcher:
         if agreement:
             with (output / "run.jsonl").open("a", encoding="utf-8") as record:
                 record.write(json.dumps({"at": agreement["time"], "step": "answer", "round": 0, "result": "investigate", "message": agreement["message"]}) + "\n")
-        reason = "The container gave no result"
-        try:
-            arguments = ["--cases", *new, "--finding", f"F-{self.next_number(findings):03}"]
-            start.run_container(evidence, output, arguments, module="root_cause.group", seconds=start.CONTAINER_SECONDS * len(new))
-        except subprocess.TimeoutExpired:
-            reason = "The time limit is reached"
-        except (subprocess.CalledProcessError, OSError) as error:
-            reason = f"The container did not start: {error}"
+        arguments = ["--cases", *new, "--finding", f"F-{self.next_number(findings):03}"]
+        reason = run_agent(evidence, output, arguments, module="root_cause.group", seconds=start.CONTAINER_SECONDS * len(new))
         done = json.loads((output / "result.json").read_text(encoding="utf-8")) if (output / "result.json").is_file() else {}
         tests = {**{case: {"result": "not analysed", "reason": done.get("reason") or reason} for case in new}, **done.get("tests", {})}
 
@@ -538,7 +733,7 @@ def main(arguments: list[str]) -> int:
         print("Refused: a watcher is running already")
         return 2
     try:
-        watcher = Watcher(TestRuns(*keys()), Drafts(*keys()))
+        watcher = Watcher(TestRuns(*keys()), Drafts(*keys()), Requests(*keys()))
         if options.run:
             watcher.handle_named(options.run)
             return 0

@@ -48,13 +48,13 @@ class Messages(unittest.TestCase):
                      f"Started by {OWNER}", "actions/runs/77"):
             self.assertIn(text, everything)
         self.assertIn(PREVIEW["text"], plain(parts))
-        self.assertEqual(buttons(parts), [["Approve", "Reject"]])
+        self.assertEqual(buttons(parts), [["Approve", "Reject", "Request changes"]])
 
     def test_only_approve_asks_once_more(self):
         for kind, action in messages.TITLES.items():
             with self.subTest(kind):
-                approve, reject = build(kind=kind)[-1][-2]["elements"]
-                self.assertNotIn("confirm", reject)
+                approve, *others = build(kind=kind)[-1][-2]["elements"]
+                self.assertFalse([button for button in others if "confirm" in button])
                 question = approve["confirm"]
                 self.assertEqual(question["title"]["text"], f"{action}?")
                 self.assertIn("F-001", question["text"]["text"])
@@ -76,7 +76,7 @@ class Messages(unittest.TestCase):
                 parts = build(text=text)
                 self.assertGreater(len(parts), 1)
                 self.assertIn(text, plain(parts))
-                self.assertEqual([names for names in buttons(parts) if names], [["Approve", "Reject"]])
+                self.assertEqual([names for names in buttons(parts) if names], [["Approve", "Reject", "Request changes"]])
                 self.assertTrue(buttons(parts)[-1])
                 for part in parts:
                     self.assertLessEqual(len(part), 50)
@@ -94,7 +94,7 @@ class Messages(unittest.TestCase):
             with self.subTest(changes):
                 parts = build(**changes)
                 self.assertIn(attack, plain(parts))
-                self.assertEqual(buttons(parts), [["Approve", "Reject"]])
+                self.assertEqual(buttons(parts), [["Approve", "Reject", "Request changes"]])
                 for item in walk(parts):
                     self.assertIn(item.get("type"), {None, "header", "rich_text", "rich_text_section", "rich_text_list", "rich_text_quote",
                                                      "rich_text_preformatted", "text", "link", "container", "divider", "context", "actions",

@@ -8,7 +8,7 @@ import unittest.mock
 import zipfile
 from pathlib import Path
 
-from root_cause import group, start, watch  # this makes the files of the bot importable
+from root_cause import graph, group, rewrite, start, watch  # this makes the files of the bot importable
 from inbox import Inbox  # isort: skip
 from root_cause.model import Cancelled
 from root_cause.tests.samples import DOWN, ERROR, write_json, write_run
@@ -24,10 +24,28 @@ class FakeDrafts:
     def __init__(self):
         self.published, self.error = [], None
 
-    def publish(self, draft, finding, action):
+    def publish(self, draft, finding, action, earlier=()):
         if self.error:
             raise self.error
         self.published.append((finding, action))
+        self.earlier = list(earlier)
+
+
+class FakeRequests:
+    """GitHub's answers about the requests for a bug or task."""
+
+    def __init__(self):
+        self.runs = {}
+
+    def add(self, number, fingerprint, state="rejected", finding="F-001", login="ai-test-flow-approvals[bot]", status="completed", path=".github/workflows/publish.yml"):
+        run = {"status": status, "path": path, "display_title": f"Publish bug: file {finding}"}
+        comment = f"{str(state).capitalize()} in Slack by owner. Fingerprint: {fingerprint}"
+        self.runs[number] = run, [{"state": state, "comment": comment, "user": {"login": login}, "environments": [{"name": "azure-devops"}]}] if state else []
+
+    def actions(self, repository, path):
+        assert repository == "ai-test-flow"
+        _, number, *rest = path.split("/")
+        return json.dumps(self.runs[int(number)][1 if rest == ["approvals"] else 0]).encode()
 
 
 class FakeGitHub:
@@ -69,7 +87,7 @@ class WatchTest(Folders):
         self.git("init", "-q", "-b", "main")
         (self.root / ".gitignore").write_text("/agent-runs/\n/ai-test-flow-tests/\n.env\n")
         self.push("main")
-        self.github, self.drafts = FakeGitHub(), FakeDrafts()
+        self.github, self.drafts, self.requests = FakeGitHub(), FakeDrafts(), FakeRequests()
         self.answers, self.started = [], []
         self.replace(start, "run_container", self.container)
         self.replace(watch, "fetch", lambda folder: None)
@@ -80,7 +98,7 @@ class WatchTest(Folders):
         (self.root / "agent-runs" / "inbox").mkdir()
 
     def new_watcher(self):
-        return watch.Watcher(self.github, self.drafts)
+        return watch.Watcher(self.github, self.drafts, self.requests)
 
     def git(self, *arguments):
         identity = ["-c", "user.name=test", "-c", "user.email=test@example.test", "-c", "commit.gpgsign=false"]
@@ -93,8 +111,14 @@ class WatchTest(Folders):
 
     def container(self, evidence, output, arguments, module="", seconds=0):
         self.started.append(arguments)
-        self.assertEqual(module, "root_cause.group")
         shared = self.answers
+        if module != "root_cause.group":
+            model = FakeModel()
+            model.answers = shared
+            part = {"root_cause.graph": graph, "root_cause.rewrite": rewrite}[module]
+            part.main([*arguments, "--evidence", str(evidence), "--output", str(output / "F-001")], model)
+            self.model = model
+            return
 
         def make(budget, limit):
             model = FakeModel()
@@ -531,6 +555,162 @@ class WatchTest(Folders):
         self.drafts.error = None
         self.new_watcher().poll()
         self.assertEqual(self.drafts.published, [("F-001", "file")])
+
+    # Request changes (FR-038 to FR-041 of spec 004)
+
+    def change(self, message, name="analyse-again", note="Look at the mail server", **changes):
+        return self.go_on(message, name, finding="F-001", note=note, **changes)
+
+    def drafts_of(self, finding="F-001"):
+        return [self.draft, *(path for path in (self.root / "agent-runs").glob(f"*/output/{finding}/draft") if path != self.draft)]
+
+    def new_text(self, old, new):
+        title, _, text = (self.draft / "bug.md").read_text(encoding="utf-8").partition("\n\n")
+        assert old in text
+        return {"title": title.removeprefix("# "), "text": text.replace(old, new)}
+
+    def test_analyse_again_gives_a_checked_new_version(self):
+        message = self.analysis()
+        before = watch.fingerprint(self.draft)
+        self.answers = [proposal(cause("environment", "The mail server was slow")), review()]
+        again, = self.change(message)
+        self.assertEqual((again["kind"], again["finding"], again["run"]), ("analysis", "F-001", RUN))
+        for text in ("Look at the mail server", "Analyse again", "Product defect, probable", "Environment, probable", "The mail server was slow"):
+            self.assertIn(text, again["text"])
+        self.assertIn("Look at the mail server", self.model.requests[0])
+        old, new = self.drafts_of()
+        self.assertEqual((watch.fingerprint(old), watch.fingerprint(new)), (before, again["fingerprint"]))
+        # FR-041: the note stays in the record and out of the draft.
+        self.assertFalse([path for path in new.rglob("*") if path.is_file() and b"Look at the mail" in path.read_bytes()])
+        self.assertIn("Look at the mail", (old.parent.parent / "run.jsonl").read_text(encoding="utf-8"))
+        # It needs Continue again, and publishing knows the earlier version.
+        self.assertEqual(self.drafts.published, [])
+        self.go_on(again)
+        self.assertEqual((self.drafts.published, self.drafts.earlier), ([("F-001", None)], [old]))
+        # Both were made in the same second here, so only one of them can be asked for.
+        shutil.rmtree(old.parents[2])
+        self.assertIn("F-001 (TC-001)", watch.stats.report(self.root / "agent-runs", "F-001"))
+
+    def test_change_the_text_changes_nothing_else(self):
+        message = self.analysis()
+        self.answers = [self.new_text("Cause (probable)", "Cause (confirmed)"), self.new_text("Send the transcript", "Send the transcript of a solved conversation")]
+        again, = self.change(message, "change-text", "Say which conversation")
+        old, new = self.drafts_of()
+        different = [path.relative_to(new).as_posix() for path in new.rglob("*") if path.is_file() and path.read_bytes() != (old / path.relative_to(new)).read_bytes()]
+        self.assertEqual(different, ["bug.md"])
+        self.assertEqual(self.answers, [])
+        for text in ("Say which conversation", "of a solved conversation", "Causes, quotes and confidence are the same"):
+            self.assertIn(text, again["text"])
+        shutil.rmtree(old.parents[2])
+        self.assertIn("New text only", watch.stats.report(self.root / "agent-runs", "F-001"))
+
+    def test_without_a_new_version_the_earlier_one_is_offered_again(self):
+        message = self.analysis()
+        for number, (name, answers) in enumerate((("analyse-again", [Cancelled("The cost limit is reached")]), ("change-text", [self.new_text("(probable)", "(confirmed)")] * 3))):
+            with self.subTest(name):
+                self.answers = answers
+                again, = self.change(message, name)
+                self.assertEqual((again["kind"], again["fingerprint"]), ("analysis", message["fingerprint"]))
+                self.assertIn(("cost limit", "3 rounds")[number], again["text"].splitlines()[0])
+                message = again
+        self.go_on(message)
+        self.assertEqual(self.drafts.published, [("F-001", "file")])
+
+    def test_a_finding_without_a_text_can_only_be_analysed_again(self):
+        again, = self.change(self.analysis(proposal(cause("environment")), review()), "change-text")
+        self.assertIn("no text of a bug or task", again["text"].splitlines()[0])
+        self.assertEqual((len(self.started), again["kind"]), (1, "analysis"))
+
+    def test_a_fourth_version_is_never_made(self):
+        message = self.analysis()
+        for _ in range(3):
+            self.answers = [proposal(), review()]
+            message, = self.change(message)
+        again, = self.change(message)
+        self.assertIn("three", again["text"].splitlines()[0])
+        self.assertEqual((len(self.started), again["fingerprint"]), (4, message["fingerprint"]))
+
+    def test_a_stop_during_a_new_version_never_starts_it_again(self):
+        message = self.analysis()
+        self.answers = [KeyboardInterrupt()]
+        with self.assertRaises(KeyboardInterrupt):
+            self.change(message)
+        self.watcher = self.new_watcher()
+        self.watcher.poll()
+        again, = self.messages()
+        self.assertIn("stopped", again["text"].splitlines()[0])
+        self.assertEqual((again["fingerprint"], len(self.started)), (message["fingerprint"], 2))
+        self.watcher.poll()
+        self.assertEqual(self.messages(), [])
+
+    def test_other_tests_with_the_same_cause_stay_only_with_that_cause(self):
+        for route, kept in (("product-defect", ["TC-002"]), ("environment", [])):
+            with self.subTest(route):
+                shutil.rmtree(self.root / "agent-runs")
+                shutil.rmtree(self.root / "downloads", ignore_errors=True)
+                self.watcher = self.new_watcher()
+                self.github.runs.pop(RUN, None)
+                self.watcher.poll()
+                self.answers = [{"groups": [["TC-001", "TC-002"]]}, proposal(), review(), {"finding": "F-001", "quote": "Error: wrong sender", "reason": "Same"}]
+                message, = self.fail(cases=("TC-001", "TC-002"))
+                self.draft, = (self.root / "agent-runs").glob("*/output/F-001/draft")
+                self.answers = [proposal(cause(route)), review()]
+                again, = self.change(message)
+                new = json.loads((self.drafts_of()[-1] / "finding.json").read_text(encoding="utf-8"))
+                self.assertEqual([also["case"] for also in new["alsoCases"]], kept)
+                self.assertIn("not checked again: TC-002" if kept else "no longer part of it: TC-002", again["text"])
+
+    def request_changes(self, number=900, id="change-0123456789ab", fingerprint="e" * 64, **changes):
+        content = {"id": id, "answer": "analyse-again", "finding": "F-001", "note": "Look again", "fingerprint": fingerprint, "run": number, "time": "2026-01-01T12:00:00Z", **changes}
+        write_json(self.root / "agent-runs" / "inbox" / f"{id}.answer.json", content)
+        self.watcher.poll()
+        return self.messages()
+
+    def test_a_rejected_request_leads_to_a_new_version_once(self):
+        self.go_on(self.analysis())
+        self.requests.add(900, "e" * 64)
+        self.answers = [proposal(), review()]
+        again, = self.request_changes()
+        self.assertEqual((again["kind"], again["finding"]), ("analysis", "F-001"))
+        self.watcher.poll()
+        self.new_watcher().poll()
+        self.assertEqual((self.messages(), len(self.started)), ([], 2))
+        self.go_on(again)
+        self.assertEqual((self.drafts.published, self.drafts.earlier), ([("F-001", "file")] * 2, [self.draft]))
+
+    def test_a_request_that_was_not_rejected_changes_nothing(self):
+        self.go_on(self.analysis())
+        cases = ({"state": "approved"}, {"state": None}, {"fingerprint": "d" * 64}, {"login": "someone"}, {"finding": "F-002"}, {"path": ".github/workflows/x.yml"})
+        for number, change in enumerate(cases, 901):
+            with self.subTest(change):
+                self.requests.add(number, **{"fingerprint": "e" * 64, **change})
+                notice, = self.request_changes(number, f"change-{number:012}")
+                self.assertEqual(notice["kind"], "notice")
+                self.assertIn("No new version", notice["text"])
+        self.assertEqual(len(self.started), 1)
+
+    def test_a_rejection_that_github_does_not_show_yet_is_read_again(self):
+        self.go_on(self.analysis())
+        self.requests.add(900, "e" * 64, state=None, status="in_progress")
+        self.assertEqual(self.request_changes(), [])
+        self.requests.add(900, "e" * 64)
+        self.answers = [proposal(), review()]
+        self.watcher.poll()
+        self.assertEqual([message["kind"] for message in self.messages()], ["analysis"])
+
+    def test_a_request_of_an_unknown_draft_says_so(self):
+        self.requests.add(900, "e" * 64, finding="F-009")
+        notice, = self.request_changes(finding="F-009")
+        self.assertEqual((notice["kind"], notice["run"], self.started), ("notice", 0, []))
+        self.assertIn("F-009", notice["text"])
+
+    def test_a_broken_change_is_ignored(self):
+        self.go_on(self.analysis())
+        self.requests.add(900, "e" * 64)
+        for change in ({"note": ""}, {"note": "x" * 2001}, {"note": None}, {"finding": "../x"}, {"answer": "continue"}, {"run": "900"}, {"fingerprint": None}):
+            with self.subTest(change):
+                self.assertEqual(self.request_changes(**change), [])
+        self.assertEqual(len(self.started), 1)
 
     # Which runs
 

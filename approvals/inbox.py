@@ -69,8 +69,8 @@ class Inbox:
             all(isinstance(value, str) for value in (content["id"], content["kind"], content["text"], finding, fingerprint))
             and re.fullmatch(r"[A-Za-z0-9-]{1,100}", content["id"]) and path.name == f"{content['id']}.json"
             and content["kind"] in BUTTONS and type(content["run"]) is int
-            # Statistics belong to no single run.
-            and (content["run"] == 0 if content["kind"] == "stats" else content["run"] > 0) and content["text"].strip()
+            # Statistics belong to no single run, and a notice may be about a draft whose run is not known.
+            and (content["run"] == 0 if content["kind"] == "stats" else content["run"] >= (0 if content["kind"] == "notice" else 1)) and content["text"].strip()
             and re.fullmatch(r"F-\d+" if content["kind"] == "analysis" else r"(F-\d+)?", finding, re.ASCII)
             and re.fullmatch(r"[0-9a-f]{64}" if content["kind"] == "analysis" else "", fingerprint)
         )
@@ -120,10 +120,10 @@ class Inbox:
         answers = [json.loads(path.read_text(encoding="utf-8")) for path in self.folder.glob("*.answer.json")]
         return sum(answer["answer"] in CHANGES and answer["finding"] == finding for answer in answers)
 
-    def change(self, name: str, finding: str, fingerprint: str, note: str) -> None:
+    def change(self, name: str, finding: str, run: int, fingerprint: str, note: str) -> None:
         """Passes on a note for a request on GitHub, which must be rejected already."""
         id = f"change-{uuid4().hex[:12]}"
-        self.store(self.folder / f"{id}.answer.json", {"id": id, "answer": name, "finding": finding, "note": note, "fingerprint": fingerprint,
+        self.store(self.folder / f"{id}.answer.json", {"id": id, "answer": name, "finding": finding, "run": run, "note": note, "fingerprint": fingerprint,
                                                        "time": datetime.now(UTC).isoformat(timespec="seconds")})  # fmt: skip
 
     def watched(self) -> bool:

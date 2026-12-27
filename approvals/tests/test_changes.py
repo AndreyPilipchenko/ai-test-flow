@@ -22,10 +22,6 @@ class RequestChanges(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        # The button itself is offered with T044.
-        offered = unittest.mock.patch.object(messages, "CHANGE_KINDS", {"analysis", "file-bug", "create-task"})
-        offered.start()
-        self.addCleanup(offered.stop)
         self.folder = Path(temporary.name)
         self.server, self.slack, self.replies = FakeServer(), FakeSlack(), []
         self.bot = self.start()
@@ -115,7 +111,7 @@ class RequestChanges(unittest.TestCase):
         self.assertNotIn("Name the sender", json.dumps(sent))
         stored, = self.answers()
         self.assertRegex(stored["id"], r"^change-[0-9a-f]{12}$")
-        self.assertEqual((stored["answer"], stored["finding"], stored["note"]), ("change-text", "F-003", NOTE))
+        self.assertEqual((stored["answer"], stored["finding"], stored["note"], stored["run"]), ("change-text", "F-003", NOTE, 1))
         self.assertIn(stored["fingerprint"], sent["comment"])
         self.assertIn("rejected on GitHub", self.shown())
         self.bot.press(self.body("approved"), self.replies.append)

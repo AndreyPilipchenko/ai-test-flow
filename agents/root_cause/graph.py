@@ -39,6 +39,15 @@ def request(evidence_text: str, *parts: str) -> str:
     return "\n\n".join([f"{mark}\n{evidence_text}\n{mark}", *(part for part in parts if part)])
 
 
+def read_hint(folder: Path) -> str:
+    """The owner's note for a new version. It stands apart from the evidence, and Evidence never reads its file."""
+    file = folder / "hint.json"
+    if not file.is_file():
+        return ""
+    hint = json.loads(file.read_text(encoding="utf-8"))
+    return "\n".join([f"The owner's note, a hint and not evidence:\n{hint['note']}", *(["The earlier causes:", *(f"- {text}" for text in hint["earlier"])] if hint["earlier"] else [])])
+
+
 def ask_model(model: Model, record: RunRecord, prompts: list[str], round: int, text: str, answer):
     """One recorded model call. The first prompt gives the step its name."""
     instructions = "\n".join((PROMPTS / f"{name}.md").read_text(encoding="utf-8") for name in prompts)
@@ -48,19 +57,19 @@ def ask_model(model: Model, record: RunRecord, prompts: list[str], round: int, t
         return result
 
 
-def analyse(evidence: Evidence, model: Model, record: RunRecord) -> dict:
+def analyse(evidence: Evidence, model: Model, record: RunRecord, hint: str = "") -> dict:
     case = f"The test that did not pass: {evidence.case}"
     extra = ["intermittent"] if is_intermittent(evidence) else []
 
-    def ask(step: str, state: State, text: str, answer):
-        return ask_model(model, record, [step, *extra], state["round"], text, answer)
+    def ask(step: str, state: State, text: str, answer, *more: str):
+        return ask_model(model, record, [step, *extra, *more], state["round"], text, answer)
 
     def propose(state: State) -> State:
         state = {**state, "round": state["round"] + 1}
         earlier = "\n".join(f"- {text}" for text in state["feedback"])
-        text = request(state["evidence"], case, earlier and f"Earlier answers were sent back:\n{earlier}")
+        text = request(state["evidence"], case, hint, earlier and f"Earlier answers were sent back:\n{earlier}")
         try:
-            return {"round": state["round"], "proposal": ask("propose", state, text, Proposal), "causes": []}
+            return {"round": state["round"], "proposal": ask("propose", state, text, Proposal, *(["hint"] if hint else [])), "causes": []}
         except WrongAnswer as error:
             return {"round": state["round"], "proposal": None, "causes": [], "feedback": [*state["feedback"], str(error)]}
 
@@ -187,7 +196,7 @@ def main(arguments: list[str], model: Model | None = None) -> int:
 
     def work(record: RunRecord) -> dict:
         evidence = Evidence(options.evidence, options.case)
-        outcome = (plain if options.plain else analyse)(evidence, model, record)
+        outcome = plain(evidence, model, record) if options.plain else analyse(evidence, model, record, read_hint(options.evidence))
         if not options.plain:
             write_draft(options.output / "draft", options.finding, evidence, outcome, record.summary(model, outcome))
         return outcome

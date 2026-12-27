@@ -300,7 +300,7 @@ class Bot:
         # Rejected first, so that the old text can no longer be approved (FR-038).
         if self.take((repository, int(run)), messages.CHANGE, fingerprint, message, reasons.append):
             try:
-                self.inbox.change(name, finding, fingerprint, note)
+                self.inbox.change(name, finding, int(run), fingerprint, note)
                 self.close(message, texts.REJECTED_FOR_CHANGES.format(stored=stored))
                 return
             except OSError as error:
