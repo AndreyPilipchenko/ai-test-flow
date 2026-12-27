@@ -315,6 +315,51 @@ class LocalMessages(unittest.TestCase):
         self.investigate()
         self.assertEqual((self.answers(), self.slack.updates), ([], []))
 
+    # /stats
+
+    def ask_stats(self, text="", user=SLACK_OWNER, watched=True):
+        if watched:
+            (self.folder / "watcher.alive").touch()
+        self.bot.stats({"user_id": user, "text": text}, self.replies.append)
+
+    def test_stats_passes_the_question_to_the_watcher(self):
+        for text, finding in (("", ""), ("F-003", "F-003"), ("  f-003 ", "F-003")):
+            with self.subTest(text):
+                self.ask_stats(text)
+                path, = self.folder.glob("stats-*.answer.json")
+                question = json.loads(path.read_text(encoding="utf-8"))
+                self.assertEqual((f"{question['id']}.answer.json", question["answer"], question["finding"]), (path.name, "stats", finding))
+                path.unlink()
+        self.assertEqual((len(self.replies), self.slack.posts), (3, []))
+
+    def test_stats_only_for_the_owner_with_a_real_name_and_a_running_watcher(self):
+        self.ask_stats(user="U0OTHER")
+        self.ask_stats("F-3 <!channel>")
+        (self.folder / "watcher.alive").unlink()
+        self.ask_stats(watched=False)
+        self.assertEqual(self.answers(), [])
+        for text, reply in zip(("Only the owner", "/stats F-003", "not running"), self.replies, strict=True):
+            self.assertIn(text, reply)
+
+    def test_stats_that_cannot_be_asked_say_so(self):
+        with unittest.mock.patch.object(Path, "replace", side_effect=OSError("disk full")):
+            self.ask_stats()
+        self.assertIn("not stored", self.replies[0])
+
+    def test_the_statistics_are_visible_only_to_the_owner(self):
+        text = "Analysis of 2026-12-27 15:39 UTC\n\nTokens: 134,277 in, of these 66,739 from the cache, and 2,838 out"
+        posts = self.show("stats-0123456789ab", "stats", run=0, text=text)
+        self.assertEqual([post["only"] for post in posts], [SLACK_OWNER])
+        shown = json.dumps(posts)
+        self.assertIn("134,277", shown)
+        self.assertNotIn("actions/runs", shown)
+        self.assertEqual(self.buttons(), [])
+        # Every part of a long answer too, and nothing else is hidden like this.
+        posts = self.show("stats-0123456789ac", "stats", run=0, text="A line of the statistics\n" * 1000)
+        self.assertGreater(len(posts), 1)
+        self.assertEqual({post.get("only") for post in posts}, {SLACK_OWNER})
+        self.assertNotIn("only", self.show()[0])
+
 
 if __name__ == "__main__":
     unittest.main()

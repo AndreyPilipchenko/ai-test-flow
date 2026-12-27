@@ -16,6 +16,7 @@ docker compose --env-file .env -f approvals/compose.yaml down
 | **Anything else waits** | One warning without buttons, with the reason |
 | **The [watcher](../agents/README.md) wrote a message** | It arrives once, with the buttons of its kind. Investigate, Continue and Keep private are stored for the watcher and approve nothing |
 | **Investigate in a request to close a bug** | The watcher must be running. Approve and Reject stay, and the request still waits |
+| **You type `/stats` or `/stats F-003`** | The [statistics](../agents/README.md) of the last analysis or of one finding, visible only to you. The watcher must be running |
 | **The bot stops** | Nothing is approved. After a restart, it shows again what still waits. Old messages keep working, but only for the text they show |
 
 GitHub keeps every approval. The bot opens no port. It sees one folder of the computer, `agent-runs/inbox/`, and all its texts are in `texts.py`.

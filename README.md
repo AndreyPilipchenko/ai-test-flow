@@ -46,8 +46,9 @@ failed run → watcher → AI agent → message in Slack → draft published →
 - **The watcher** reads each failed run that the owner started. It names the findings that explain a failure already. Up to three new failures start the agent at once; for more, it asks first.
 - **The bot** shows messages and passes on the owner's answer. It uses no AI, cannot change files, and accepts only one Slack account.
 - **An approval** counts for exactly the text that was shown. GitHub keeps the decision, and the workflow checks the text again before it writes.
+- **`/stats`** shows how the agent worked: rounds, time, cost, tokens and why answers were sent back. `/stats F-002` shows one finding. Only the owner sees it.
 
-Both run on the owner's computer: [start the watcher](agents/README.md), [start the bot](approvals/README.md), [set up Slack and GitHub](docs/features/004-slack-approvals/quickstart.md).
+Both programs run on the owner's computer: [start the watcher](agents/README.md), [start the bot](approvals/README.md), [set up Slack and GitHub](docs/features/004-slack-approvals/quickstart.md).
 
 #### Start a request by hand
 
@@ -117,8 +118,10 @@ GitHub deletes the evidence files of a run after 90 days. The finding keeps its 
 | **M0** | Trials of the risky parts |
 | **M1** | One bug through the full loop, then account isolation, then a service boundary and production checks |
 | **M2** | Measured root cause analysis and guarded test repair |
-| **M3** | Performance checks |
-| **M4** | Stability checks |
+| **M3** | Knowledge base and project context: agents look up specs, tests, findings and the Chatwoot help center, and always name the source |
+| **M4** | Workflow that writes automated tests: from a requirement to test cases to a reviewed Playwright test |
+| **M5** | Performance checks |
+| **M6** | Stability checks |
 
 ## Structure
 

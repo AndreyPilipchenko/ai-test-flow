@@ -373,6 +373,48 @@ class WatchTest(Folders):
         self.new_watcher().poll()
         self.assertEqual(len(self.started), 1)
 
+    # /stats
+
+    def ask_stats(self, finding="", id="stats-0123456789ab", **changes):
+        inbox = self.root / "agent-runs" / "inbox"
+        write_json(inbox / f"{id}.answer.json", {"id": id, "answer": "stats", "finding": finding, "time": "2026-01-01T12:00:00Z", **changes})
+        watch.answer_stats(inbox)
+        return self.messages()
+
+    def test_stats_answers_each_question_once(self):
+        self.analysis()
+        for number, finding in enumerate(("", "F-001")):
+            message, = self.ask_stats(finding, f"stats-00000000000{number}")
+            self.assertEqual((message["kind"], message["run"]), ("stats", 0))
+            self.assertIn("Leading cause: product defect, probable", message["text"])
+        watch.answer_stats(self.root / "agent-runs" / "inbox")
+        self.assertEqual(self.messages(), [])
+
+    def test_stats_says_when_nothing_is_stored(self):
+        self.assertIn("No analysis is stored", self.ask_stats()[0]["text"])
+        self.assertIn("No analysis of F-009 is stored", self.ask_stats("F-009", "stats-000000000009")[0]["text"])
+
+    def test_stats_that_cannot_be_read_do_not_stop_the_watcher(self):
+        with unittest.mock.patch.object(watch.stats, "report", side_effect=KeyError("round")):
+            message, = self.ask_stats()
+        self.assertIn("cannot be read", message["text"])
+
+    def test_a_broken_question_for_stats_is_ignored(self):
+        for change in ({"finding": "../x"}, {"finding": None}, {"answer": "continue"}, {"id": "stats-other"}):
+            with self.subTest(change):
+                self.assertEqual(self.ask_stats(**change) if "id" not in change else self.ask_other_id(), [])
+        inbox = self.root / "agent-runs" / "inbox"
+        for text in ("{", "[]"):
+            (inbox / "stats-0123456789ab.answer.json").write_text(text)
+            watch.answer_stats(inbox)
+        self.assertEqual(self.messages(), [])
+
+    def ask_other_id(self):
+        inbox = self.root / "agent-runs" / "inbox"
+        write_json(inbox / "stats-0123456789ab.answer.json", {"id": "stats-ba9876543210", "answer": "stats", "finding": ""})
+        watch.answer_stats(inbox)
+        return self.messages()
+
     def test_shows_that_it_runs_and_that_it_ended(self):
         stop, file = threading.Event(), self.root / "agent-runs" / "inbox" / "watcher.alive"
         thread = threading.Thread(target=watch.show_alive, args=(file, stop))

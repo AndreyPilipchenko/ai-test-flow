@@ -8,7 +8,7 @@ Both programs run on the owner's computer and share one ignored folder, `agent-r
 |---|---|
 | `id` | Made by the watcher, unique, only letters, digits and `-` |
 | `kind` | One of the kinds below |
-| `run` | Number of the test run |
+| `run` | Number of the test run. 0 for `stats`, which belongs to no single run |
 | `finding` | Number of the finding, if there is one |
 | `text` | What the owner reads. Already redacted |
 | `fingerprint` | SHA-256 of the draft folder's files, only for `analysis` |
@@ -24,7 +24,7 @@ Both programs run on the owner's computer and share one ignored folder, `agent-r
 
 The bot takes the buttons from this table, never from the file. A file with an unknown kind, a missing or unknown field, a secret or more than 1 MB is not shown; the bot reports only its name and the reason. The bot adds the link to the run itself.
 
-A button is offered only once something acts on it: Rerun follows with T037, Request changes with T043, and the kind `stats` with T036.
+A button is offered only once something acts on it: Rerun follows with T037, Request changes with T043. The answer to `/stats` is shown only to the owner.
 
 **Rerun** is not answered here. The bot looks for the waiting step of `rerun.yml` for the same run and answers GitHub, see [approval.md](./approval.md). If there is none, the button is left out.
 
@@ -32,7 +32,7 @@ A button is offered only once something acts on it: Rerun follows with T037, Req
 
 | Field | Content |
 |---|---|
-| `id` | The message that was answered. For `investigate` from a request to close a bug, `retest-<run>`, so that it works once for each run. For `/stats`, and for changes to a request on GitHub, a new one |
+| `id` | The message that was answered. For `investigate` from a request to close a bug, `retest-<run>`, so that it works once for each run. For `/stats`, a new one that the watcher uses for its message too, so that it answers once. For changes to a request on GitHub, a new one |
 | `answer` | `investigate`, `continue`, `keep-private`, `change-text`, `analyse-again` or `stats` |
 | `finding` | For `stats`: the number, or empty for the last analysis. For the two change answers: the number |
 | `note` | Only for the two change answers: what the owner wrote |
@@ -43,7 +43,7 @@ A button is offered only once something acts on it: Rerun follows with T037, Req
 - The bot checks the Slack user ID before it writes an answer.
 - After a message was shown, the bot adds an empty file `<id>.json.shown`, so that a restart does not show it again.
 - An answer file is written once and never replaced. The first press counts. If publishing fails after Continue, the watcher sends a new `analysis` message with a new `id`.
-- While the watcher runs, it renews the empty file `watcher.alive` every 30 seconds, and removes it at the end. If the file is missing or older than 2 minutes, the bot does not store Investigate from a request to close a bug, and says that the watcher is not running.
+- While the watcher runs, it renews the empty file `watcher.alive` every 5 seconds, and removes it at the end. If the file is missing or older than 2 minutes, the bot stores neither Investigate from a request to close a bug nor `/stats`, and says that the watcher is not running.
 - Files are written under another name first and then renamed, so that nobody reads half a file.
 
 ## What the watcher does with an answer

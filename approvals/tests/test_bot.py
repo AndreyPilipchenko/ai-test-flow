@@ -24,6 +24,10 @@ class FakeSlack:
         self.posts.append(message)
         return {"ts": str(len(self.posts))}
 
+    def chat_postEphemeral(self, user, **message):
+        """Visible only to this user."""
+        self.chat_postMessage(only=user, **message)
+
     def chat_update(self, **message):
         if self.refuse(message):
             raise SlackApiError("refused", {"error": "ratelimited"})
