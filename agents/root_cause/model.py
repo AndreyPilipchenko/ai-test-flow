@@ -23,6 +23,7 @@ class Model:
     def __init__(self, budget_usd: float, seconds: float, command: list[str] | None = None):
         self.command = command or ["claude"]
         self.budget = budget_usd
+        self.seconds = seconds
         self.deadline = time.monotonic() + seconds
         self.calls: list[dict] = []
 

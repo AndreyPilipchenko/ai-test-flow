@@ -75,9 +75,9 @@ def analyse(evidence: Evidence, model: Model, record: RunRecord) -> dict:
                 break
             if not problems:
                 causes.append(checked)
-        change: State = {"causes": causes, "feedback": [*state["feedback"], *feedback], "next_check": state["proposal"].causes[0].check}
-        record.write("check", state["round"], "accepted" if causes else "sent back", problems=feedback)
         searches = state["proposal"].searches
+        change: State = {"causes": causes, "feedback": [*state["feedback"], *feedback], "next_check": state["proposal"].causes[0].check}
+        record.write("check", state["round"], "accepted" if causes else "sent back", problems=feedback, searches=len(searches))
         if searches:
             found = evidence.search(searches)
             change["evidence"] = f"{state['evidence']}\n\nMore lines for {json.dumps(searches, ensure_ascii=False)}:\n{found}"
@@ -99,7 +99,7 @@ def analyse(evidence: Evidence, model: Model, record: RunRecord) -> dict:
         quotes, problems = check_quotes(answer.quotes, evidence)
         against = [quote for quote in quotes if not quote["supports"]]
         disproved = answer.disproved and bool(against)
-        record.write("review", state["round"], "disproved" if disproved else "not disproved", problems=problems)
+        record.write("review", state["round"], "disproved" if disproved else "not disproved", problems=problems, reason=answer.reason)
         if disproved:
             ruled_out = f"{leading['route'].replace('-', ' ').capitalize()}: {leading['summary']} Reason: {answer.reason}"
             feedback = f"{leading['route']}: {leading['summary']} Disproved: {answer.reason}"
@@ -160,7 +160,7 @@ def plain(evidence: Evidence, model: Model, record: RunRecord) -> dict:
     return {"result": "plain", "causes": [cause.model_dump() for cause in answer.causes], "wrongQuotes": problems, "rounds": 1}
 
 
-def recorded(output: Path, model, work) -> dict:
+def recorded(output: Path, model, work, rounds: int | None = None) -> dict:
     """Does the work and leaves its record and result.json, however it ends."""
     record = RunRecord(output)
     try:
@@ -168,9 +168,9 @@ def recorded(output: Path, model, work) -> dict:
     except (Refused, Cancelled) as error:
         outcome = {"result": "refused" if isinstance(error, Refused) else "cancelled", "reason": str(error)}
     except Exception as error:
-        record.finish({"result": "cancelled", "reason": f"Unexpected error: {type(error).__name__}: {error}"}, model)
+        record.finish({"result": "cancelled", "reason": f"Unexpected error: {type(error).__name__}: {error}"}, model, rounds)
         raise
-    record.finish(outcome, model)
+    record.finish(outcome, model, rounds)
     return outcome
 
 
@@ -192,7 +192,7 @@ def main(arguments: list[str], model: Model | None = None) -> int:
             write_draft(options.output / "draft", options.finding, evidence, outcome, record.summary(model, outcome))
         return outcome
 
-    outcome = recorded(options.output, model, work)
+    outcome = recorded(options.output, model, work, 1 if options.plain else ROUNDS)
     return {"cancelled": 1, "refused": 2}.get(outcome["result"], 0)
 
 

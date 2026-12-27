@@ -25,6 +25,8 @@ def review(disproved=False, quotes=(), doubts=("The template is not shown",)):
 
 
 class FakeModel:
+    budget, seconds = 2.0, 900
+
     def __init__(self, *answers):
         self.answers, self.instructions, self.requests, self.calls = list(answers), [], [], []
 
