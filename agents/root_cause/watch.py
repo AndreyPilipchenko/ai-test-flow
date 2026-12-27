@@ -331,7 +331,7 @@ class Watcher:
         draft = self.runs_folder / analysis["output"] / finding / "draft"
         place = f"agent-runs/{draft.relative_to(self.runs_folder).as_posix()}"
         if answer == "keep-private":
-            self.send("notice", run, f"{finding} stays private. Nothing was published. The draft is in {place}", finding=finding)
+            self.send("notice", run, f"{finding} was not published, and nothing was deleted. The draft is in {place}", finding=finding)
             return True
         try:
             if not (draft / "finding.json").is_file():

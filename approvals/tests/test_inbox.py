@@ -122,6 +122,8 @@ class LocalMessages(unittest.TestCase):
             self.show(f"200-{number}", "analysis")
             self.press(name)
             self.assertEqual((self.answers()[-1]["answer"], self.answers()[-1]["fingerprint"]), (name, PRINT))
+        self.assertEqual([button["text"]["text"] for button in self.buttons()], ["Continue", "Cancel"])
+        self.assertIn("You pressed Cancel", json.dumps(self.slack.updates[-1]))
 
     def test_another_user_changes_nothing(self):
         self.show()

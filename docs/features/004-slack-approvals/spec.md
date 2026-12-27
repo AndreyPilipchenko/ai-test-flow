@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Approved by the owner in #38. Changed on 2026-12-26: messages about failed runs, new buttons, reruns, investigation tasks and `/stats` (User Stories 4 to 6, FR-025 to FR-033). That change was approved in #39. Changed again on 2026-12-26 after the first tests in Slack: folded parts and links (FR-005 to FR-007, FR-034, FR-035), and the button Request changes (User Story 7, FR-036 to FR-041). That change was approved in #41, and User Story 7 is not built yet. Changed again on 2026-12-26 after the first real bug request: Approve asks once more (FR-042). That change was approved in #42. Changed again on 2026-12-27: a request to close a bug warns about other failed tests and offers Investigate (FR-043). That change was approved in #50.
+**Status**: Approved by the owner in #38. Changed on 2026-12-26: messages about failed runs, new buttons, reruns, investigation tasks and `/stats` (User Stories 4 to 6, FR-025 to FR-033). That change was approved in #39. Changed again on 2026-12-26 after the first tests in Slack: folded parts and links (FR-005 to FR-007, FR-034, FR-035), and the button Request changes (User Story 7, FR-036 to FR-041). That change was approved in #41, and User Story 7 is not built yet. Changed again on 2026-12-26 after the first real bug request: Approve asks once more (FR-042). That change was approved in #42. Changed again on 2026-12-27: a request to close a bug warns about other failed tests and offers Investigate (FR-043). That change was approved in #50. On the same day, the owner renamed the button Keep private to Cancel. It does the same as before.
 
 **Input**: "Approving findings, filing and closing bugs, and approving specs and test cases moves from pull request reviews to our own Slack bot. Every approval is a GitHub workflow that waits; the bot only shows it and passes on the owner's answer. Finished records are collected in one shared pull request. Tests, code, rules and workflows stay in pull requests."
 
@@ -81,7 +81,7 @@ A run failed. The owner reads in Slack what happened: an alert, a known finding,
 1. **Given** a run after which the application was not healthy, **When** the alert arrives, **Then** it shows the failed tests and the state of the application, and offers only Rerun.
 2. **Given** more than three new failures, **When** the owner presses Investigate, **Then** the agent starts. Without a press it never starts.
 3. **Given** a finished analysis, **When** the owner presses Continue, **Then** exactly the shown draft is published on a bot branch. For a product defect or an unknown cause, a second message then asks to approve the exact text of the bug or task.
-4. **Given** a finished analysis, **When** the owner presses Keep private, **Then** nothing is published, and the draft stays on the owner's computer.
+4. **Given** a finished analysis, **When** the owner presses Cancel, **Then** nothing is published, and the draft stays on the owner's computer.
 5. **Given** a draft that changed after the message was sent, **When** the owner presses Continue on the old message, **Then** nothing is published.
 6. **Given** a request to close a bug that warns about another failed test, **When** the owner presses Investigate, **Then** the agent analyses that failure, and the request still waits for Approve or Reject.
 7. **Given** an analysis of several tests, **When** its message arrives, **Then** it names every skipped test with its finding and quote, and every test that was not analysed.
@@ -150,7 +150,7 @@ The owner reads an analysis or the text of a bug or task and is not satisfied. T
 - **The text contains something that looks like a button, a link, a mention or Slack formatting:** it is shown as plain text.
 - **An unknown workflow, a run from another branch, or one started by someone else waits at the same gate:** the bot rejects nothing and approves nothing. It shows a warning without buttons.
 - **The preview shows another text than the one that will be written:** the approval carries the fingerprint of the text that was shown, so the write stops.
-- **A finding could be a new, non-public vulnerability:** it goes to no public branch and into no bug. The owner presses Keep private. The private Slack channel does show the analysis, because it is sent before the owner can judge it.
+- **A finding could be a new, non-public vulnerability:** it goes to no public branch and into no bug. The owner presses Cancel. The private Slack channel does show the analysis, because it is sent before the owner can judge it.
 - **The watcher is not running when a button is pressed:** the answer is kept, and the message says that it waits.
 - **Publishing after Continue fails:** the message says so. The draft stays on the computer, and the owner can press Continue again.
 - **Several requests at once:** each finding has its own request. None cancels another.
@@ -229,9 +229,9 @@ In each case the owner can start a new request later.
 | Every failure is known | None |
 | More than three new failures | Investigate, Rerun |
 | The cost limit was reached and tests are left | Investigate |
-| Finished analysis | Continue, Request changes, Keep private, Rerun |
+| Finished analysis | Continue, Request changes, Cancel, Rerun |
 
-- **FR-026**: Investigate, Continue and Keep private are answers to the watcher, not approvals. The only thing they may change outside the owner's computer is this: Continue publishes exactly the shown draft on a bot branch. The answers MUST be kept in the run record.
+- **FR-026**: Investigate, Continue and Cancel are answers to the watcher, not approvals. The only thing they may change outside the owner's computer is this: Continue publishes exactly the shown draft on a bot branch. The answers MUST be kept in the run record.
 - **FR-027**: After Continue, a draft with a product defect MUST lead to a request to file its bug, and a draft with an unknown cause to a request to create its task. Both still need Approve on the exact text. For other causes nothing more is requested.
 - **FR-028**: Watcher and bot MUST be separate programs that exchange only files, and treat them as data. The bot MUST NOT have AI, the Claude sign-in or access to Docker. The watcher MUST NOT have the Slack keys or the approval bot's key.
 - **FR-029**: The bot MUST choose the buttons by the kind of message. A file MUST NOT be able to add one. FR-005, FR-007, FR-009 and FR-019 apply to these messages too.

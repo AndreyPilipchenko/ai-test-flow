@@ -145,7 +145,7 @@ Then remove the workflow, the environment and, if row 3 failed, the bypass in bo
 | **4** | Approve a spec change; then try one with a test, a deleted file, a failed check, a new commit after the message | Merged; each of the others is not |
 | **5** | Collect two finished findings and one without a bug or task | One pull request; the third is listed as not yet approved |
 | **6** | One message of each kind in [local-messages.md](./contracts/local-messages.md) | Only the buttons of its kind, and each does only what it says |
-| **7** | Press Keep private, then look at GitHub | No new branch |
+| **7** | Press Cancel under an analysis, then look at GitHub | No new branch |
 | **8** | Press Continue for a finding with an unknown cause, then Approve; request the same task again | One task; the second request is refused |
 | **9** | Leave a failed run alone; press Rerun for another one | Nothing runs; the same version and commit run once |
 | **10** | Try to close a bug with a passed rerun, and with a retest in which one test of the finding failed | Refused, with the reason |

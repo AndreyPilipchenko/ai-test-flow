@@ -101,7 +101,9 @@ def money(found: dict) -> str:
 
 
 def decisions(answers: list[dict]) -> str:
-    texts = [f"{line['result'].replace('-', ' ').capitalize()}{'' if line.get('done', True) else ', not carried out'}"
+    # The button had this name at first, and the records keep it.
+    names = {"keep-private": "Cancel"}
+    texts = [f"{names.get(line['result'], line['result'].replace('-', ' ').capitalize())}{'' if line.get('done', True) else ', not carried out'}"
              f"{' (' + line['finding'] + ')' if line.get('finding') else ''}, {line['at'][:16].replace('T', ' ')}" for line in answers]  # fmt: skip
     return f"Your answers: {'; '.join(texts) or 'none recorded'}"
 

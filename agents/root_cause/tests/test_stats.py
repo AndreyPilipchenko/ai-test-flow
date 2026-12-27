@@ -162,7 +162,7 @@ class StatsTest(unittest.TestCase):
         self.answer(output, result="continue", finding="F-004", message="z", done=False)
         text = stats.report(self.runs, "F-003")
         self.assertIn("Investigate", text)
-        self.assertIn("Keep private", text)
+        self.assertIn("Cancel (F-003)", text)
         self.assertNotIn("Continue", text)
         self.assertIn("Continue, not carried out", stats.report(self.runs))
 

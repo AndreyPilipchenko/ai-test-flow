@@ -46,7 +46,7 @@ failed run ─► watcher (spec 002) ─► file in agent-runs/inbox/ ─► bot
 failed run ─► rerun.yml waits by itself ─► Rerun ─► bot answers GitHub ─► same version, same commit
 ```
 
-- **Two kinds of buttons.** Approve, Reject and Rerun answer a waiting step on GitHub. Investigate, Continue and Keep private only write an answer file for the watcher. Format: [local-messages.md](./contracts/local-messages.md).
+- **Two kinds of buttons.** Approve, Reject and Rerun answer a waiting step on GitHub. Investigate, Continue and Cancel only write an answer file for the watcher. Format: [local-messages.md](./contracts/local-messages.md).
 - **No new right to start workflows.** With `actions: write` a key could also delete runs. After Continue, the agent bot sends a `repository_dispatch` event instead. It needs only `contents: write`, which this bot already has, and always runs the workflow file of `main`. Reruns are started by GitHub (`workflow_run`) and then wait.
 - **The agent bot gets one more right:** `actions: read`, so that the watcher can find runs and download their evidence.
 - **One queue per finding.** Publish bug has one queue for all requests today, and GitHub cancels all but the newest waiting run in a queue. Several findings of one run would cancel each other. The tag search already prevents two bugs for one finding.
