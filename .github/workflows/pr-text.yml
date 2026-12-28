@@ -19,12 +19,7 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24.24.0
       - name: Check title, description and commit messages
-        # False only in the pull request that adds the script to main.
-        if: hashFiles('scripts/check-work-item-links.ts') != ''
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
@@ -32,4 +27,4 @@ jobs:
           set -o pipefail
           gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json title,body,commits \
             --jq '.title, .body, (.commits[] | .messageHeadline, .messageBody)' > text.txt
-          node scripts/check-work-item-links.ts < text.txt
+          python3 scripts/check_work_item_links.py < text.txt

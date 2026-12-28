@@ -47,17 +47,17 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-        run: node ../trusted/scripts/risk-tier.ts ../trusted/policy/risk-tiers.json "$BASE" "$HEAD" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: python3 ../trusted/scripts/risk_tier.py ../trusted/policy/risk-tiers.json "$BASE" "$HEAD" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: No local-only files
         if: '!cancelled()'
-        run: node ../trusted/scripts/check-local-files.mjs
+        run: python3 ../trusted/scripts/check_local_files.py
       - name: Traceability
         if: '!cancelled()'
         # Lost tests are caught in the test repository, before they reach its main branch.
-        run: node ../trusted/scripts/traceability.ts
+        run: python3 ../trusted/scripts/traceability.py
       - name: Findings
         if: '!cancelled()'
-        run: node ../trusted/scripts/check-finding.ts
+        run: python3 ../trusted/scripts/check_finding.py
       - name: Core does not import application code
         if: '!cancelled()'
         run: |
