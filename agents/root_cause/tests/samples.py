@@ -1,4 +1,4 @@
-"""Small, made-up evidence in the form that scripts/collect-evidence.ts writes."""
+"""Small, made-up evidence in the form that scripts/collect_evidence.py writes."""
 
 import json
 import re

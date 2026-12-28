@@ -14,6 +14,6 @@ export default runConfig(linked('./playwright.config.ts').default, [
     healthUrl: `${baseURL}/api`,
     healthyPattern: /"queue_services":"ok","data_services":"ok"/,
   }],
-  // Raw and unmasked: only scripts/build-report.ts may read it, and it always deletes it.
+  // Raw and unmasked: only scripts/build_report.py may read it, and it always deletes it.
   [linked.resolve('allure-playwright'), { resultsDir: 'test-results/allure-results' }],
 ]);
