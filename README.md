@@ -127,12 +127,14 @@ GitHub deletes the evidence files of a run after 90 days. The finding keeps its 
 | **M6** | Stability checks |
 | **M7** | Optional: tests with models of other AI providers, support for Amazon Bedrock and Azure, and further checks |
 
+**Order:** M3 is built. Next is M4, then account isolation from M1, then the rest of M1, M2, M5, M6 and M7.
+
 ## Structure
 
 | Folder | Purpose |
 |---|---|
 | `agent/` | Isolated container for the test writing agent |
-| `agents/` | [Root cause agent, watcher and knowledge base](agents/README.md), in Python with LangGraph |
+| `agents/` | [Root cause agent, watcher, knowledge base and requirement review](agents/README.md), in Python with LangGraph |
 | `approvals/` | [Slack bot](approvals/README.md) that shows requests and passes on the owner's answer |
 | `aut/chatwoot/` | Setup of the application under test |
 | `src/core/` | Code that works for any application |

@@ -50,6 +50,11 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual((config.failures_without_question, config.new_versions), (3, 3))
         self.assertEqual((config.price, config.connection, config.cost_from), (None, None, "reported"))
 
+    def test_reads_the_values_of_the_requirement_review(self):
+        config = load("requirement-review", SAMPLE)
+        self.assertEqual((config.rounds, config.minutes, config.usd_per_step, config.passages), (3, 5, 1.0, 40))
+        self.refused(self.changed("usd_per_step = 1.0", "usd_per_step = 0"), "[requirement-review]", "usd_per_step")
+
     def test_reads_the_values_of_the_knowledge_base(self):
         config = load("knowledge", SAMPLE)
         self.assertEqual((config.rounds, config.minutes, config.usd_per_question, config.usd_per_day, config.passages), (2, 2, 0.5, 3.0, 30))

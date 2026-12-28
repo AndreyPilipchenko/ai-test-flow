@@ -4,7 +4,7 @@ One folder per agent, in Python with LangGraph. The AI model gets text and retur
 
 ## Configuration
 
-[config.toml](config.toml) holds provider, model, thinking level and limits of all agents. Each agent has its own complete section, `[root-cause]`, `[test-writing]` and `[knowledge]`, and a change in one changes no other. [Spec and plan](../docs/features/005-model-configuration/spec.md)
+[config.toml](config.toml) holds provider, model, thinking level and limits of all agents. Each agent has its own complete section, `[root-cause]`, `[test-writing]`, `[knowledge]` and `[requirement-review]`, and a change in one changes no other. [Spec and plan](../docs/features/005-model-configuration/spec.md)
 
 - Every start checks the whole file. A mistake stops the start before any cost, and the message names the field.
 - The watcher reads the file again before each analysis. If it is wrong then, the watcher asks in Slack, and you press **Investigate** after the correction.
@@ -130,3 +130,26 @@ uv run --locked --project agents python agents/knowledge/validate.py
 - `update` masks real secrets and names their places: secret values from `.env`, and texts in the fixed format of a key, such as a Slack token. Words like "password" and made-up examples stay. [Exact definition](../docs/features/006-knowledge-base/spec.md) (FR-024)
 - A pull request that removes the right place of a question fails its check. Correct the question in the same pull request.
 - The search file is `agent-runs/knowledge/search.db`. You can delete it; `update` builds it again.
+
+## Requirement review
+
+Reads the draft of a Chatwoot spec before you approve it, and lists what is unclear, contradicts another source or cannot be tested. You answer, and it keeps your answers. It never changes the draft. [Spec and plan](../docs/features/007-requirement-review/spec.md)
+
+**Needs:** Git, Docker, the sign-in or key of the [provider](#providers), `.env`, and the [knowledge base](#knowledge-base) after `update`, better also after `sync`.
+
+```text
+uv run --locked --project approvals python agents/requirement_review/review.py ai-test-flow-tests/specs/SPEC-003-name/spec.md
+uv run --locked --project approvals python agents/requirement_review/review.py ai-test-flow-tests/specs/SPEC-003-name/spec.md --new
+```
+
+| Start | What it does |
+|---|---|
+| The first one | **Draws additional cost**, at most `usd_per_step` in the section `[requirement-review]` of [config.toml](config.toml). Shows up to 10 points, each with its quote and a question |
+| Again | Free. Shows the same points with your answers, and asks for those that are open |
+| With `--new` | **Draws additional cost.** Reviews the present text. What you called "not a problem" stays away |
+
+- **For each point** type an answer in any language, `/open` to leave it open, `/fine` if it is not a problem, or Enter to decide later. Each answer is saved at once, so you can stop with Ctrl+C.
+- **Code checks that every quote exists.** It cannot check that the point is right. No points does not mean that the draft is complete.
+- A draft that is not in the format of the test repository, or holds a real secret, is refused before any cost.
+- Each review leaves a folder in `agent-runs/requirements/`, with draft, points, answers, time and cost. It stays on your computer.
+- The drafts in [examples](requirement_review/examples/) have planted problems, to measure the agent: it found 8 of 10. Whether its other points are useful is not judged yet. [Results](../docs/features/007-requirement-review/results.md)

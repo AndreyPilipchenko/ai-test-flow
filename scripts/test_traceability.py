@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from traceability import case_fingerprint, case_status, check_traceability
+from traceability import case_fingerprint, case_status, check_format, check_traceability
 
 SCRIPT = Path(__file__).with_name("traceability.py")
 SPEC = "# SPEC-001: Transcript privacy\n\n- **AC-1:** First rule\n- **AC-2:** Second rule\n"
@@ -191,6 +191,25 @@ class Traceability(unittest.TestCase):
         done = self.run_command(self.project({C: CASES.replace("Send it", "Send it twice")}))
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertTrue(re.search(r"TC-001 outdated\n- .*a\.spec\.ts was written for an earlier text of TC-001\..*'TC-001 [0-9a-f]{8}'", done.stdout), done.stdout)
+
+
+class Format(unittest.TestCase):
+    """The format of one spec, also used for a draft before it has test cases."""
+
+    GOOD = "# SPEC-007: Lamps\n\n- **AC-1:** They shine\n- **AC-2:** They stop\n"
+
+    def test_a_good_spec_gives_its_criteria(self) -> None:
+        self.assertEqual(check_format("specs/SPEC-007-lamps/spec.md", self.GOOD), ([], ["AC-1", "AC-2"]))
+
+    def test_names_what_is_wrong(self) -> None:
+        for path, text, expected in (
+            ("specs/SPEC-008-lamps/spec.md", self.GOOD, "heading must start with"),
+            ("ideas/lamps/spec.md", self.GOOD, "folder must be named like SPEC-001-short-name"),
+            ("specs/SPEC-007-lamps/spec.md", "# SPEC-007: Lamps\n\nMaybe test lamps.\n", "no acceptance criteria"),
+            ("specs/SPEC-007-lamps/spec.md", self.GOOD.replace("AC-2", "AC-1"), "AC-1 is defined twice"),
+        ):
+            with self.subTest(expected):
+                self.assertIn(expected, " ".join(check_format(path, text)[0]))
 
 
 if __name__ == "__main__":
