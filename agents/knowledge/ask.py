@@ -31,6 +31,7 @@ SHOWN = 5
 AGENT = "knowledge"
 # In agent-runs/. One folder for each question.
 QUESTIONS = "knowledge/questions"
+NOTHING = "No information about this in the knowledge base."
 LONGEST_QUESTION = 1_000
 CLOSEST = 3
 
@@ -148,7 +149,7 @@ def tell(result: dict) -> int:
     for statement in result["statements"]:
         print(statement["text"], *(f'  "{source["quote"]}"\n{place(source)}' for source in statement["sources"]), sep="\n", end="\n\n")
     if not result["statements"]:
-        print(f"Not found. {result['missing']}".strip(), end="\n\n")
+        print(f"{NOTHING} {result['missing']}".strip(), end="\n\n")
         if result["passages"]:
             print("Closest places, not an answer:", *(place(passage) for passage in result["passages"][:CLOSEST]), sep="\n", end="\n\n")
     print(ending(result))
@@ -165,7 +166,7 @@ def message(result: dict) -> dict:
 
     parts = [{"text": statement["text"], "sources": [shown(source) for source in statement["sources"]]} for statement in result["statements"]]
     if not parts:
-        parts = [{"text": f"Not found. {result['missing']}".strip(), "sources": []}]
+        parts = [{"text": f"{NOTHING} {result['missing']}".strip(), "sources": []}]
         if closest := result["passages"][:CLOSEST]:
             parts.append({"text": "Closest places, not an answer:", "sources": [shown(source) for source in closest]})
     return {"kind": "answer", "parts": parts, "text": ending(result)}

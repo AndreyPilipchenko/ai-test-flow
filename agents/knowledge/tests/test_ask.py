@@ -146,7 +146,7 @@ class QuestionTest(Questions):
         self.answers = [GUESS, reply(missing="Nobody wrote it down.")]
         code, text = self.ask()
         self.assertEqual(code, 0)
-        for wanted in ("Not found. Nobody wrote it down.", "Closest places", "0001: Colour"):
+        for wanted in ("No information about this in the knowledge base. Nobody wrote it down.", "Closest places", "0001: Colour"):
             self.assertIn(wanted, text)
 
     def test_says_that_something_was_left_out(self):
@@ -226,7 +226,7 @@ class QuestionTest(Questions):
     def test_slack_not_found_names_the_closest_places(self):
         self.answers = [GUESS, reply(missing="Nobody wrote it down.")]
         first, closest = self.slack().parts
-        self.assertEqual(first, {"text": "Not found. Nobody wrote it down.", "sources": []})
+        self.assertEqual(first, {"text": "No information about this in the knowledge base. Nobody wrote it down.", "sources": []})
         self.assertIn("not an answer", closest["text"])
         self.assertEqual({source["quote"] for source in closest["sources"]}, {""})
 

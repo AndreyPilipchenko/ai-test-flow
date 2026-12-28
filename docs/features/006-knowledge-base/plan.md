@@ -40,7 +40,7 @@ Checked again after the design: no exception.
 
 **Search.** Words of the question without filler words, ranked by SQLite, with more weight for headings. `search` shows the first five.
 
-**Answer.** Four steps in LangGraph: the model writes a made-up answer, code searches with the question and these words, the model answers, code checks. The model returns a list of statements, each with passage number and quote, or an empty list with what is missing. Code compares each quote word for word. Wrong statements go back once, then they are left out. The kind of each source comes from the search file, never from the model. The model gets the first 30 passages, about 12,000 tokens; `passages` in the configuration changes this. T015 compares 10 and 30.
+**Answer.** Four steps in LangGraph: the model writes a made-up answer, code searches with the question and these words, the model answers, code checks. The model returns a list of statements, each with passage number and quote, or an empty list with what is missing. Code compares each quote word for word. Wrong statements go back at most twice, then they are left out. The kind of each source comes from the search file, never from the model. The model gets the first 30 passages, about 12,000 tokens; `passages` in the configuration changes this. T015 compares 10 and 30.
 
 **Why a made-up answer.** Questions often use other words than the files. In a free trial with a small local model, a right place was among the first 30 for all 23 questions, instead of 21 ([research.md](./research.md)). It needs one short call and no package.
 
@@ -48,7 +48,7 @@ Checked again after the design: no exception.
 
 **Shared code.** `model.py` and `connections.py` move from `root_cause/` up to `agents/`, because a second agent needs them now, as planned in spec 005. The function that starts the container becomes usable for both. Nothing else changes there.
 
-**Configuration.** A new section `[knowledge]` in `agents/config.toml`: `provider`, `model`, `thinking`, `rounds = 2`, `minutes = 2`, `usd_per_question = 0.5`, `usd_per_day = 3.0`, `passages = 30`. A question whose cost is not known counts with the full 0.50.
+**Configuration.** A new section `[knowledge]` in `agents/config.toml`: `provider`, `model`, `thinking`, `rounds = 3`, `minutes = 2`, `usd_per_question = 0.5`, `usd_per_day = 20.0`, `passages = 30`. A question whose cost is not known counts with the full 0.50.
 
 **Slack.** The bot writes a question file, and the watcher answers with a message of the new kind `answer`. Questions run one after the other in a thread of their own, so that a long analysis or a question never holds up the other. The bot builds the links only for GitHub files of the two repositories and pages of the help center. The contract is extended where it is: [local-messages.md](../004-slack-approvals/contracts/local-messages.md).
 

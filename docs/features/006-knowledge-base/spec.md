@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-28
 
-**Status**: Approved by the owner on 2026-12-28. Changed the same day at the owner's request: what a real secret is (FR-024), and 50 questions instead of 40 (FR-019 to FR-021, SC-001, SC-002). After [research](./research.md), also approved that day: a made-up answer helps the search (FR-025), and the target for search counts the passages that the model gets (FR-019, SC-001)
+**Status**: Approved by the owner on 2026-12-28. Changed the same day at the owner's request: what a real secret is (FR-024), and 50 questions instead of 40 (FR-019 to FR-021, SC-001, SC-002). After [research](./research.md), also approved that day: a made-up answer helps the search (FR-025), and the target for search counts the passages that the model gets (FR-019, SC-001). Later that day, the owner agreed that FR-021 counts the same passages, and raised the limit of a day from 3 to 20 US dollars (FR-012) and the corrections from one to two (FR-009), as the only user for now
 
 **Input**: "Knowledge base and project context. Add integration with Slack, this project's documentation and the test documentation to the knowledge base, collect metrics, research RAG validation."
 
@@ -127,7 +127,7 @@ The owner sees in numbers how often the right source is found, how often answers
 - **FR-004**: It MUST NOT hold drafts, ignored files, stored evidence logs, `.env` or anything else that is not on `main`. Findings kept for scoring the root cause agent MUST NOT reach that agent through it.
 - **FR-005**: Each passage MUST carry its kind, place, version if known, and date. The kinds count in this order: approved Chatwoot specs; decisions and feature specs; confirmed findings; other documentation; help center. Test cases, tests and results show what is tested, never what is right.
 - **FR-006**: The knowledge base MUST be built only from these files, so that it can be deleted and built again. Nobody edits it.
-- **FR-007**: The sync of the help center MUST be started by the owner, read English articles only, one at a time with a pause, and later only changed ones. The article text MUST stay on the owner's computer.
+- **FR-007**: The sync of the help center MUST be started by the owner, read English articles only, one at a time with a pause, and later only changed ones. The article text MUST stay on the owner's computer, apart from quotes in answers and excerpts of a few words that name a right place in the fixed questions.
 
 - **FR-024**: When the knowledge base is built, each real secret MUST be masked, its place MUST be reported, and the rest of the passage MUST stay. If a secret cannot be masked, the passage MUST be left out. A real secret is only one of these:
 
@@ -141,11 +141,11 @@ Not a secret: the name of an entry (`SLACK_BOT_TOKEN`), a word like "password", 
 **Answers**
 
 - **FR-008**: Search MUST work without AI and without cost.
-- **FR-009**: An answer MUST use only the passages that search found. Each statement MUST name its source and a quote. Code MUST check that the source was among these passages and that the quote stands there word for word. A statement that fails is sent back once, then left out.
+- **FR-009**: An answer MUST use only the passages that search found. Each statement MUST name its source and a quote. Code MUST check that the source was among these passages and that the quote stands there word for word. A statement that fails is sent back at most twice, then left out.
 - **FR-025**: Before the search for an answer, the model MUST write a short made-up answer, whose words are searched together with the question. It MUST NOT be shown, count as a source or reach the step that answers. If it is missing, the question alone is searched.
 - **FR-010**: If no statement is left, the answer MUST be "not found". The model's own knowledge MUST NOT fill the gap.
 - **FR-011**: The model MUST get text only and no tools. It MUST run in the existing isolated way, with provider, model and limits from its own section in the one configuration file (FR-025 of [spec 005](../005-model-configuration/spec.md)).
-- **FR-012**: The limits MUST be: 0.50 US dollars and 2 minutes for one question, and 3 US dollars for one day. At a limit, the owner gets a message and nothing more is spent.
+- **FR-012**: The limits MUST be: 0.50 US dollars and 2 minutes for one question, and 20 US dollars for one day. At a limit, the owner gets a message and nothing more is spent.
 
 **Slack**
 
@@ -170,7 +170,7 @@ Not a secret: the name of an entry (`SLACK_BOT_TOKEN`), a word like "password", 
 | What does it take? | Time and cost for each question | Code |
 
 - **FR-020**: Thirteen of the 50 questions MUST be held back while search and prompts are improved, and used only for the final report.
-- **FR-021**: Word search MUST be built first. Meaning search is added only if, on the same 40 questions, it finds the right source for at least 4 more of them, alone or together with word search. The decision and its numbers are recorded.
+- **FR-021**: Word search MUST be built first. Meaning search is added only if, on the same 40 questions, at least 4 more of them have a right source among the passages that the model gets, compared with the search as it is built, including the made-up answer of FR-025. It may work alone or together with word search. The decision and its numbers are recorded.
 - **FR-022**: A judgement by AI MAY be shown as an extra number, marked as such, and only together with how often it agreed with the owner. It MUST NOT decide whether a target is met.
 - **FR-023**: The validation of word search with the question alone MUST be free and run with every pull request of this repository that changes sources, search or questions. Questions about the help center are left out there, because its text stays on the owner's computer, and the report says so. The validation of answers costs money, so the owner starts it.
 
