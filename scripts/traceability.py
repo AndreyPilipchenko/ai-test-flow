@@ -2,7 +2,7 @@
 
 Specs, cases and tests are read from the test repository in ai-test-flow-tests/. A case is automated if a test
 names it, and outdated if the test records the fingerprint of an earlier text. With a base folder, no case may lose its only test.
-Usage: python3 traceability.py [outcomes.json] [--base <folder with the main branch>] [--cases]
+Usage: python3 traceability.py [outcomes.json] [--base <folder with the main branch>]
 """
 import argparse
 import hashlib
@@ -203,14 +203,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Checks the links between criteria, cases, tests, results, findings and bugs.")
     parser.add_argument("outcomes", nargs="?", default="", help="outcomes.json of a run")
     parser.add_argument("--base", type=Path, help="folder with the main branch")
-    parser.add_argument("--cases", action="store_true", help="only list the cases as JSON, for the evidence of a run")
     arguments = parser.parse_args()
     outcomes = json.loads(read(Path(arguments.outcomes))) if arguments.outcomes else None
     root = Path.cwd()
     cases = case_status(root, outcomes)
-    if arguments.cases:
-        print(json.dumps([{"id": case, "status": own.status, "fingerprint": own.fingerprint} for case, own in cases.items()]))
-        return 0
     problems = check_traceability(root, outcomes, arguments.base)
     for case, own in cases.items():
         print(f"{case} {own.status}")

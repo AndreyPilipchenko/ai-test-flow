@@ -52,6 +52,9 @@ else
   check=typecheck
 fi
 npm run --silent "$check" > /tmp/tests.txt 2>&1 || { tail -40 /tmp/tests.txt; stop "$check failed"; }
+if [ "$REPO" = ai-test-flow ]; then
+  python3 -m unittest discover -s scripts > /tmp/tests.txt 2>&1 || { tail -40 /tmp/tests.txt; stop 'the Python script tests failed'; }
+fi
 git -c user.name='ai-test-flow bot' -c user.email='bot@example.test' commit -q -m "$title"
 git show --stat --format='%h %s' HEAD
 remote push -q "https://github.com/$repo.git" "$branch"

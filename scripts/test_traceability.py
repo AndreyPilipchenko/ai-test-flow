@@ -192,13 +192,6 @@ class Traceability(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertTrue(re.search(r"TC-001 outdated\n- .*a\.spec\.ts was written for an earlier text of TC-001\..*'TC-001 [0-9a-f]{8}'", done.stdout), done.stdout)
 
-    def test_the_command_lists_the_cases_for_the_evidence(self):
-        root = self.project()
-        (root / "outcomes.json").write_text(json.dumps(EMPTY))
-        done = self.run_command(root, "outcomes.json", "--cases")
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(json.loads(done.stdout), [{"id": "TC-001", "status": "error", "fingerprint": CURRENT}])
-
 
 if __name__ == "__main__":
     unittest.main()

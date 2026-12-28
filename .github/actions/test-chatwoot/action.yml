@@ -41,12 +41,12 @@ runs:
       id: evidence
       if: always()
       shell: bash
-      run: node --env-file=.env scripts/collect-evidence.ts evidence chatwoot-
+      run: python3 scripts/collect_evidence.py evidence chatwoot-
     # Also after a failed test. Deletes the raw data; without a clean report the job fails.
     - name: Build the masked report
       if: always()
       shell: bash
-      run: node --env-file=.env scripts/build-report.ts test-results/allure-results test-results/outcomes.json evidence/report
+      run: python3 scripts/build_report.py test-results/allure-results test-results/outcomes.json evidence/report
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       if: always() && steps.evidence.outcome == 'success'
       with:
