@@ -49,9 +49,19 @@ Read on 2026-12-28, before the answers are built. Most papers are preprints, and
 
 The differences are one to three questions, and many ways were tried on few questions, so none of them is proven better. Meaning search did not find enough more for FR-021. The comparison is repeated with all questions.
 
+## With the help center
+
+First sync on 2026-12-28: 159 English articles, about 100,000 words, 1,357 passages beside our own 504. How often a right place for our own questions was among the first passages:
+
+| Search | Questions | Without help center: first 5, first 30 | With it: first 5, first 30 |
+|---|---|---|---|
+| Question alone | 23 | 16, 21 | 13, 20 |
+| Question with Claude's made-up answer | 15, all that have one so far | 14, 15 | 14, 15 |
+
+So the help center disturbs the free `search`, but not the search behind an answer. Nothing was changed for it: the full validation decides.
+
 ## Not known yet
 
-- How large the help center is. The first sync measures it.
 - Whether meaning search helps with all 40 questions. The first trial says: hardly.
 - How many passages give the best answers.
 - How well quotes show that a source supports a statement. Code can check that a quote exists, but not that it means what the statement says. That is why the owner judges 20 answers.

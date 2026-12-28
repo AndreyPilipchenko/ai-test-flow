@@ -51,10 +51,10 @@ Each task that writes code starts with a failing test. **[P]** means that it can
 
 **Goal**: all sources, and numbers that show how good it is.
 
-- [ ] T023 [US4] Test, then write agents/knowledge/help_center.py against a made-up site: English only, changed only, article gone, site down or changed, pause between requests (FR-007)
-- [ ] T024 [US4] First real sync, then a second one without a download (SC-006). Record size and time
+- [x] T023 [US4] Test, then write agents/knowledge/help_center.py against a made-up site: English only, changed only, article gone, site down or changed, pause between requests (FR-007)
+- [x] T024 [US4] First real sync, then a second one without a download (SC-006). Record size and time. Done on 2026-12-28: 159 articles with about 100,000 words in 3 minutes 50 seconds; the second sync downloaded none
 - [ ] T025 [US5] Draft 12 more questions, 10 about the help center and 2 without an answer. The owner checks them. Mark four of them as held back, so that it is 13 (FR-019, FR-020)
-- [ ] T026 [US5] Test, then add answers, the owner's judging and the full report to agents/knowledge/validate.py (FR-019, FR-022, SC-008)
+- [x] T026 [US5] Test, then add answers, the owner's judging and the full report to agents/knowledge/validate.py (FR-019, FR-022, SC-008)
 - [ ] T027 [US5] Try meaning search outside the project on the same questions, and record the numbers and the decision in docs/decisions/ (FR-021)
 - [ ] T028 [US5] After the owner agreed: answers to the 50 questions with the real Claude. The owner judges 20. Report in docs/features/006-knowledge-base/results.md (SC-001 to SC-005)
 - [ ] T029 [US5] Update README.md, agents/README.md and docs/technical-debt.md with what was measured and what was not

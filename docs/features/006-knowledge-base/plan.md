@@ -52,7 +52,7 @@ Checked again after the design: no exception.
 
 **Slack.** The bot writes a question file, and the watcher answers with a message of the new kind `answer`. Questions run one after the other in a thread of their own, so that a long analysis or a question never holds up the other. The bot builds the links only for GitHub files of the two repositories and pages of the help center. The contract is extended where it is: [local-messages.md](../004-slack-approvals/contracts/local-messages.md).
 
-**Help center.** The list of articles names the change date of each one, but mixes all languages (936 on 2026-12-28). The English ones come from the English category pages. Articles are read as plain text, which the site offers. A new copy replaces the old one only when it is complete.
+**Help center.** The list of articles names the change date of each one, but mixes all languages (936 on 2026-12-28). The English ones come from the English start page: on 2026-12-28 it named the same 159 articles as all 16 category pages together. Articles are read as plain text, which the site offers. A new copy replaces the old one only when it is complete.
 
 **Validation.** `questions.json` holds the 50 questions, their right places, and which thirteen are held back. A right place is a file and some exact words in it, and the check fails if no passage holds them any more. The owner judges answers on the command line with yes or no. The validation of answers obeys the daily limit and goes on the next day from where it stopped.
 
