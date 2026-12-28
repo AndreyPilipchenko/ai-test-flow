@@ -15,6 +15,8 @@ from knowledge.tests.samples import SECRET, repositories
 from knowledge.tests.test_answer import Fake, reply
 from root_cause import start
 from root_cause.tests.samples import CONFIG_FILE
+from inbox import Inbox  # isort: skip
+from messages import is_source  # isort: skip
 
 GUESS = {"text": "The colour of the lanterns was a decision."}
 FOUND = reply({"text": "Blue ones.", "sources": [{"passage": 1, "quote": "We chose blue lanterns."}]})
@@ -186,6 +188,89 @@ class QuestionTest(Commands):
         self.assertEqual([path for path in self.root.glob("agent-runs/knowledge/questions/*/evidence")], [])
         self.answers = [Cancelled("The cost limit is reached")]
         self.assertIn("The cost limit is reached", self.ask()[1])
+
+    # /ask in Slack
+
+    def slack(self, id="0123456789ab", question="Which lanterns?", **changes):
+        """The message to the owner, read as the bot reads it."""
+        inbox = self.root / "agent-runs" / "inbox"
+        ask.write_whole(inbox / f"ask-{id}.answer.json", {"id": f"ask-{id}", "answer": "ask", "question": question, "time": "2026-12-28T12:00:00+00:00", **changes})
+        ask.answer_slack(inbox)
+        file = inbox / f"answer-{id}.json"
+        return Inbox(inbox).load(file) if file.is_file() else None
+
+    def test_slack_gets_statement_quote_and_link(self):
+        message = self.slack()
+        self.assertEqual((message.kind, message.question), ("answer", "Which lanterns?"))
+        part, = message.parts
+        source, = part["sources"]
+        self.assertEqual((part["text"], source["quote"], source["name"]), ("Blue ones.", "We chose blue lanterns.", "0001: Colour (decision, 2026-12-20)"))
+        self.assertTrue(is_source(source["link"], "someone"))
+        self.assertIn("Cost: $0.50", message.text)
+
+    def test_slack_not_found_names_the_closest_places(self):
+        self.answers = [GUESS, reply(missing="Nobody wrote it down.")]
+        first, closest = self.slack().parts
+        self.assertEqual(first, {"text": "Not found. Nobody wrote it down.", "sources": []})
+        self.assertIn("not an answer", closest["text"])
+        self.assertEqual({source["quote"] for source in closest["sources"]}, {""})
+
+    def test_slack_answers_each_question_once(self):
+        self.slack()
+        self.slack()
+        self.assertEqual(len(self.containers), 1)
+
+    def test_slack_never_repeats_a_question_after_a_stop(self):
+        ask.write_whole(self.root / "agent-runs" / "inbox" / "ask-0123456789ab.started", "")
+        message = self.slack()
+        self.assertEqual((message.kind, self.containers), ("no-answer", []))
+        self.assertIn("was stopped", message.text)
+
+    def test_slack_says_why_there_is_no_answer(self):
+        for number, (problem, words) in enumerate(((OSError("no docker"), "did not start"), (ValueError("private text"), "ValueError"))):
+            with mock.patch.object(start, "run_container", side_effect=problem):
+                message = self.slack(f"00000000000{number}")
+            self.assertEqual(message.kind, "no-answer")
+            self.assertIn(words, message.text)
+            self.assertNotIn("private text", message.text)
+        for _ in range(6):
+            self.earlier(cost=0.5)
+        self.assertIn("limit of today", self.slack("000000000009").text)
+
+    def test_slack_a_secret_does_not_stay_in_the_question(self):
+        with mock.patch.object(sources, "mask", side_effect=lambda texts: [text.replace(SECRET, "[REDACTED]") for text in texts]):
+            message = self.slack(question=f"Is {SECRET} right?")
+        self.assertEqual((message.kind, self.containers), ("no-answer", []))
+        for file in (self.root / "agent-runs" / "inbox").iterdir():
+            self.assertNotIn(SECRET, file.read_text(encoding="utf-8"))
+
+    def test_slack_ignores_a_broken_question(self):
+        for change in ({"question": 5}, {"question": " "}, {"answer": "continue"}, {"id": "ask-other"}):
+            with self.subTest(change):
+                self.assertIsNone(self.slack(**change))
+        inbox = self.root / "agent-runs" / "inbox"
+        for text in ("{", "[]"):
+            (inbox / "ask-0123456789ab.answer.json").write_text(text)
+            ask.answer_slack(inbox)
+        self.assertEqual(self.containers, [])
+
+    # Metrics
+
+    def test_metrics(self):
+        self.earlier(datetime.now() - timedelta(days=8))
+        self.earlier(cost=None)
+        self.slack()
+        ask.write_whole(self.root / "agent-runs" / "inbox" / "answer-0123456789ab.answer.json", {"id": "answer-0123456789ab", "answer": "wrong"})
+        self.answers = [GUESS, reply(missing="Nobody wrote it down.")]
+        self.ask()
+        code, text = self.run_command("metrics", "--days", "7")
+        self.assertEqual(code, 0)
+        for wanted in ("last 7 days: 3\n", "Answered: 1 (33%)", "Not found: 1 (33%)", "Cancelled: 1 (33%)", "sent back by the check: 0, left out in the end: 0",
+                       "Helpful: 0, Wrong: 1, no button: 2", "s on average", "Cost: $1.00, and 1 question with unknown cost"):  # fmt: skip
+            self.assertIn(wanted, text)
+
+    def test_metrics_without_questions(self):
+        self.assertEqual(self.run_command("metrics", "--days", "1"), (0, "Questions of the last 1 day: 0\n"))
 
 
 if __name__ == "__main__":

@@ -505,6 +505,29 @@ class WatchTest(Folders):
         thread.join(5)
         self.assertFalse(file.exists())
 
+    def test_a_question_does_not_wait_for_the_watcher_and_ends_with_it(self):
+        from knowledge import ask
+
+        stop, inbox = threading.Event(), self.root / "agent-runs" / "inbox"
+        calls, second = [], threading.Event()
+
+        def answer_slack(folder):
+            calls.append(folder)
+            if len(calls) == 1:
+                raise PermissionError("locked")
+            second.set()
+
+        self.replace(watch, "SECONDS_BETWEEN_SIGNS", 0.01)
+        self.replace(ask, "answer_slack", answer_slack)
+        self.replace(watch.sys, "stderr", io.StringIO())
+        thread = threading.Thread(target=watch.answer_questions, args=(inbox, stop))
+        thread.start()
+        self.assertTrue(second.wait(5))
+        stop.set()
+        thread.join(5)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(calls[0], inbox)
+
     # Answers to an analysis
 
     def analysis(self, *answers):

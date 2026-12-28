@@ -29,7 +29,7 @@ Each task that writes code starts with a failing test. **[P]** means that it can
 - [x] T012 [US2] Test, then add the section `[knowledge]` to agents/settings.py, agents/config.toml and agents/tests/config.toml (FR-011, FR-012)
 - [x] T013 [US2] Test, then write agents/knowledge/answer.py with the fake model: made-up answer for the search (FR-025), right answer, wrong source, wrong quote, sent back once, "not found", conflict between sources, instructions inside a source, cancelled (FR-009 to FR-011, SC-003)
 - [x] T014 [US2] Test, then add `ask` to agents/knowledge/ask.py: check for secrets, limits for question and day, record of each question (FR-012, FR-016, FR-017)
-- [ ] T015 [US2] After the owner agreed: the example question and one without an answer with the real Claude, then the 23 open questions with 10 and with 30 passages, and example case B of spec 002 again, because of T011. Done on 2026-12-28: the example question got six proven statements in 8 s for $0.13, the question about the licence got "not found" in 5 s for $0.11, and case B again "environment, probable" with 2 calls, 15 s and $0.28. Open: the comparison of 10 and 30 passages
+- [ ] T015 [US2] After the owner agreed: the example question and one without an answer with the real Claude, then the 23 open questions with 10 and with 30 passages, and example case B of spec 002 again, because of T011. Done on 2026-12-28: the example question got six proven statements in 8 s for $0.13, the question about the licence got "not found" in 5 s for $0.11, and case B again "environment, probable" with 2 calls, 15 s and $0.28. Comparison half done, stopped by the limit of the day: for 12 of the 23 questions, the model got a right place 11 times with 10 passages and 12 times with 30, cited one 11 times with both, and never said "not found". One question cost $0.06 with 10 and $0.12 with 30. Open: the other 11, and the decision
 - [x] T016 [US2] Describe `ask`, its cost and its records in agents/README.md
 
 **Checkpoint**: the example of the spec works on the command line.
@@ -38,10 +38,10 @@ Each task that writes code starts with a failing test. **[P]** means that it can
 
 **Goal**: ask in Slack, and see how it is used.
 
-- [ ] T017 [US3] Extend docs/features/004-slack-approvals/contracts/local-messages.md: question file, message kind `answer`, buttons `helpful` and `wrong`
-- [ ] T018 [P] [US3] Test, then let agents/root_cause/watch.py answer questions one after the other in a thread of their own (FR-013)
-- [ ] T019 [P] [US3] Test, then add `/ask`, the answer and its buttons to approvals/: other user, watcher off, secret in the question, text that looks like a link or a mention, link to a site that is not allowed (FR-013 to FR-016)
-- [ ] T020 [P] [US5] Test, then add `metrics` to agents/knowledge/ask.py (FR-018)
+- [x] T017 [US3] Extend docs/features/004-slack-approvals/contracts/local-messages.md: question file, message kind `answer`, buttons `helpful` and `wrong`
+- [x] T018 [P] [US3] Test, then let agents/root_cause/watch.py answer questions one after the other in a thread of their own (FR-013)
+- [x] T019 [P] [US3] Test, then add `/ask`, the answer and its buttons to approvals/: other user, watcher off, secret in the question, text that looks like a link or a mention, link to a site that is not allowed (FR-013 to FR-016)
+- [x] T020 [P] [US5] Test, then add `metrics` to agents/knowledge/ask.py (FR-018)
 - [ ] T021 [US3] The owner adds `/ask` to the Slack app. Describe how in docs/features/004-slack-approvals/quickstart.md, and the command in approvals/README.md
 - [ ] T022 [US3] After the owner agreed: ask the example question in Slack, press a button, see it in the metrics
 

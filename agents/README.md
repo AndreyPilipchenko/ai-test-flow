@@ -105,6 +105,7 @@ Finds the right place in the documentation, findings, specs and tests of both re
 uv run --locked --project approvals python agents/knowledge/ask.py update
 uv run --locked --project approvals python agents/knowledge/ask.py search how many logins are allowed
 uv run --locked --project approvals python agents/knowledge/ask.py ask "May a transcript show the agent's email address?"
+uv run --locked --project approvals python agents/knowledge/ask.py metrics
 uv run --locked --project agents python agents/knowledge/validate.py
 ```
 
@@ -113,10 +114,12 @@ uv run --locked --project agents python agents/knowledge/validate.py
 | `update` | Reads the merged files of both repositories and the newest test results again. Run it after a merge. Drafts and local files never get in |
 | `search` | Shows the five best places with kind, date and link. Word search only: free, without AI |
 | `ask` | **Draws additional cost.** Answers with a quote and a link for every statement, or says "Not found" and names the closest places |
+| `metrics` | Shows how the knowledge base was used in the last 7 days, or in `--days 30`: questions, "Not found", statements that the check sent back, Helpful and Wrong, time and cost. Free |
 | `validate.py` | Measures how often the right place is among the first five, with the questions of [questions.json](knowledge/questions.json). Also runs in each pull request |
 
 - **`search` finds words, not meaning.** "Security hole" does not find "vulnerability". Try other words. `ask` lets the AI guess fitting words first.
 - **Code checks that every quote exists.** It cannot check that the quote proves the statement, so open the link before you rely on an answer. Statements without a real quote are left out, and the answer says how many.
+- **In Slack:** `/ask` and the question, while the watcher runs. Questions are answered one after the other, also during an analysis. A question that was interrupted is not repeated, because it may have cost money already.
 - The limits are in the section `[knowledge]` of [config.toml](config.toml): for one question, for one day, and how many passages the AI gets. A question whose cost is not known counts with its whole limit.
 - Each question leaves a folder in `agent-runs/knowledge/questions/`, with question, places, answer, time and cost. It stays on your computer.
 - `update` masks real secrets and names their places: secret values from `.env`, and texts in the fixed format of a key, such as a Slack token. Words like "password" and made-up examples stay. [Exact definition](../docs/features/006-knowledge-base/spec.md) (FR-024)

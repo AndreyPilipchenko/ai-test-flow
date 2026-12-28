@@ -42,6 +42,10 @@ class Refused(Exception):
     """A plain reason to stop. Safe to show."""
 
 
+class HoldsSecret(Refused):
+    """The question itself must not be kept or shown."""
+
+
 @dataclass(frozen=True)
 class Passage:
     kind: str

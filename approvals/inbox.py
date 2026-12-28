@@ -15,7 +15,8 @@ import texts
 from github import MAX_BYTES, Refused
 
 # The answers for the watcher of each kind.
-BUTTONS = {"alert": (), "known": (), "question": ("investigate",), "remaining": ("investigate",), "analysis": ("continue", "keep-private"), "notice": (), "stats": ()}
+BUTTONS = {"alert": (), "known": (), "question": ("investigate",), "remaining": ("investigate",), "analysis": ("continue", "keep-private"), "notice": (), "stats": (),
+           "answer": ("helpful", "wrong"), "no-answer": ()}
 # Rerun is answered on GitHub, so it is not one of them.
 RERUN_KINDS = {"alert", "question", "analysis"}
 # The two answers of the window of Request changes.
@@ -34,6 +35,17 @@ class Message:
     finding: str
     fingerprint: str
     checksum: str
+    question: str = ""
+    # The parts of an answer, each with its sources.
+    parts: tuple[dict, ...] = ()
+
+
+def are_parts(value: object) -> bool:
+    def fits(item: object, **fields: type) -> bool:
+        return isinstance(item, dict) and item.keys() == fields.keys() and all(isinstance(item[name], kind) for name, kind in fields.items())
+
+    return isinstance(value, list) and all(fits(part, text=str, sources=list) and part["text"].strip()
+                                           and all(fits(source, name=str, quote=str, link=str) and source["name"].strip() for source in part["sources"]) for part in value)
 
 
 class Inbox:
@@ -61,7 +73,12 @@ class Inbox:
         except (ValueError, RecursionError) as error:
             raise Refused(texts.LOCAL_WRONG) from error
         # An unknown field is refused, because the owner would not see it.
-        if not isinstance(content, dict) or not REQUIRED <= content.keys() <= REQUIRED | {"finding", "fingerprint"}:
+        if not isinstance(content, dict) or not REQUIRED <= content.keys() <= REQUIRED | {"finding", "fingerprint", "question", "parts"}:
+            raise Refused(texts.LOCAL_WRONG)
+        # An unknown kind can be anything, also a list.
+        asked = content["kind"] in ("answer", "no-answer")
+        question, parts = content.get("question", ""), content.get("parts", [])
+        if ({"question", "parts"} & content.keys()) != ({"question", "parts"} if asked else set()) or asked and not (isinstance(question, str) and question.strip() and are_parts(parts)):
             raise Refused(texts.LOCAL_WRONG)
         finding, fingerprint = content.get("finding", ""), content.get("fingerprint", "")
         valid = (
@@ -69,13 +86,13 @@ class Inbox:
             and re.fullmatch(r"[A-Za-z0-9-]{1,100}", content["id"]) and path.name == f"{content['id']}.json"
             and content["kind"] in BUTTONS and type(content["run"]) is int
             # Statistics belong to no single run, and a notice may be about a draft whose run is not known.
-            and (content["run"] == 0 if content["kind"] == "stats" else content["run"] >= (0 if content["kind"] == "notice" else 1)) and content["text"].strip()
-            and re.fullmatch(r"F-\d+" if content["kind"] == "analysis" else r"(F-\d+)?", finding, re.ASCII)
+            and (content["run"] == 0 if content["kind"] == "stats" or asked else content["run"] >= (0 if content["kind"] == "notice" else 1)) and content["text"].strip()
+            and re.fullmatch(r"F-\d+" if content["kind"] == "analysis" else "" if asked else r"(F-\d+)?", finding, re.ASCII)
             and re.fullmatch(r"[0-9a-f]{64}" if content["kind"] == "analysis" else "", fingerprint)
         )
         if not valid:
             raise Refused(texts.LOCAL_WRONG)
-        return Message(content["id"], content["kind"], content["run"], content["text"], finding, fingerprint, hashlib.sha256(data).hexdigest())
+        return Message(content["id"], content["kind"], content["run"], content["text"], finding, fingerprint, hashlib.sha256(data).hexdigest(), question, tuple(parts))
 
     def answer(self, name: str, value: str, note: str = "") -> bool:
         """Stores the first answer, and returns False for every later one. The caller lets in one press at a time."""
@@ -146,6 +163,12 @@ class Inbox:
         id = f"stats-{uuid4().hex[:12]}"
         self.store(self.folder / f"{id}.answer.json",
                    {"id": id, "answer": "stats", "finding": finding, "time": datetime.now(UTC).isoformat(timespec="seconds")})  # fmt: skip
+
+    def ask(self, question: str) -> None:
+        """Passes a question for the knowledge base to the watcher."""
+        id = f"ask-{uuid4().hex[:12]}"
+        self.store(self.folder / f"{id}.answer.json",
+                   {"id": id, "answer": "ask", "question": question, "time": datetime.now(UTC).isoformat(timespec="seconds")})  # fmt: skip
 
     def store(self, target: Path, content: dict) -> None:
         # Under another name first, so that the watcher never reads half a file.

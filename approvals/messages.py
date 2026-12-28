@@ -4,7 +4,7 @@ import unicodedata
 from collections.abc import Iterator
 
 import texts
-from github import Refused, Request, run_link
+from github import REPOSITORIES, Refused, Request, run_link
 from inbox import BUTTONS, CHANGES, Message
 from texts import APPROVE, REJECT, TEXT_NAMES, TITLE_NAMES, TITLES
 
@@ -20,10 +20,13 @@ CHANGE = "request-changes"
 CHANGE_KINDS = {"analysis", "file-bug", "create-task"}
 MAX_NOTE = 2_000
 
+# Keys with a fixed format, and the address of the Azure DevOps project, which is private too.
+REAL_SECRETS = re.compile(
+    r"xox[a-z]-[\w-]{8,}|xapp-[\w-]{8,}|gh[a-z]_\w{20,}|github_pat_\w{20,}|PRIVATE KEY-----|dev\.azure\.com|\.visualstudio\.com",
+    re.IGNORECASE,
+)
 SECRETS = re.compile(
-    r"xox[a-z]-[\w-]{8,}|xapp-[\w-]{8,}|gh[a-z]_\w{20,}|github_pat_\w{20,}|PRIVATE KEY-----"
-    # The address of the Azure DevOps project is private too.
-    r"|dev\.azure\.com|\.visualstudio\.com"
+    REAL_SECRETS.pattern +
     # The same names as in src/core/redact.ts.
     # Every repetition has a limit, so that a long text cannot stop the bot.
     r"|(?:password|passwd|token|secret|authorization|cookie|api[-_]?key|private[-_]?key)[\w-]{0,50}[\\\"']{0,5}\s{0,5}(?:=>|:|=)\s{0,5}[\\\"']{0,5}"
@@ -32,9 +35,9 @@ SECRETS = re.compile(
 )
 
 
-def check_secrets(text: str, secrets: list[str]) -> None:
+def check_secrets(text: str, secrets: list[str], form: re.Pattern = SECRETS) -> None:
     squashed = re.sub(r"\s", "", text)
-    if SECRETS.search(text) or any(re.sub(r"\s", "", secret) in squashed for secret in secrets):
+    if form.search(text) or any(re.sub(r"\s", "", secret) in squashed for secret in secrets):
         raise Refused(texts.SECRET)
 
 
@@ -219,11 +222,34 @@ def in_parts(blocks: list[dict], last: list[dict], run: int) -> list[list[dict]]
     if len(parts) > MAX_MESSAGES:
         raise Refused(texts.TOO_LONG.format(number=MAX_MESSAGES))
     if len(parts) > 1:
-        parts = [[note(texts.PART.format(run=run, number=number, all=len(parts))), *part] for number, part in enumerate(parts, 1)]
+        parts = [[note((texts.PART if run else texts.PART_ONLY).format(run=run, number=number, all=len(parts))), *part] for number, part in enumerate(parts, 1)]
     return parts
 
 
-def local(message: Message, address: str, secrets: list[str], rerun: Request | None = None) -> list[list[dict]]:
+def is_source(address: str, owner: str) -> bool:
+    """A file or a test run of the two repositories, or a page of the help center."""
+    repository = rf"https://github\.com/{re.escape(owner)}/({'|'.join(map(re.escape, REPOSITORIES))})"
+    places = rf"{repository}/blob/[0-9a-f]{{40}}/[\w./-]+(\?plain=1)?(#L\d+(-L\d+)?)?|{repository}/actions/runs/\d+|https://www\.chatwoot\.com/hc/user-guide/[\w./-]+"
+    return ".." not in address and re.fullmatch(places, address, re.ASCII) is not None
+
+
+def answered(message: Message, owner: str, secrets: list[str]) -> list[dict]:
+    """The question, then each statement with its quotes and links. All text stays literal."""
+    blocks = [rich("section", words(texts.YOUR_QUESTION, bold=True)), *[rich("quote", words(piece)) for piece in pieces(message.question)]]
+    for part in message.parts:
+        blocks += [rich("section", words(piece)) for piece in pieces(part["text"])]
+        for source in part["sources"]:
+            if not is_source(source["link"], owner):
+                raise Refused(texts.WRONG_LINK)
+            blocks += [rich("quote", words(piece)) for piece in pieces(source["quote"])]
+            blocks.append(rich("section", link(visible(source["name"])[:300], source["link"])))
+    # It may quote text about secrets. The watcher looked for all known ones before.
+    for text in (message.question, *(text for part in message.parts for text in (part["text"], *(source[name] for source in part["sources"] for name in ("name", "quote"))))):
+        check_secrets(text, secrets, REAL_SECRETS)
+    return blocks
+
+
+def local(message: Message, address: str, secrets: list[str], rerun: Request | None = None, owner: str = "") -> list[list[dict]]:
     """A message of the watcher. Its kind decides about the buttons, never the file. Rerun needs its waiting step."""
     check_secrets(message.text, secrets)
     buttons = [*BUTTONS[message.kind], *([RERUN] if rerun else [])]
@@ -238,6 +264,7 @@ def local(message: Message, address: str, secrets: list[str], rerun: Request | N
         origin = [note(texts.ORIGIN.format(starter=rerun.starter, repository=rerun.repository, commit=preview["commit"], fingerprint=rerun.fingerprint))]
     blocks = [
         header(texts.LOCAL_TITLES[message.kind].format(run=message.run, finding=message.finding)),
+        *(answered(message, owner, secrets) if message.question else []),
         *[rich("section", words(piece)) for piece in pieces(message.text)],
         *([rich("section", link(texts.RUN_LINK, address))] if message.run else []),
         *repeated,

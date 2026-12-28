@@ -16,11 +16,13 @@ from slack_sdk.errors import SlackClientError
 import messages
 import texts
 from github import REPOSITORIES, GitHub, Refused, Request, Unavailable, retest_run, run_link
-from inbox import CHANGES, RERUN_KINDS, Inbox, Message
+from inbox import BUTTONS, CHANGES, RERUN_KINDS, Inbox, Message
 
 SECONDS_BETWEEN_POLLS = 15
 # GitHub needs a moment after a failed run until its rerun waits.
 SECONDS_FOR_RERUN = 120
+# The same limit as in agents/knowledge/ask.py.
+MAX_QUESTION = 1_000
 log = logging.getLogger("approvals")
 # SlackClientError is an answer that says no; OSError is no connection.
 SLACK_ERRORS = (SlackClientError, OSError)
@@ -101,7 +103,7 @@ class Bot:
             # An analysis takes longer than that anyway.
             if not rerun and message.kind in ("alert", "question") and time.time() - path.stat().st_mtime < SECONDS_FOR_RERUN:
                 return False
-            for blocks in messages.local(message, run_link(self.github.owner, REPOSITORIES[1], message.run), self.secrets, rerun):
+            for blocks in messages.local(message, run_link(self.github.owner, REPOSITORIES[1], message.run), self.secrets, rerun, self.github.owner):
                 title = texts.LOCAL_TITLES[message.kind].format(run=message.run, finding=message.finding)
                 if message.kind == "stats":
                     self.slack.chat_postEphemeral(channel=self.channel, user=self.owner_id, text=title, blocks=blocks)
@@ -134,7 +136,8 @@ class Bot:
                 reply(texts.STORE_FAILED)
                 return
         if stored:
-            self.close(message, texts.STORED.format(button=texts.BUTTONS[action["action_id"]]))
+            outcome = texts.COUNTED if action["action_id"] in BUTTONS["answer"] else texts.STORED
+            self.close(message, outcome.format(button=texts.BUTTONS[action["action_id"]]))
         else:
             reply(texts.ANSWERED)
 
@@ -155,6 +158,30 @@ class Bot:
                 reply(texts.STATS_FAILED)
                 return
             reply(texts.STATS_ASKED)
+
+    def ask(self, body: dict, reply: Callable[[str], object]) -> None:
+        """Passes the question of /ask to the watcher. The bot uses no AI and never sees the files."""
+        question = (body.get("text") or "").strip()
+        if body["user_id"] != self.owner_id:
+            reply(texts.ASK_ONLY_OWNER)
+        elif not question:
+            reply(texts.ASK_USAGE)
+        elif len(question) > MAX_QUESTION:
+            reply(texts.ASK_TOO_LONG.format(number=len(question)))
+        elif not self.inbox.watched():
+            reply(texts.ASK_WATCHER_OFF)
+        else:
+            try:
+                messages.check_secrets(question, self.secrets, messages.REAL_SECRETS)
+                self.inbox.ask(question)
+            except Refused:
+                reply(texts.ASK_SECRET)
+                return
+            except OSError as error:
+                log.warning("A question was not stored: %s", type(error).__name__)
+                reply(texts.STATS_FAILED)
+                return
+            reply(texts.ASK_ASKED)
 
     def show(self, repository: str, run: int) -> None:
         try:
@@ -407,9 +434,14 @@ def main() -> None:
         ack()
         bot.stats(body, lambda text: respond(text, response_type="ephemeral"))
 
+    def handle_ask(ack, body, respond):
+        ack()
+        bot.ask(body, lambda text: respond(text, response_type="ephemeral"))
+
     app.command("/stats")(handle_stats)
+    app.command("/ask")(handle_ask)
     app.action(messages.INVESTIGATE)(handle_investigate)
-    for name in ("investigate", "continue", "keep-private"):
+    for name in ("investigate", "continue", "keep-private", *BUTTONS["answer"]):
         app.action(name)(handle_local)
     app.action("approved")(handle)
     app.action("rejected")(handle)
