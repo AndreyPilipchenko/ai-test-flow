@@ -3,14 +3,17 @@
 Usage: uv run --locked --project approvals python agents/knowledge/ask.py update
        uv run --locked --project approvals python agents/knowledge/ask.py search <words>
        uv run --locked --project approvals python agents/knowledge/ask.py ask <question>
+       uv run --locked --project approvals python agents/knowledge/ask.py metrics --days 7
 """
 
 import argparse
 import json
+import math
+import re
 import shutil
 import sys
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1])]
@@ -19,7 +22,7 @@ from knowledge import search, sources  # noqa: E402
 from root_cause import start, stats  # noqa: E402
 from root_cause.evidence import Refused as NoEvidence  # noqa: E402
 from root_cause.publish import NotAllowed, Unavailable  # noqa: E402
-from root_cause.watch import TestRuns, Watcher, fetch, keys, run_agent  # noqa: E402
+from root_cause.watch import TestRuns, Watcher, fetch, keys, run_agent, write_whole  # noqa: E402
 
 FILE = sources.ROOT / "agent-runs" / "knowledge" / "search.db"
 SHOWN = 5
@@ -78,15 +81,15 @@ def spent_today(most: float) -> float:
     return sum(cost(folder, most) for folder, at in asked.items() if datetime.fromisoformat(at).astimezone().date() == today)
 
 
-def answer(question: str) -> dict:
-    """The checked result, as answer.py wrote it. Costs money."""
+def answer(question: str, slack: str = "") -> dict:
+    """The checked result, as answer.py wrote it. Costs money. The metrics find the owner's button through the id of the Slack message."""
     question = question.strip()
     if not question or len(question) > LONGEST_QUESTION:
         raise sources.Refused(f"Ask a question of at most {LONGEST_QUESTION} characters")
     if not FILE.is_file():
         raise sources.Refused("There is no knowledge base yet. Run update first")
     if sources.mask([question]) != [question]:
-        raise sources.Refused("The question holds a real secret. It was not stored or sent")
+        raise sources.HoldsSecret("The question holds a real secret. It was not stored or sent")
     config = start.load_config(agent=AGENT)
     if spent_today(config.usd_per_question) + config.usd_per_question > config.usd_per_day:
         raise sources.Refused(f"The limit of today, ${config.usd_per_day:.2f}, leaves no room for another question")
@@ -96,7 +99,7 @@ def answer(question: str) -> dict:
     evidence.mkdir()
     output.mkdir()
     built = datetime.fromtimestamp(FILE.stat().st_mtime).date().isoformat()
-    asked = {"question": question, "asked": datetime.now().astimezone().isoformat(timespec="seconds"), "built": built}
+    asked = {"question": question, "asked": datetime.now().astimezone().isoformat(timespec="seconds"), "built": built, **({"slack": slack} if slack else {})}
     try:
         for place in (folder, evidence):
             (place / "question.json").write_text(json.dumps(asked, ensure_ascii=False), encoding="utf-8")
@@ -115,9 +118,19 @@ def answer(question: str) -> dict:
     return {**asked, **json.loads(text)}
 
 
-def place(source: dict) -> str:
+def name(source: dict) -> str:
     version = f", {source['version']}" if source["version"] else ""
-    return f"  {source['title'] or source['path']} ({source['kind']}, {source['date']}{version})\n  {source['link']}"
+    return f"{source['title'] or source['path']} ({source['kind']}, {source['date']}{version})"
+
+
+def place(source: dict) -> str:
+    return f"  {name(source)}\n  {source['link']}"
+
+
+def ending(result: dict) -> str:
+    left = result["leftOut"]
+    out = f"{settings.counted(left, 'statement')} {'was' if left == 1 else 'were'} left out, because {'its source' if left == 1 else 'their sources'} could not be proven\n\n"
+    return f"{out if left else ''}Knowledge base of {result['built']}. Cost: ${result['ai']['costUsd']:.2f}"
 
 
 def tell(result: dict) -> int:
@@ -131,10 +144,81 @@ def tell(result: dict) -> int:
         print(f"Not found. {result['missing']}".strip(), end="\n\n")
         if result["passages"]:
             print("Closest places, not an answer:", *(place(passage) for passage in result["passages"][:CLOSEST]), sep="\n", end="\n\n")
-    if left := result["leftOut"]:
-        print(f"{settings.counted(left, 'statement')} {'was' if left == 1 else 'were'} left out, because {'its source' if left == 1 else 'their sources'} could not be proven\n")
-    print(f"Knowledge base of {result['built']}. Cost: ${result['ai']['costUsd']:.2f}")
+    print(ending(result))
     return 0
+
+
+def message(result: dict) -> dict:
+    """The same for Slack. Contract: docs/features/004-slack-approvals/contracts/local-messages.md"""
+    if result["result"] == "cancelled":
+        return {"kind": "no-answer", "parts": [], "text": result["reason"]}
+
+    def shown(source: dict) -> dict:
+        return {"name": name(source), "quote": source.get("quote", ""), "link": source["link"]}
+
+    parts = [{"text": statement["text"], "sources": [shown(source) for source in statement["sources"]]} for statement in result["statements"]]
+    if not parts:
+        parts = [{"text": f"Not found. {result['missing']}".strip(), "sources": []}]
+        if closest := result["passages"][:CLOSEST]:
+            parts.append({"text": "Closest places, not an answer:", "sources": [shown(source) for source in closest]})
+    return {"kind": "answer", "parts": parts, "text": ending(result)}
+
+
+def answer_slack(inbox: Path) -> None:
+    """Answers the questions of /ask, one after the other. Each one is tried once, because it costs money."""
+    for path in sorted(inbox.glob("ask-*.answer.json"), key=lambda path: path.stat().st_mtime_ns):
+        found = re.fullmatch(r"ask-([0-9a-f]{12})\.answer\.json", path.name)
+        if not found or (inbox / f"answer-{found[1]}.json").exists():
+            continue
+        try:
+            asked = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        question = asked.get("question") if isinstance(asked, dict) else None
+        if not isinstance(question, str) or not question.strip() or asked.get("id") != f"ask-{found[1]}" or asked.get("answer") != "ask":
+            continue
+        id, started = f"answer-{found[1]}", inbox / f"ask-{found[1]}.started"
+        try:
+            if started.exists():
+                raise sources.Refused("The watcher was stopped while it worked on this question. Ask again")
+            started.touch()
+            content = message(answer(question, id))
+        except sources.HoldsSecret as reason:
+            question = "(removed, because it holds a real secret)"
+            write_whole(path, {**asked, "question": question})
+            content = {"kind": "no-answer", "parts": [], "text": f"{reason}. Delete it in Slack too, and replace the secret"}
+        except (sources.Refused, NoEvidence, settings.Wrong) as reason:
+            content = {"kind": "no-answer", "parts": [], "text": str(reason)}
+        except Exception as error:
+            content = {"kind": "no-answer", "parts": [], "text": f"The question failed: {type(error).__name__}. Its record is in agent-runs/{QUESTIONS}"}
+        write_whole(inbox / f"{id}.json", {"id": id, "run": 0, "question": question, **content})
+
+
+def metrics(days: int) -> None:
+    """The numbers of FR-018, from the records on this computer. Free."""
+    runs, since = start.ROOT / "agent-runs", datetime.now().astimezone() - timedelta(days=days)
+    results, buttons, costs = [], Counter(), []
+    for file in (runs / QUESTIONS).glob("*/question.json"):
+        asked = json.loads(file.read_text(encoding="utf-8"))
+        if datetime.fromisoformat(asked["asked"]) < since:
+            continue
+        output = file.parent / "output" / "result.json"
+        results.append(json.loads(output.read_text(encoding="utf-8")) if output.is_file() else {"result": "cancelled"})
+        costs.append(cost(file.parent, math.nan))
+        pressed = runs / "inbox" / f"{asked.get('slack')}.answer.json"
+        buttons[json.loads(pressed.read_text(encoding="utf-8"))["answer"] if pressed.is_file() else "none"] += 1
+    print(f"Questions of the last {settings.counted(days, 'day')}: {len(results)}")
+    if not results:
+        return
+    counts = Counter(result["result"] for result in results)
+    print(*(f"{kind.capitalize()}: {counts[kind]} ({counts[kind] / len(results):.0%})" for kind in ("answered", "not found", "cancelled")), sep="\n")
+    print(f"Statements sent back by the check: {sum(len(result.get('refused', [])) for result in results)}, left out in the end: {sum(result.get('leftOut', 0) for result in results)}")
+    print(f"Helpful: {buttons['helpful']}, Wrong: {buttons['wrong']}, no button: {buttons['none']}")
+    if seconds := [result["ai"]["durationSeconds"] for result in results if result["result"] != "cancelled"]:
+        print(f"Time of the AI for each answer: {sum(seconds) / len(seconds):.1f} s on average, {max(seconds):.1f} s at most")
+    known = [value for value in costs if not math.isnan(value)]
+    unknown = len(costs) - len(known)
+    print(f"Cost: ${sum(known):.2f}" + (f", and {settings.counted(unknown, 'question')} with unknown cost" if unknown else ""))
 
 
 def main(arguments: list[str]) -> int:
@@ -143,12 +227,15 @@ def main(arguments: list[str]) -> int:
     commands.add_parser("update", help="read the merged files again")
     commands.add_parser("search", help="show the best places, without AI").add_argument("words", nargs="+")
     commands.add_parser("ask", help="answer a question with sources; draws additional cost").add_argument("words", nargs="+")
+    commands.add_parser("metrics", help="how the knowledge base was used").add_argument("--days", type=int, default=7, choices=range(1, 3651), metavar="DAYS")
     options = parser.parse_args(arguments)
     try:
         if options.command == "update":
             update()
         elif options.command == "ask":
             return tell(answer(" ".join(options.words)))
+        elif options.command == "metrics":
+            metrics(options.days)
         else:
             show(" ".join(options.words))
     except (sources.Refused, NoEvidence, settings.Wrong, Unavailable) as reason:

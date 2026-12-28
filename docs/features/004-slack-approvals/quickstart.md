@@ -23,6 +23,10 @@ The owner does part 1 and enters every key. Nothing here has been tried yet: the
          description: How the root cause agent worked
          usage_hint: "[F-003]"
          should_escape: true
+       - command: /ask
+         description: Ask the knowledge base
+         usage_hint: "May a transcript show the agent's email address?"
+         should_escape: false
    oauth_config:
      scopes:
        bot:
@@ -36,9 +40,11 @@ The owner does part 1 and enters every key. Nothing here has been tried yet: the
      token_rotation_enabled: false
    ```
 
-   The bot can write messages and receive its buttons and command. It cannot read any channel. With Socket Mode it needs no public address.
+   The bot can write messages and receive its buttons and commands. It cannot read any channel. With Socket Mode it needs no public address.
 3. **Basic Information → App-Level Tokens**: create a token with only the scope `connections:write`. This is `SLACK_APP_TOKEN`
 4. **Install App**: install it. The bot token is `SLACK_BOT_TOKEN`.
+
+   For an app that exists already: add a missing command under **App Manifest**, save, and install the app again if Slack asks for it. The tokens stay the same.
 5. Create a private channel with only yourself, and type `/invite @ai-test-flow approvals` in it.
 6. Copy two IDs: the channel ID from the channel's details, and your member ID from your profile. Names do not work, because they can be changed.
 

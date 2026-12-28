@@ -25,7 +25,7 @@ REJECT = {
 BUTTONS = {
     "approved": "Approve", "rejected": "Reject",
     "investigate": "Investigate", "investigate-retest": "Investigate", "continue": "Continue", "keep-private": "Cancel",
-    "rerun": "Rerun", "request-changes": "Request changes", "change-text": "Change the text", "analyse-again": "Analyse again",
+    "rerun": "Rerun", "request-changes": "Request changes", "helpful": "Helpful", "wrong": "Wrong", "change-text": "Change the text", "analyse-again": "Analyse again",
 }
 
 # Requests on GitHub
@@ -38,6 +38,7 @@ REQUEST_LINK = "Request on GitHub"
 NOTHING_YET = "Nothing has been written yet."
 ORIGIN = "Started by {starter} in {repository}\nCommit {commit}\nFingerprint {fingerprint}"
 PART = "Run {run}, part {number} of {all}"
+PART_ONLY = "Part {number} of {all}"
 FILE = "{path}: {added} lines added, {removed} removed"
 OPEN_FILES = "{name}. Open every file before you approve"
 OPEN_TEXT = "{name}, {lines} lines. Open it before you approve"
@@ -110,11 +111,15 @@ LOCAL_TITLES = {
     "analysis": "Finished analysis: {finding}",
     "notice": "Result of your answer",
     "stats": "How the agent worked",
+    "answer": "Answer from the knowledge base",
+    "no-answer": "No answer to your question",
 }
 LOCAL_BUTTONS = {
     "investigate": "starts the root cause agent for the new failures of this run. It uses AI and draws additional cost. Without a press, nothing starts.",
     "continue": "publishes exactly this draft on a public branch. A bug or task still needs your Approve on its exact text.",
     "keep-private": "publishes nothing and deletes nothing. The draft stays on your computer. Use it for a possible new vulnerability.",
+    "helpful": "counts the answer as useful.",
+    "wrong": "counts it as wrong. Both only count in the metrics. They approve and change nothing.",
     "request-changes": "asks the agent for a new version with your note. You choose what it may change. This draft stays on your computer.",
     "rerun": "runs the same tests once more, with the same version and commit, to see whether the failure is stable. "
              "The failed run and its finding stay as they are. A rerun cannot close a bug.",
@@ -132,6 +137,15 @@ STATS_USAGE = "Type /stats for the last analysis, or /stats F-003 for one findin
 STATS_ASKED = "The watcher collects the statistics. They follow in the approvals channel in a few seconds, visible only to you."
 STATS_WATCHER_OFF = "The watcher is not running, so nothing was asked. Start agents/root_cause/watch.py on your computer, then type /stats again."
 STATS_FAILED = "Your question was not stored, because its file could not be written. Try again later."
+ASK_ONLY_OWNER = "Only the owner can ask."
+ASK_USAGE = "Type /ask and your question, for example: /ask May a transcript show the agent's email address?"
+ASK_TOO_LONG = "The question has {number} characters. At most 1,000 are allowed."
+ASK_SECRET = "The question seems to contain a secret or the address of the tracker. Nothing was stored. Remove it, then ask again."
+ASK_ASKED = "The watcher looks for the answer. It uses AI and draws additional cost. The answer follows in the approvals channel, usually within a minute."
+ASK_WATCHER_OFF = "The watcher is not running, so nothing was asked. Start agents/root_cause/watch.py on your computer, then ask again."
+COUNTED = "You pressed {button}. It counts in the metrics and changes nothing else."
+YOUR_QUESTION = "Your question"
+WRONG_LINK = "A link leads to a place that is not allowed"
 CANNOT_SHOW = "A message of the watcher cannot be shown"
 SLACK_REFUSED_LOCAL = "Slack did not take the complete message. Read the file in agent-runs/inbox"
 LOCAL_TOO_LARGE = "The file is too large"

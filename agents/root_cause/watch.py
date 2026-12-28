@@ -173,6 +173,19 @@ def show_alive(file: Path, stop: threading.Event) -> None:
     file.unlink(missing_ok=True)
 
 
+def answer_questions(inbox: Path, stop: threading.Event) -> None:
+    """Answers /ask in a thread of its own, so that a question and an analysis never wait for each other."""
+    # Here, because ask.py itself needs this file.
+    from knowledge import ask
+
+    while not stop.is_set():
+        try:
+            ask.answer_slack(inbox)
+        except OSError as error:
+            print(f"A question was not answered: {type(error).__name__}", file=sys.stderr, flush=True)
+        stop.wait(SECONDS_BETWEEN_SIGNS)
+
+
 def short(errors: list[str]) -> str:
     text = " ".join(errors[0].split()) if errors else "no error text"
     return text if len(text) <= 300 else f"{text[:300]} (cut)"
@@ -738,7 +751,7 @@ def main(arguments: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Tells the owner what happened after each failed test run.")
     parser.add_argument("--run", type=int, help="handle only this run, now, also if it ended before the first start")
     options = parser.parse_args(arguments)
-    stop, signs = threading.Event(), None
+    stop, threads = threading.Event(), []
     # The system frees the port also after a crash. Two watchers would pay twice.
     lock = socket.socket()
     try:
@@ -753,8 +766,10 @@ def main(arguments: list[str]) -> int:
             watcher.handle_named(options.run)
             return 0
         print("Waiting for failed runs. Stop with Ctrl+C", flush=True)
-        signs = threading.Thread(target=show_alive, args=(watcher.runs_folder / "inbox" / "watcher.alive", stop))
-        signs.start()
+        inbox = watcher.runs_folder / "inbox"
+        threads = [threading.Thread(target=show_alive, args=(inbox / "watcher.alive", stop)), threading.Thread(target=answer_questions, args=(inbox, stop))]
+        for thread in threads:
+            thread.start()
         while True:
             watcher.poll()
             time.sleep(SECONDS_BETWEEN_POLLS)
@@ -765,9 +780,9 @@ def main(arguments: list[str]) -> int:
         return 0
     finally:
         stop.set()
-        # Before the lock, so that it cannot remove the sign of the next watcher.
-        if signs:
-            signs.join()
+        # Before the lock, so that they cannot remove the sign of the next watcher or answer beside it.
+        for thread in threads:
+            thread.join()
         lock.close()
 
 

@@ -14,6 +14,7 @@ from tests.test_bot import SLACK_OWNER, FakeSlack
 
 PRINT = "f" * 64
 SECRET = "planted-Value-4711"
+FILE_LINK = f"https://github.com/{OWNER}/ai-test-flow/blob/{'a' * 40}/docs/decisions/0001-colour.md?plain=1#L1-L3"
 
 
 class LocalMessages(unittest.TestCase):
@@ -476,6 +477,96 @@ class LocalMessages(unittest.TestCase):
         self.assertGreater(len(posts), 1)
         self.assertEqual({post.get("only") for post in posts}, {SLACK_OWNER})
         self.assertNotIn("only", self.show()[0])
+
+    # /ask
+
+    def ask(self, text="Which lamps?", user=SLACK_OWNER, watched=True):
+        if watched:
+            (self.folder / "watcher.alive").touch()
+        self.bot.ask({"user_id": user, "text": text}, self.replies.append)
+
+    def show_answer(self, id="answer-0123456789ab", kind="answer", source=None, **more):
+        source = {"name": "0001: Colour (decision, 2026-12-20)", "quote": "We chose blue lanterns.", "link": FILE_LINK, **(source or {})}
+        content = {"question": "Which <!channel> lamps?", "parts": [{"text": "Blue ones, *bold*.", "sources": [source]}], "run": 0, "text": "Cost: $0.13", **more}
+        return self.show(id, kind, **content)
+
+    def test_ask_passes_the_question_to_the_watcher(self):
+        self.ask("  Why is `password=letmein123` in a test?  ")
+        question, = self.answers()
+        self.assertRegex(question["id"], r"^ask-[0-9a-f]{12}$")
+        self.assertEqual((question["answer"], question["question"]), ("ask", "Why is `password=letmein123` in a test?"))
+        self.assertIn("additional cost", self.replies[0])
+        self.assertEqual(self.slack.posts, [])
+
+    def test_ask_refuses_and_stores_nothing(self):
+        self.ask(user="U0OTHER")
+        self.ask("  ")
+        self.ask("x" * 1_001)
+        self.ask(f"Is {SECRET} right?")
+        self.ask("Is xoxb-" + "1234567890 right?")
+        (self.folder / "watcher.alive").unlink()
+        self.ask(watched=False)
+        self.assertEqual(self.answers(), [])
+        for text, reply in zip(("Only the owner", "/ask May", "1001", "secret", "secret", "not running"), self.replies, strict=True):
+            self.assertIn(text, reply)
+            self.assertNotIn(SECRET, reply)
+
+    def test_an_answer_shows_question_quote_and_link_as_plain_text(self):
+        post, = self.show_answer()
+        items = [item for block in post["blocks"] if block["type"] == "rich_text" for part in block["elements"] for item in part["elements"]]
+        for text in ("Which <!channel> lamps?", "Blue ones, *bold*.", "We chose blue lanterns.", "Cost: $0.13"):
+            self.assertIn({"type": "text", "text": text}, items)
+        self.assertIn({"type": "link", "url": FILE_LINK, "text": "0001: Colour (decision, 2026-12-20)"}, items)
+        self.assertNotIn("only", post)
+        self.assertEqual([button["action_id"] for button in self.buttons()], ["helpful", "wrong"])
+
+    def test_the_parts_of_a_long_answer_name_no_run(self):
+        posts = self.show_answer(parts=[{"text": f"Statement {number}", "sources": []} for number in range(60)])
+        self.assertIn("Part 1 of 2", json.dumps(posts[0]))
+        self.assertNotIn("Run 0", json.dumps(posts))
+        self.assertEqual([bool(self.buttons(index)) for index in range(len(posts))], [False, True])
+
+    def test_no_answer_has_no_buttons(self):
+        post, = self.show_answer(kind="no-answer", parts=[], text="The limit of today is reached")
+        self.assertIn("limit of today", json.dumps(post))
+        self.assertEqual(self.buttons(), [])
+
+    def test_helpful_and_wrong_only_count(self):
+        for number, name in enumerate(("helpful", "wrong")):
+            self.show_answer(f"answer-00000000000{number}")
+            self.press(name, user="U0OTHER")
+            self.press(name)
+            self.press(name)
+            stored = json.loads((self.folder / f"answer-00000000000{number}.answer.json").read_text(encoding="utf-8"))
+            self.assertEqual((stored["answer"], set(stored)), (name, {"id", "answer", "time"}))
+            self.assertIn("changes nothing else", json.dumps(self.slack.updates[-1]))
+        self.assertEqual(len(self.answers()), 2)
+
+    def test_only_links_to_our_sources(self):
+        run = f"https://github.com/{OWNER}/ai-test-flow-tests/actions/runs/7"
+        for number, link in enumerate((run, "https://www.chatwoot.com/hc/user-guide/articles/1677-labels")):
+            self.assertIn(link, json.dumps(self.show_answer(f"answer-10000000000{number}", source={"link": link})))
+        wrong = ["https://evil.example/x", FILE_LINK.replace(OWNER, "someone-else"), FILE_LINK.replace("ai-test-flow/", "other/"), FILE_LINK.replace("docs/", "../../../"),
+                 FILE_LINK.replace("https", "http"), "javascript:alert(1)", f"{run}\n", "https://www.chatwoot.com/hc/user-guide/../../x", "https://www.chatwoot.com.evil.example/hc/user-guide/x", ""]  # fmt: skip
+        for number, link in enumerate(wrong):
+            with self.subTest(link):
+                shown = json.dumps(self.show_answer(f"answer-2000000000{number:02}", source={"link": link}))
+                self.assertIn("cannot be shown", shown)
+                self.assertNotIn("Blue ones", shown)
+
+    def test_an_answer_that_does_not_fit_is_not_shown(self):
+        part = {"text": "Blue ones", "sources": []}
+        cases = [{"question": None}, {"question": " "}, {"question": 5}, {"parts": None}, {"parts": "x"}, {"parts": ["x"]}, {"parts": [{**part, "more": 1}]}, {"parts": [{"text": "Blue ones"}]},
+                 {"parts": [{**part, "text": " "}]}, {"parts": [{**part, "sources": [{"name": "Blue ones"}]}]}, {"run": 5}, {"finding": "F-001"}, {"kind": "notice"},
+                 {"question": f"Blue ones {SECRET}"}, {"source": {"quote": f"Blue ones {SECRET}"}}, {"source": {"name": "Blue ones dev.azure.com/x"}}]  # fmt: skip
+        for number, change in enumerate(cases):
+            with self.subTest(change):
+                shown = json.dumps(self.show_answer(f"answer-3000000000{number:02}", **change))
+                self.assertIn("cannot be shown", shown)
+                self.assertNotIn("Blue ones", shown)
+
+    def test_an_answer_may_quote_text_about_secrets(self):
+        self.assertIn("letmein123", json.dumps(self.show_answer(source={"quote": "A planted `password=letmein123` is found"})))
 
 
 if __name__ == "__main__":
