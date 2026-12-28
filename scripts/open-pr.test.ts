@@ -47,7 +47,7 @@ test('a draft is pushed to its branch, with nothing else and without a pull requ
   git(root, 'init', '-q', '--bare', '-b', 'main', origin);
   git(root, 'clone', '-q', origin, clone);
   mkdirSync(join(clone, 'scripts'));
-  for (const name of ['check-local-files.mjs', 'check-work-item-links.ts']) writeFileSync(join(clone, 'scripts', name), '');
+  for (const name of ['check_local_files.py', 'check_work_item_links.py']) writeFileSync(join(clone, 'scripts', name), '');
   writeFileSync(join(clone, 'other.txt'), 'main');
   git(clone, 'add', '.');
   git(clone, 'commit', '-qm', 'main');
@@ -58,9 +58,11 @@ test('a draft is pushed to its branch, with nothing else and without a pull requ
   chmodSync(join(clone, 'findings', 'F-002', 'finding.json'), 0o755);
   writeFileSync(join(clone, 'other.txt'), 'not part of the draft');
   mkdirSync(join(clone, 'ai-test-flow-tests', '.git'), { recursive: true });
-  // Stands in for GitHub, npm and the clone of the test repository. A call of curl would be a pull request.
+  // Stands in for GitHub, npm, Python and the clone of the test repository. A call of curl would be a pull request.
   mkdirSync(bin);
   writeFileSync(join(bin, 'npm'), '#!/bin/bash\n');
+  // Reads its input like the real check; otherwise the pipe may break.
+  writeFileSync(join(bin, 'python3'), '#!/bin/bash\ncat > /dev/null\n');
   writeFileSync(join(bin, 'curl'), '#!/bin/bash\necho "curl was called" >&2; exit 9\n');
   writeFileSync(join(bin, 'git'), `#!/bin/bash\n[ "$1" = -C ] && exit 0\nexec "${process.platform === 'win32' ? '/mingw64/bin/git' : '/usr/bin/git'}" -c "url.${origin.replaceAll('\\\\', '/')}.insteadOf=https://github.com/AndreyPilipchenko/ai-test-flow.git" "$@"\n`);
   const unix = (path: string) => (process.platform === 'win32' ? path.replaceAll('\\', '/').replace(/^(\w):/, (_, drive) => `/${drive.toLowerCase()}`) : path);

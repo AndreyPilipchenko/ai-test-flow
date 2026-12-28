@@ -46,5 +46,5 @@ ai-test-flow is a spec-driven, human-in-the-loop AI quality workflow, tested aga
 - In pull requests and commits, write only plain `AB#<id>`. `Fixes AB#<id>` would close the bug without approval.
 - Results and finished tasks go into the next pull request that is needed anyway, not into one of their own.
 - Stage named files; never use `git add -A` or `git add .`.
-- Before suggesting a commit, run `npm run test:scripts` and `npm run check:local-files`, after staging.
+- Before suggesting a commit, run `npm run test:scripts`, `python -m unittest discover -s scripts` and `npm run check:local-files`, after staging.
 - Never commit, link to or quote ignored local planning files.

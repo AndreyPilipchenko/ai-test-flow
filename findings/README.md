@@ -11,7 +11,7 @@ Redacted root cause analysis records, one folder per finding:
 | `F-001/receipts/` | Record of each approved bug write |
 | `F-001/prevention.md` | What catches the bug from now on, and what could still get through |
 
-`node scripts/check-finding.ts` rejects quotes that are not in the evidence, and a "confirmed" cause without a proving check. It also rejects a product defect without proof when the test did not fail an assertion or the app was not healthy. A person still judges the reasoning.
+`python scripts/check_finding.py` rejects quotes that are not in the evidence, and a "confirmed" cause without a proving check. It also rejects a product defect without proof when the test did not fail an assertion or the app was not healthy. A person still judges the reasoning.
 
 `finding.md` is made from `finding.json`. After a change there, run `python agents/root_cause/readable.py findings/F-001`; a check fails if the page is out of date.
  Possible Chatwoot vulnerabilities are reported privately and are not recorded here until resolved.

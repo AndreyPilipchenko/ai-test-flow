@@ -9,8 +9,8 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "check:local-files": "node scripts/check-local-files.mjs",
-    "check:traceability": "node scripts/traceability.ts",
+    "check:local-files": "python scripts/check_local_files.py",
+    "check:traceability": "python scripts/traceability.py",
     "test": "node --env-file=.env ai-test-flow-tests/node_modules/@playwright/test/cli.js test",
     "test:scripts": "node --test \"scripts/**/*.test.{mjs,ts}\" \"src/core/**/*.test.ts\"",
     "typecheck": "tsc"

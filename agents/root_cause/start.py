@@ -122,7 +122,7 @@ def run_container(evidence: Path, output: Path, arguments: list[str], module: st
 
 
 def check_finding(folder: Path) -> bool:
-    return subprocess.run(["node", str(ROOT / "scripts" / "check-finding.ts"), str(folder)]).returncode == 0
+    return subprocess.run([sys.executable, str(ROOT / "scripts" / "check_finding.py"), str(folder)]).returncode == 0
 
 
 def start(arguments: list[str]) -> int:

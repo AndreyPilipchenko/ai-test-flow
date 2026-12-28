@@ -61,11 +61,13 @@ test('the evidence says for each case whether its test was up to date', () => {
   save('specs/SPEC-001-x/test-cases.md', '| TC-001 | A | AC-1 | x |\n| TC-002 | B | AC-1 | x |\n| TC-003 | C | AC-1 | x |\n');
   const record = (id: string, value: string) =>
     save(`tests/${id}.spec.ts`, `test('x', { tag: '@${id}', annotation: { type: 'case', description: '${id} ${value}' } }, () => {});`);
-  const outcomes = { version: 'v1', startedAt: '', errors: [], tests: ['TC-001', 'TC-002'].map((id) => ({ id })) } as any;
+  const outcomes = join(root, 'outcomes.json');
+  writeFileSync(outcomes, JSON.stringify({ tests: ['TC-001', 'TC-002'].map((id) => ({ id })) }));
   const [first] = caseList(project, outcomes);
   record('TC-001', first!.fingerprint);
   record('TC-002', '00000000');
   const list = caseList(project, outcomes);
   assert.deepEqual(list.map(({ id, status }) => [id, status]), [['TC-001', 'automated'], ['TC-002', 'outdated'], ['TC-003', 'planned']]);
+  assert.throws(() => caseList(project, join(root, 'none.json')), /could not be read/);
   assert.deepEqual(list[0], { id: 'TC-001', status: 'automated', fingerprint: first!.fingerprint });
 });

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import type { RunOutcomes } from '../src/core/outcome-reporter.ts';
 import { knownSecrets, redact } from '../src/core/redact.ts';
-import { checkFinding } from './check-finding.ts';
+import { runPython } from './run-python.ts';
 
 const gate = 'azure-devops';
 const approvalBot = 'ai-test-flow-approvals';
@@ -272,7 +272,9 @@ async function buildPreview(context: Context, drafts: string): Promise<Preview> 
   const folder = join(onMain ? context.root : drafts, 'findings', id);
   if (!existsSync(join(folder, 'finding.json'))) throw new Stop(`${id} has no finding.json`);
   const finding = JSON.parse(readText(join(folder, 'finding.json')));
-  const problems = checkFinding(folder, finding);
+  const check = runPython('check_finding.py', [folder]);
+  const problems = check.stderr.split(/\r?\n/).filter(Boolean).map((line) => line.replace(`${folder}: `, ''));
+  if (check.status !== 0 && !problems.length) problems.push('the check stopped without a reason');
   if (finding.id !== id) problems.push('The id does not match its folder');
   if (problems.length) throw new Stop(`${id} fails the finding check: ${problems.join('; ')}`);
   const unknown = finding.causes[0].route === 'unknown';
