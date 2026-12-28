@@ -50,7 +50,7 @@ jobs:
           node-version: 24.24.0
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/publish-bug.ts preview
+        run: python3 scripts/publish_bug.py preview
       # The approval bot shows this file in Slack.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -78,7 +78,7 @@ jobs:
           AZURE_DEVOPS_ORG: ${{ secrets.AZURE_DEVOPS_ORG }}
           AZURE_DEVOPS_PROJECT: ${{ secrets.AZURE_DEVOPS_PROJECT }}
           AZURE_DEVOPS_TOKEN: ${{ secrets.AZURE_DEVOPS_TOKEN }}
-        run: node scripts/publish-bug.ts write
+        run: python3 scripts/publish_bug.py write
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

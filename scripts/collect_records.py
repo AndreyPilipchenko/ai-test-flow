@@ -89,7 +89,7 @@ def read_receipts(get: Callable[[str], Any], download: Callable[[int], bytes], m
 
 
 def check_draft(root: Path, ref: str, own: str) -> None:
-    """The same rules as for a bug request, see publish-bug.ts."""
+    """The same rules as for a bug request, see publish_bug.py."""
     foreign = git(root, "diff", "--name-only", "--no-renames", "-z", f"origin/main...{ref}").split("\0")
     if any(path and not path.startswith(own) for path in foreign):
         raise Refused(f"its branch changes files outside {own}")

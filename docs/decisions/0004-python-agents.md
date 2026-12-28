@@ -14,7 +14,7 @@ New AI agents are written in Python with [LangGraph](https://docs.langchain.com/
 
 Existing TypeScript checks keep working. They move to Python when they need a change anyway, and only after both versions give the same result on the same inputs.
 
-**Changed 2026-12-28:** the owner moved the checks to Python without waiting for another change: local files, work item links, risk tier, findings and traceability. So did the scripts that collect the evidence and build the report. The masking of secrets stays TypeScript, because Playwright's reporter loads it. Python scripts ask it through `scripts/masking.py`, so that its rules exist only once.
+**Changed 2026-12-28:** the owner moved the checks to Python without waiting for another change: local files, work item links, risk tier, findings and traceability. So did the scripts that collect the evidence, build the report and publish a bug. The masking of secrets stays TypeScript, because Playwright's reporter loads it. Python scripts ask it through `scripts/masking.py`, so that its rules exist only once.
 
 ## Why
 
