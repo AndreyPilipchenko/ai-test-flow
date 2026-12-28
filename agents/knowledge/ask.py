@@ -1,6 +1,7 @@
 """The owner's commands for the knowledge base.
 
 Usage: uv run --locked --project approvals python agents/knowledge/ask.py update
+       uv run --locked --project approvals python agents/knowledge/ask.py sync
        uv run --locked --project approvals python agents/knowledge/ask.py search <words>
        uv run --locked --project approvals python agents/knowledge/ask.py ask <question>
        uv run --locked --project approvals python agents/knowledge/ask.py metrics --days 7
@@ -18,13 +19,14 @@ from pathlib import Path
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1])]
 import settings  # noqa: E402
-from knowledge import search, sources  # noqa: E402
+from knowledge import help_center, search, sources  # noqa: E402
 from root_cause import start, stats  # noqa: E402
 from root_cause.evidence import Refused as NoEvidence  # noqa: E402
 from root_cause.publish import NotAllowed, Unavailable  # noqa: E402
 from root_cause.watch import TestRuns, Watcher, fetch, keys, run_agent, write_whole  # noqa: E402
 
 FILE = sources.ROOT / "agent-runs" / "knowledge" / "search.db"
+HELP_CENTER = FILE.with_name("help-center.json")
 SHOWN = 5
 AGENT = "knowledge"
 # In agent-runs/. One folder for each question.
@@ -46,6 +48,9 @@ def update() -> None:
         passages += sources.results(test_runs())
     except (Unavailable, NotAllowed, NoEvidence, OSError) as reason:
         print(f"Without the latest test results: {reason}")
+    passages += help_center.passages(HELP_CENTER)
+    if not HELP_CENTER.is_file():
+        print("Without the Chatwoot help center. Run sync to read it")
     places = sources.build(FILE, passages)
     counts = Counter(passage.kind for passage in passages)
     print(f"Built from {len(passages)} passages: {', '.join(f'{counts[kind]} {kind}' for kind in sources.KINDS if counts[kind])}")
@@ -81,12 +86,13 @@ def spent_today(most: float) -> float:
     return sum(cost(folder, most) for folder, at in asked.items() if datetime.fromisoformat(at).astimezone().date() == today)
 
 
-def answer(question: str, slack: str = "") -> dict:
-    """The checked result, as answer.py wrote it. Costs money. The metrics find the owner's button through the id of the Slack message."""
+def answer(question: str, file: Path | None = None, **notes) -> dict:
+    """The checked result, as answer.py wrote it. Costs money. The notes go into the record: the id of a Slack message, or that it is a validation."""
+    file = file or FILE
     question = question.strip()
     if not question or len(question) > LONGEST_QUESTION:
         raise sources.Refused(f"Ask a question of at most {LONGEST_QUESTION} characters")
-    if not FILE.is_file():
+    if not file.is_file():
         raise sources.Refused("There is no knowledge base yet. Run update first")
     if sources.mask([question]) != [question]:
         raise sources.HoldsSecret("The question holds a real secret. It was not stored or sent")
@@ -98,12 +104,12 @@ def answer(question: str, slack: str = "") -> dict:
     evidence, output = folder / "evidence", folder / "output"
     evidence.mkdir()
     output.mkdir()
-    built = datetime.fromtimestamp(FILE.stat().st_mtime).date().isoformat()
-    asked = {"question": question, "asked": datetime.now().astimezone().isoformat(timespec="seconds"), "built": built, **({"slack": slack} if slack else {})}
+    built = datetime.fromtimestamp(file.stat().st_mtime).date().isoformat()
+    asked = {"question": question, "asked": datetime.now().astimezone().isoformat(timespec="seconds"), "built": built, **notes}
     try:
         for place in (folder, evidence):
             (place / "question.json").write_text(json.dumps(asked, ensure_ascii=False), encoding="utf-8")
-        shutil.copyfile(FILE, evidence / "search.db")
+        shutil.copyfile(file, evidence / "search.db")
         start.take_config(evidence, AGENT)
         reason = run_agent(evidence, output, [], module="knowledge.answer", agent=AGENT)
     except KeyboardInterrupt:
@@ -120,7 +126,8 @@ def answer(question: str, slack: str = "") -> dict:
 
 def name(source: dict) -> str:
     version = f", {source['version']}" if source["version"] else ""
-    return f"{source['title'] or source['path']} ({source['kind']}, {source['date']}{version})"
+    told = ", what users are told" if source["kind"] == "help center" else ""
+    return f"{source['title'] or source['path']} ({source['kind']}{told}, {source['date']}{version})"
 
 
 def place(source: dict) -> str:
@@ -182,7 +189,7 @@ def answer_slack(inbox: Path) -> None:
             if started.exists():
                 raise sources.Refused("The watcher was stopped while it worked on this question. Ask again")
             started.touch()
-            content = message(answer(question, id))
+            content = message(answer(question, slack=id))
         except sources.HoldsSecret as reason:
             question = "(removed, because it holds a real secret)"
             write_whole(path, {**asked, "question": question})
@@ -200,7 +207,8 @@ def metrics(days: int) -> None:
     results, buttons, costs = [], Counter(), []
     for file in (runs / QUESTIONS).glob("*/question.json"):
         asked = json.loads(file.read_text(encoding="utf-8"))
-        if datetime.fromisoformat(asked["asked"]) < since:
+        # The fixed questions of validate.py say nothing about how it is used.
+        if datetime.fromisoformat(asked["asked"]) < since or asked.get("validation"):
             continue
         output = file.parent / "output" / "result.json"
         results.append(json.loads(output.read_text(encoding="utf-8")) if output.is_file() else {"result": "cancelled"})
@@ -225,12 +233,15 @@ def main(arguments: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Finds places in the documentation, findings and tests of this project.")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("update", help="read the merged files again")
+    commands.add_parser("sync", help="read new and changed articles of the Chatwoot help center, then update")
     commands.add_parser("search", help="show the best places, without AI").add_argument("words", nargs="+")
     commands.add_parser("ask", help="answer a question with sources; draws additional cost").add_argument("words", nargs="+")
     commands.add_parser("metrics", help="how the knowledge base was used").add_argument("--days", type=int, default=7, choices=range(1, 3651), metavar="DAYS")
     options = parser.parse_args(arguments)
     try:
-        if options.command == "update":
+        if options.command in ("update", "sync"):
+            if options.command == "sync":
+                help_center.sync(HELP_CENTER)
             update()
         elif options.command == "ask":
             return tell(answer(" ".join(options.words)))

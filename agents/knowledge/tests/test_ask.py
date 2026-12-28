@@ -30,6 +30,7 @@ class Commands(unittest.TestCase):
         repositories(self.root)
         self.runs = mock.Mock(**{"finished.return_value": []})
         for patch in (mock.patch.object(ask, "FILE", self.root / "agent-runs" / "knowledge" / "search.db"), mock.patch.object(ask, "fetch"),
+                      mock.patch.object(ask, "HELP_CENTER", self.root / "agent-runs" / "knowledge" / "help-center.json"),
                       mock.patch.object(ask, "test_runs", lambda: self.runs), mock.patch.object(sources, "ROOT", self.root),
                       mock.patch.object(sources, "mask", side_effect=list), mock.patch.dict("os.environ", APP_PASSWORD=SECRET)):  # fmt: skip
             patch.start()
@@ -51,6 +52,18 @@ class AskTest(Commands):
         self.assertEqual(code, 0)
         for wanted in ("1. 0001: Colour", "decision, 2026-12-20", "We chose blue lanterns.", "https://github.com/someone/ai-test-flow/blob/"):
             self.assertIn(wanted, text)
+
+    def test_sync_adds_the_help_center(self):
+        def sync(file):
+            ask.write_whole(file, {"17-lamps": {"title": "How to buy a lamp", "date": "2026-10-20", "text": "Go to **Shop**.\n\n## Payment\n\nPay with a banknote.\n"}})
+
+        self.assertIn("Without the Chatwoot help center", self.run_command("update")[1])
+        with mock.patch.object(ask.help_center, "sync", sync):
+            self.assertIn("2 help center", self.run_command("sync")[1])
+        passage, = ask.search.search(ask.FILE, "banknote", 5)
+        self.assertEqual((passage.kind, passage.title, passage.date), ("help center", "How to buy a lamp > Payment", "2026-10-20"))
+        self.assertTrue(is_source(passage.link, "someone"))
+        self.assertIn("(help center, what users are told, 2026-10-20)", ask.name(vars(passage)))
 
     def test_nothing_found(self):
         self.run_command("update")
@@ -81,7 +94,7 @@ class AskTest(Commands):
         self.assertIn("line 1", text)
 
 
-class QuestionTest(Commands):
+class Questions(Commands):
     """The whole way of a question, with a fake model instead of the container."""
 
     def setUp(self):
@@ -112,6 +125,8 @@ class QuestionTest(Commands):
             lines = [{"step": "guess", "result": "answered", "seconds": 1, "costUsd": cost}, *([{"step": "end", "result": "answered"}] if end else [])]
             (folder / "output" / "run.jsonl").write_text("\n".join(json.dumps(line) for line in lines))
 
+
+class QuestionTest(Questions):
     def test_shows_statement_quote_source_date_and_cost(self):
         code, text = self.ask()
         self.assertEqual(code, 0, text)
@@ -268,6 +283,10 @@ class QuestionTest(Commands):
         for wanted in ("last 7 days: 3\n", "Answered: 1 (33%)", "Not found: 1 (33%)", "Cancelled: 1 (33%)", "sent back by the check: 0, left out in the end: 0",
                        "Helpful: 0, Wrong: 1, no button: 2", "s on average", "Cost: $1.00, and 1 question with unknown cost"):  # fmt: skip
             self.assertIn(wanted, text)
+
+    def test_metrics_leave_out_the_validation(self):
+        ask.answer("Which lanterns?", validation=True)
+        self.assertIn("last 7 days: 0", self.run_command("metrics")[1])
 
     def test_metrics_without_questions(self):
         self.assertEqual(self.run_command("metrics", "--days", "1"), (0, "Questions of the last 1 day: 0\n"))

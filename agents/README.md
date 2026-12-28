@@ -97,12 +97,13 @@ uv run --locked --project agents python -m unittest discover -s agents
 
 ## Knowledge base
 
-Finds the right place in the documentation, findings, specs and tests of both repositories, or answers a question from them with sources. [Spec and plan](../docs/features/006-knowledge-base/spec.md)
+Finds the right place in the documentation, findings, specs and tests of both repositories and in the Chatwoot help center, or answers a question from them with sources. [Spec and plan](../docs/features/006-knowledge-base/spec.md)
 
 **Needs:** Git, Node 24, `.env`, and the clone of `ai-test-flow-tests` in this folder. `ask` also needs Docker and the sign-in or key of the [provider](#providers).
 
 ```text
 uv run --locked --project approvals python agents/knowledge/ask.py update
+uv run --locked --project approvals python agents/knowledge/ask.py sync
 uv run --locked --project approvals python agents/knowledge/ask.py search how many logins are allowed
 uv run --locked --project approvals python agents/knowledge/ask.py ask "May a transcript show the agent's email address?"
 uv run --locked --project approvals python agents/knowledge/ask.py metrics
@@ -112,10 +113,14 @@ uv run --locked --project agents python agents/knowledge/validate.py
 | Command | What it does |
 |---|---|
 | `update` | Reads the merged files of both repositories and the newest test results again. Run it after a merge. Drafts and local files never get in |
+| `sync` | Reads new and changed English articles of the Chatwoot help center, one at a time with a pause, then updates. The first time takes some minutes. The text stays on your computer. If the site does not answer or looks different, the old copy stays |
 | `search` | Shows the five best places with kind, date and link. Word search only: free, without AI |
 | `ask` | **Draws additional cost.** Answers with a quote and a link for every statement, or says "Not found" and names the closest places |
 | `metrics` | Shows how the knowledge base was used in the last 7 days, or in `--days 30`: questions, "Not found", statements that the check sent back, Helpful and Wrong, time and cost. Free |
-| `validate.py` | Measures how often the right place is among the first five, with the questions of [questions.json](knowledge/questions.json). Also runs in each pull request |
+| `validate.py` | Measures how often the right place is among the first five, with the questions of [questions.json](knowledge/questions.json). Also runs in each pull request, without the questions about the help center |
+| `validate.py --answers` | **Draws additional cost.** Asks all questions. At the limit of a day it stops; start it again the next day. Needs `--project approvals`, like the next two |
+| `validate.py --judge` | Shows 20 answers, and those to questions without an answer. You type `y` or `n`: does the source support the statement, is the answer right? Ctrl+C stops, and nothing is lost |
+| `validate.py --report` | All numbers of the validation as Markdown |
 
 - **`search` finds words, not meaning.** "Security hole" does not find "vulnerability". Try other words. `ask` lets the AI guess fitting words first.
 - **Code checks that every quote exists.** It cannot check that the quote proves the statement, so open the link before you rely on an answer. Statements without a real quote are left out, and the answer says how many.

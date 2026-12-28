@@ -552,5 +552,175 @@
     "question": "When will the tests for the mobile app be ready?",
     "places": [],
     "heldBack": false
+  },
+  {
+    "id": "Q-39",
+    "question": "Could two of us answer the same customer by accident?",
+    "places": [
+      {
+        "path": "help-center/1732243644-preventing-agent-collision",
+        "text": "Agents can see when someone else is typing"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-40",
+    "question": "What happens to the open chats of a colleague who leaves the company?",
+    "places": [
+      {
+        "path": "help-center/1677482414-adding-agents",
+        "text": "is **unassigned**"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-41",
+    "question": "Can customers rate the help they got?",
+    "places": [
+      {
+        "path": "help-center/1677503828-how-to-enable-csat-surveys",
+        "text": "sends a survey to your customers"
+      },
+      {
+        "path": "help-center/1677229173-lesson-1-your-first-chatwoot-conversation",
+        "text": "asked to rate the experience"
+      },
+      {
+        "path": "help-center/1768303449-whats_app-csat-surveys-in-chatwoot",
+        "text": "rate your support"
+      },
+      {
+        "path": "help-center/1677141565-chatwoot-glossary",
+        "text": "CSAT, short for Customer Satisfaction"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-42",
+    "question": "Where do I get the key for calling the API?",
+    "places": [
+      {
+        "path": "help-center/1757445004-how-to-find-your-personal-access-token-in-chatwoot",
+        "text": "find your **Personal Access Token**"
+      },
+      {
+        "path": "help-center/1677839703-how-to-create-an-api-channel-inbox",
+        "text": "Profile settings → Access Token"
+      }
+    ],
+    "heldBack": true
+  },
+  {
+    "id": "Q-43",
+    "question": "Why does nobody tell me that a new message arrived?",
+    "places": [
+      {
+        "path": "help-center/1772103052-troubleshooting-why-am-i-not-receiving-notifications",
+        "text": "Go to **Profile settings → Notifications**"
+      },
+      {
+        "path": "help-center/1772103052-troubleshooting-why-am-i-not-receiving-notifications",
+        "text": "you won’t get “new message” notifications"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-44",
+    "question": "Can I stop one person from getting too many chats?",
+    "places": [
+      {
+        "path": "help-center/1741998212-agent-capacity",
+        "text": "caps how many open conversations"
+      },
+      {
+        "path": "help-center/1677238266-lesson-4-complete-your-customer-engagement-suite",
+        "text": "You can cap how many open conversations"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-45",
+    "question": "I lost my phone. How do I sign in when it normally shows me the code?",
+    "places": [
+      {
+        "path": "help-center/1758558189-multi_factor-authentication-mfa-in-chatwoot",
+        "text": "Enter a valid 6-digit code from your authenticator app (or use a backup code)"
+      },
+      {
+        "path": "help-center/1758558189-multi_factor-authentication-mfa-in-chatwoot",
+        "text": "Use backup code (alternative)"
+      },
+      {
+        "path": "help-center/1758558189-multi_factor-authentication-mfa-in-chatwoot",
+        "text": "as well as backup codes for emergency access"
+      }
+    ],
+    "heldBack": true
+  },
+  {
+    "id": "Q-46",
+    "question": "How do I make sure that a website visitor does not pretend to be someone else?",
+    "places": [
+      {
+        "path": "help-center/1677587479-how-to-enable-identity-validation-in-chatwoot",
+        "text": "disallowing impersonation"
+      },
+      {
+        "path": "help-center/1677587234-how-to-send-additional-user-information-to-chatwoot-using-sdk",
+        "text": "To disallow impersonation"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-47",
+    "question": "What does a customer see who writes to us at midnight?",
+    "places": [
+      {
+        "path": "help-center/1777421876-business-hours-and-auto_responder",
+        "text": "out-of-office reply on WhatsApp"
+      },
+      {
+        "path": "help-center/1777421876-business-hours-and-auto_responder",
+        "text": "see a custom message instead of nothing"
+      },
+      {
+        "path": "help-center/1677141565-chatwoot-glossary",
+        "text": "outside their working hours"
+      }
+    ],
+    "heldBack": false
+  },
+  {
+    "id": "Q-48",
+    "question": "Can I see who changed a setting last week?",
+    "places": [
+      {
+        "path": "help-center/1692251809-how-to-use-audit-logs",
+        "text": "keeps a record of the activities"
+      },
+      {
+        "path": "help-center/1692251809-how-to-use-audit-logs",
+        "text": "updated the account configuration"
+      }
+    ],
+    "heldBack": true
+  },
+  {
+    "id": "Q-49",
+    "question": "Can I answer customers from Microsoft Teams?",
+    "places": [],
+    "heldBack": false
+  },
+  {
+    "id": "Q-50",
+    "question": "Why are the conversations deleted together with a team?",
+    "places": [],
+    "heldBack": true
   }
 ]
