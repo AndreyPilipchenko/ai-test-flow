@@ -1,8 +1,8 @@
 # Contract: publish-bug command
 
 ```text
-node scripts/publish-bug.ts preview
-node scripts/publish-bug.ts write
+python3 scripts/publish_bug.py preview
+python3 scripts/publish_bug.py write
 ```
 
 | Input (environment) | Used by | Meaning |
