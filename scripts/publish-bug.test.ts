@@ -380,6 +380,13 @@ test('task: refused with a receipt, a retest run or a known cause', async () => 
   await assert.rejects(preview(context), /cause of F-001 is unknown/);
 });
 
+test('refuses a finding that fails its check, and names each problem', async () => {
+  finding['causes'][0].evidence[0].quote = 'made up by somebody';
+  finding['causes'][0].summary = '';
+  save('finding.json', finding);
+  await assert.rejects(preview(context), /F-001 fails the finding check: cause 1: summary is missing; cause 1: quote not found in outcomes\.json$/);
+});
+
 test('task: refused for a known cause', async () => {
   setEnv({ ACTION: 'task' });
   await assert.rejects(preview(context), /only for an unknown cause/);

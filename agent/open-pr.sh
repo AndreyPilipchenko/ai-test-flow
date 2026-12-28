@@ -38,8 +38,8 @@ remote fetch -q "https://github.com/$repo.git" main
 git switch -q -c "$branch" FETCH_HEAD
 # Files copied from Windows look executable, and Publish bug refuses programs in a draft.
 git ${draft:+-c core.fileMode=false} add -- "$@"
-node "$main/scripts/check-local-files.mjs"
-printf '%s\n%s\n' "$title" "$(cat "$body")" | node "$main/scripts/check-work-item-links.ts"
+python3 "$main/scripts/check_local_files.py"
+printf '%s\n%s\n' "$title" "$(cat "$body")" | python3 "$main/scripts/check_work_item_links.py"
 if [ "$REPO" = ai-test-flow ]; then
   npm ci --silent --ignore-scripts
   # The script tests build a report with the tools of the test repository.

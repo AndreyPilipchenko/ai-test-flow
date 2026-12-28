@@ -198,7 +198,7 @@ def download(run: int) -> bytes:
 
 
 def check_findings(folders: list[Path]) -> None:
-    if subprocess.run(["node", str(ROOT / "scripts" / "check-finding.ts"), *map(str, folders)]).returncode:
+    if subprocess.run([sys.executable, str(ROOT / "scripts" / "check_finding.py"), *map(str, folders)]).returncode:
         raise Refused("A finding does not pass its check")
 
 

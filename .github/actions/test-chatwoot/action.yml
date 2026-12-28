@@ -36,7 +36,7 @@ runs:
     - name: Every automated case has a result
       if: '!cancelled()'
       shell: bash
-      run: node scripts/traceability.ts test-results/outcomes.json
+      run: python3 scripts/traceability.py test-results/outcomes.json
     - name: Collect redacted evidence
       id: evidence
       if: always()
