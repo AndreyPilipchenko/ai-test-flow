@@ -2,7 +2,7 @@
 
 A portfolio project showing how a B2B SaaS team could use AI in quality work while people keep the decisions that matter.
 
-> **Status: early work.** The M0 trials are done; see the [results](docs/decisions/0001-m0-trials.md). M1a, one bug through the full loop, is almost done: two bugs went from a failed test to a closed bug, the second with every decision made in Slack. A few last checks are still open.
+> **Status: early work.** The M0 trials are done; see the [results](docs/decisions/0001-m0-trials.md). M1a, one bug through the full loop, is almost done: two bugs went from a failed test to a closed bug, the second with every decision made in Slack. A few last checks are still open. The knowledge base of M3 is built and answers in Slack; whether its answers are right is [only partly judged](docs/features/006-knowledge-base/results.md).
 
 ## Goal
 
@@ -49,7 +49,7 @@ failed run → watcher → AI agent → message in Slack → draft published →
 - **Request changes** sends the agent a note. It rewrites only the text, or repeats the whole analysis with the note as a hint. The note never counts as evidence, and the new version needs the same decisions again.
 - **Rerun** repeats the same tests of a failed run once, to see whether the failure is stable. The failed run and its finding stay as they are.
 - **`/stats`** shows how the agent worked: rounds, time, cost, tokens and why answers were sent back. `/stats F-002` shows one finding. Only the owner sees it.
-- **`/ask`** answers a question from the documentation, findings, specs and tests, with a quote and a link for each statement. It draws additional cost.
+- **`/ask`** answers a question from the documentation, findings, specs, tests and the Chatwoot help center, with a quote and a link for each statement, or says that it has no information. It draws additional cost.
 
 Both programs run on the owner's computer: [start the watcher](agents/README.md), [start the bot](approvals/README.md), [set up Slack and GitHub](docs/features/004-slack-approvals/quickstart.md).
 

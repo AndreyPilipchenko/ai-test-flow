@@ -49,6 +49,19 @@ Read on 2026-12-28, before the answers are built. Most papers are preprints, and
 
 The differences are one to three questions, and many ways were tried on few questions, so none of them is proven better. Meaning search did not find enough more for FR-021. The comparison is repeated with all questions.
 
+## 10 or 30 passages
+
+2026-12-28, the 23 questions that were open then, real Claude, before the help center was added:
+
+| | 10 | 30 |
+|---|---|---|
+| A right place among the passages | 20 | 22 |
+| A right place cited in the answer | 20 | 20 |
+| Wrongly "not found" | 0 | 0 |
+| Cost of a question | About $0.06 | About $0.12 |
+
+30 stays: it gives a right place more often, and the help center now takes some of the places. Whether the answers are right was not judged here.
+
 ## With the help center
 
 First sync on 2026-12-28: 159 English articles, about 100,000 words, 1,357 passages beside our own 504. How often a right place for our own questions was among the first passages:
@@ -60,8 +73,31 @@ First sync on 2026-12-28: 159 English articles, about 100,000 words, 1,357 passa
 
 So the help center disturbs the free `search`, but not the search behind an answer. Nothing was changed for it: the full validation decides.
 
+## Meaning search with all 40 questions
+
+2026-12-28, 1,862 passages with the help center, model bge-small on the owner's computer. The made-up answers came from Mistral 7B with our real prompt, because those of Claude cost money. How often a right place was among the first passages:
+
+| Way | First 5 | First 10 | First 30 |
+|---|---|---|---|
+| Question alone, word search | 20 | 22 | 30 |
+| Question alone, meaning search | 22 | 27 | 33 |
+| Question alone, both | 24 | 27 | 32 |
+| **With a made-up answer, word search (as built)** | 19 | 25 | 31 |
+| As built, and meaning search of the question | 25 | 28 | 33 |
+
+Meaning search finds 4 to 6 more in the first five, but only 2 or 3 more in the first 30, which the model gets. The larger bge-base gave nearly the same. FR-021 counts the first 30, so its 4 more are not reached here. No way reached 36 of 40. Mistral knows Chatwoot less well than Claude, so the decision waits for Claude's made-up answers from the full validation. Then this table is calculated again, free.
+
+**Again with Claude's made-up answers** from the full validation, the same day:
+
+| Way | First 5 | First 10 | First 30 |
+|---|---|---|---|
+| **As built: word search with the made-up answer** | 32 | 36 | 39 |
+| Meaning search with the made-up answer | 27 | 32 | 36 |
+| As built, and meaning search of the question | 28 | 33 | 38 |
+| As built, and meaning search with the made-up answer | 33 | 34 | 38 |
+
+Meaning search adds nothing to what the model gets. Decision: [0008](../../decisions/0008-word-search.md)
+
 ## Not known yet
 
-- Whether meaning search helps with all 40 questions. The first trial says: hardly.
-- How many passages give the best answers.
 - How well quotes show that a source supports a statement. Code can check that a quote exists, but not that it means what the statement says. That is why the owner judges 20 answers.
