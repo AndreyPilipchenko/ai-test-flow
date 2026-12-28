@@ -27,6 +27,16 @@ usd_per_question = 0.5
 usd_per_day = 20.0
 passages = 30                   # how many the model gets
 
+# Reviews the draft of a Chatwoot spec.
+[requirement-review]
+provider = "claude-code"
+model = "claude-opus-5-6"
+thinking = "default"
+rounds = 3                      # a point with a wrong quote is sent back twice at most
+minutes = 5
+usd_per_step = 1.0              # for finding the points, and again for the wording
+passages = 40                   # how many the model gets, approved specs included
+
 # An example, not used: nobody has tried it with the real service.
 [providers.openai]
 site = "api.openai.com"         # the only site that a run can reach

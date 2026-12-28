@@ -20,6 +20,7 @@ FILES = {
         "findings/F-002/finding.json": json.dumps({"causes": [{"confidence": "probable"}]}),
         "findings/F-002/finding.md": "# F-002: Slow start\n\nPerhaps the disk.\n",
         "agents/root_cause/prompts/propose.md": "zebra prompt\n",
+        "agents/requirement_review/examples/SPEC-101-lamp/spec.md": "# SPEC-101: Lamp\n\nzebra example\n",
         "agents/run.py": "zebra = 1\n",
     },
     "ai-test-flow-tests": {

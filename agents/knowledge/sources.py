@@ -26,7 +26,7 @@ FILES = {
         (r"findings/F-\d+/(finding|bug|prevention)\.md", "finding"),
         (r"docs/features/[^/]+/(tasks\.md|checklists/.*)", None),
         (r"docs/(decisions|features)/.+/.+\.md|docs/decisions/\d+.*\.md", "decision"),
-        (r"(findings/F-\d+|\.claude|\.specify|agents/.+/prompts)/.*", None),
+        (r"(findings/F-\d+|\.claude|\.specify|agents/.+/(prompts|examples))/.*", None),
         (r".*\.md", "documentation"),
     ),
     TESTS: (

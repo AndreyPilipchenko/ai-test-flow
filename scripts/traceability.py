@@ -15,6 +15,7 @@ from typing import Any
 
 CASE_ROW = re.compile(r"^\| *(TC-[0-9]+) *\|[^|]*\|([^|]*)\|", re.MULTILINE)
 CRITERION = re.compile(r"AC-[0-9]+")
+SPEC = re.compile(r"SPEC-[0-9]+")
 
 
 @dataclass
@@ -93,20 +94,31 @@ def check_repository(folder: Path, name: str) -> list[str]:
     return [] if find(folder, "ai-test-flow-tests/specs/SPEC-*/spec.md") else [f"{name}ai-test-flow-tests has no specs"]
 
 
+def check_format(path: str, text: str) -> tuple[list[str], list[str]]:
+    """The problems of one spec without its test cases, and its criteria. Also used for drafts by agents/requirement_review."""
+    number = SPEC.match(Path(path).parent.name)
+    if not number:
+        problems = [f"{path}: its folder must be named like SPEC-001-short-name"]
+    elif not text.startswith(f"# {number[0]}: "):
+        problems = [f'{path}: heading must start with "# {number[0]}: "']
+    else:
+        problems = []
+    criteria = re.findall(r"^- \*\*(AC-[0-9]+):\*\* \S", text, re.MULTILINE)
+    if not criteria:
+        problems.append(f"{path} has no acceptance criteria")
+    problems += [f"{path}: {name} is defined twice" for name in dict.fromkeys(criteria) if criteria.count(name) > 1]
+    return problems, criteria
+
+
 def check_specs(root: Path, status: dict[str, CaseStatus], outcomes: dict[str, Any] | None) -> tuple[list[str], dict[str, tuple[str, list[str]]]]:
     """The problems, and the spec and criteria of each case."""
     problems: list[str] = []
     cases: dict[str, tuple[str, list[str]]] = {}
     for path in find(root, "ai-test-flow-tests/specs/SPEC-*/spec.md"):
-        text = read(root / path)
-        number = re.match(r"SPEC-[0-9]+", Path(path).parent.name)
+        found, criteria = check_format(path, read(root / path))
+        problems += found
+        number = SPEC.match(Path(path).parent.name)
         spec = number[0] if number else ""
-        if not text.startswith(f"# {spec}: "):
-            problems.append(f'{path}: heading must start with "# {spec}: "')
-        criteria = re.findall(r"^- \*\*(AC-[0-9]+):\*\* \S", text, re.MULTILINE)
-        if not criteria:
-            problems.append(f"{path} has no acceptance criteria")
-        problems += [f"{path}: {name} is defined twice" for name in dict.fromkeys(criteria) if criteria.count(name) > 1]
 
         cases_path = f"{Path(path).parent.as_posix()}/test-cases.md"
         if not (root / cases_path).exists():

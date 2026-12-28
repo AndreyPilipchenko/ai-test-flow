@@ -88,8 +88,20 @@ class KnowledgeConfig(Config):
     passages: int
 
 
+@dataclass(frozen=True)
+class ReviewConfig(Config):
+    """Of the agent that reviews the draft of a Chatwoot spec."""
+
+    rounds: int
+    minutes: float
+    # A step finds the points, or suggests the wording.
+    usd_per_step: float
+    # How many passages the model gets.
+    passages: int
+
+
 # Each agent has its own section in the file, with every field of its form.
-AGENTS = {"root-cause": LimitedConfig, "test-writing": Config, "knowledge": KnowledgeConfig}
+AGENTS = {"root-cause": LimitedConfig, "test-writing": Config, "knowledge": KnowledgeConfig, "requirement-review": ReviewConfig}
 
 
 def problem(value: object, kind: type) -> str | None:

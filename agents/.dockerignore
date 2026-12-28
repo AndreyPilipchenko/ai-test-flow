@@ -3,6 +3,7 @@
 !uv.lock
 !root_cause
 !knowledge
+!requirement_review
 !settings.py
 !model.py
 !connections.py
@@ -10,3 +11,5 @@
 **/tests
 # The answers to the validation questions.
 knowledge/questions.json
+# The planted problems.
+requirement_review/examples
