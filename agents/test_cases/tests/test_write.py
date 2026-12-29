@@ -15,8 +15,8 @@ from knowledge.sources import Passage
 from requirement_review import review
 from root_cause import start
 from root_cause.tests.samples import CONFIG_FILE
-from test_cases import addresses, draft, write
-from test_cases.tests.samples import ADDRESSES, FINDING, FOLDER, HARNESS, OTHER, SPEC, Fake, case, needs_harness, objection, objections, proof, read_json, reply
+from test_cases import addresses, change, draft, write
+from test_cases.tests.samples import ADDRESSES, FINDING, FOLDER, HARNESS, OTHER, SPEC, Fake, case, changed, needs_harness, objection, objections, proof, read_json, reply
 
 APPROVED = "# Test cases for SPEC-101\n\n| TC-002 | Approved | AC-1 | Security | Negative |\n"
 
@@ -30,6 +30,8 @@ STAMP = passage("requirement", "ai-test-flow-tests/specs/SPEC-001-stamp/spec.md"
 DECISION = passage("decision", "docs/decisions/0009-letters.md", "A letter is read with the account of its owner.")
 TELLS = passage("decision", "docs/features/008-test-cases/spec.md", "Who can read a letter of SPEC-101 is proved by TC-005.")
 TEST = passage("test", "ai-test-flow-tests/specs/SPEC-001-stamp/test-cases.md", "Read a letter with a stamp.")
+
+NEW = case(expected=["The answer holds no text and no stamp of the letter"])
 
 
 @needs_harness
@@ -66,14 +68,26 @@ class WriteTest(unittest.TestCase):
         self.git("update-ref", "refs/remotes/origin/main", "HEAD")
 
     def container(self, evidence, output, arguments, module, agent):
-        self.assertEqual((module, agent), ("test_cases.draft", "test-cases"))
+        self.assertEqual(agent, "test-cases")
         self.requests.append(read_json(evidence / "request.json"))
         checkout = evidence / "checkout"
         self.checkouts.append({path.relative_to(checkout).as_posix(): path.read_text(encoding="utf-8") for path in checkout.rglob("*") if path.is_file()})
-        draft.main(["--evidence", str(evidence), "--output", str(output)], Fake(*self.replies))
+        work = {"test_cases.draft": draft, "test_cases.change": change}[module]
+        work.main(["--evidence", str(evidence), "--output", str(output)], Fake(*self.replies))
 
-    def go(self, *more, code=0):
-        with redirect_stdout(io.StringIO()) as output:
+    def go(self, *more, typed=(), code=0):
+        """What is typed can be a function, which runs when the question comes."""
+        waiting = iter([*typed, EOFError()])
+
+        def answer(question):
+            self.questions.append(question)
+            found = next(waiting)
+            if isinstance(found, BaseException):
+                raise found
+            return found() or "y" if callable(found) else found
+
+        self.questions = []
+        with redirect_stdout(io.StringIO()) as output, mock.patch("builtins.input", side_effect=answer):
             found = write.main([str(self.spec), *more])
         self.assertEqual(found, code, output.getvalue())
         return output.getvalue()
@@ -192,10 +206,147 @@ class WriteTest(unittest.TestCase):
         self.assertIn("secret", self.go(code=2))
         self.assertEqual(list((self.root / "agent-runs").glob("test-cases/*/output")), [])
 
+    # Changing a case
+
+    def saved(self):
+        file = next((self.root / "agent-runs" / "test-cases").glob("*/draft.json"))
+        return read_json(file), file.with_name("draft.md").read_text(encoding="utf-8")
+
+    def test_a_change_shows_the_difference_and_can_be_taken_back(self):
+        self.go()
+        self.replies = [changed(NEW), objections(objection())]
+        self.replies.append(changed(NEW))
+        text = self.go(typed=["tc-002", "Also check the stamp", "y", "y", ""])
+        old, new = "The answer holds no text of the letter", "no text and no stamp"
+        self.assertRegex(text, rf"  - .*{old}.*\n  \+ .*{new}")
+        self.assertIn("at most $1.50", "".join(self.questions))
+        self.assertIn("Agent C could still read it", text)
+        self.assertIn("was not reviewed again", text)
+        found, table = self.saved()
+        self.assertIn(new, table)
+        self.assertEqual((found["cases"], found["unreviewed"]), ([NEW], ["TC-002"]))
+        asked = self.requests[1]
+        self.assertEqual((asked["case"], asked["wish"], asked["passages"]), ("TC-002", "Also check the stamp", self.requests[0]["passages"]))
+        # Another day, for free.
+        text = self.go()
+        self.assertIn("TC-002 was not reviewed again", text)
+        self.assertIn(new, text)
+        self.assertEqual(len(self.requests), 2)
+        # The next change is reviewed, but the owner does not want it.
+        self.replies = [changed(case()), objections()]
+        self.go(typed=["TC-002", "Without the stamp", "y", "n", ""])
+        self.assertEqual((self.saved()[0]["cases"], self.saved()[0]["unreviewed"]), ([NEW], ["TC-002"]))
+        self.assertIn(new, self.saved()[1])
+        self.go(typed=["TC-002", "Without the stamp", "y", "y", ""])
+        self.assertEqual((self.saved()[0]["cases"], self.saved()[0]["unreviewed"], self.saved()[0]["objections"]), ([case()], [], []))
+
+    def test_a_change_costs_only_after_a_yes(self):
+        self.go()
+        text = self.go(typed=["TC-009", "TC-002", "", "TC-002", "Use s3cret", "TC-002", "Also check the stamp", "n", ""])
+        self.assertIn("TC-002", text)
+        self.assertIn("real secret", text)
+        self.assertEqual(len(self.requests), 1)
+
+    def test_a_wish_that_needs_another_spec_and_a_run_that_fails(self):
+        self.go()
+        before = self.saved()[0]
+        self.replies = [changed(None, specFirst="AC-1 says nobody")]
+        self.assertIn("The spec has to change first: AC-1 says nobody", self.go(typed=["TC-002", "Let the postman read it", "y", ""]))
+        self.replies = [Cancelled("The cost limit is reached")]
+        self.assertIn("The cost limit is reached", self.go(typed=["TC-002", "Also check the stamp", "y", ""]))
+        after = self.saved()[0]
+        self.assertEqual([after[name] for name in ("cases", "proofs", "text", "unreviewed")], [before[name] for name in ("cases", "proofs", "text", "unreviewed")])
+        self.assertEqual([one["result"] for one in after["changes"]], ["spec first", "cancelled"])
+
+    def test_other_objections_stay(self):
+        other = {**objection("The second one"), "case": "TC-002 and TC-003"}
+        self.replies = [reply(), objections(objection("The first one"), other), Cancelled("The cost limit is reached")]
+        self.go()
+        self.replies = [changed(NEW), objections()]
+        self.go(typed=["TC-002", "Also check the stamp", "y", "y", ""])
+        self.assertEqual([one["fault"] for one in self.saved()[0]["objections"]], ["The second one"])
+
+    # Accepting
+
+    @property
+    def cases(self):
+        return self.spec.parent / "test-cases.md"
+
+    def test_yes_writes_only_the_cases(self):
+        self.go()
+        text = self.go(typed=["y", "n", ""])
+        self.assertIn("  + | TC-002 | Nobody else can read a letter", text)
+        self.assertFalse(self.cases.exists())
+        files = {path for path in self.root.rglob("*") if path.is_file() and "agent-runs" not in path.parts}
+        text = self.go(typed=["y", "y"])
+        self.assertEqual({path for path in self.root.rglob("*") if path.is_file() and "agent-runs" not in path.parts} - files, {self.cases})
+        self.assertEqual(self.cases.read_text(encoding="utf-8"), self.saved()[1])
+        self.assertIn("AC-2 has no case", text)
+        self.assertIn("Nothing was committed", text)
+        # It is over, and nothing is asked again.
+        text = self.go()
+        self.assertEqual((self.questions, len(self.requests)), ([], 1))
+        self.assertIn("You accepted this draft", text)
+        self.assertNotIn("outdated", text)
+        self.assertNotIn("Nothing was written", text)
+
+    def test_existing_text_and_line_endings_stay(self):
+        before = APPROVED.replace("\n", "\r\n").encode() + b"\r\n"
+        self.cases.write_bytes(before)
+        self.replies[0] = reply(case(id="TC-003", criteria=["AC-2"]), proofs=[proof("AC-2", "TC-003")], questions=[])
+        text = self.go(typed=["y", "y"])
+        after = self.cases.read_bytes()
+        self.assertTrue(after.startswith(before.rstrip(b"\r\n") + b"\r\n\r\n|"))
+        self.assertEqual(after.count(b"\n"), after.count(b"\r\n"))
+        self.assertNotIn("has no case", text)
+        self.assertNotIn("  - ", text)
+        # A new file gets the endings of the spec.
+        self.cases.unlink()
+        self.spec.write_bytes(SPEC.replace("\n", "\r\n").encode())
+        self.replies = [reply(), objections()]
+        self.go("--new", typed=["y", "y"])
+        self.assertIn(b"\r\n", self.cases.read_bytes())
+
+    def test_nothing_is_written_over_a_change_in_the_meantime(self):
+        self.go()
+        spec = SPEC.replace("quickly", "in a second")
+        text = self.go(typed=["y", lambda: self.spec.write_text(spec, encoding="utf-8") and None], code=2)
+        self.assertIn("changed in the meantime", text)
+        self.assertFalse(self.cases.exists())
+        self.spec.write_text(SPEC, encoding="utf-8")
+        self.assertIn("changed in the meantime", self.go(typed=["y", lambda: self.cases.write_text(APPROVED, encoding="utf-8") and None], code=2))
+        self.assertEqual(self.cases.read_text(encoding="utf-8"), APPROVED)
+        # An outdated draft is not offered at all.
+        self.go()
+        self.assertEqual(self.questions, [])
+
+    def test_a_number_that_was_taken_in_the_meantime(self):
+        self.go()
+        self.on_main({"specs/SPEC-002-parcel/test-cases.md": OTHER.replace("001", "002")})
+        for typed in (["y"], ["TC-002", "Also check the stamp", "y"]):
+            self.assertIn("TC-002 is taken", self.go(typed=typed, code=2))
+        self.assertEqual((self.cases.exists(), len(self.requests)), (False, 1))
+
+    def test_a_draft_for_measuring_is_never_offered(self):
+        self.go("--measure")
+        self.assertEqual(self.questions, [])
+
     def test_reaches_no_outside_system(self):
-        for name in ("write.py", "draft.py", "addresses.py"):
+        files = sorted(path.name for path in Path(write.__file__).parent.glob("*.py"))
+        self.assertIn("change.py", files)
+        reads = {"fetch", "rev-parse", "ls-tree", "show", "archive"}
+        for name in files:
             text = (Path(write.__file__).parent / name).read_text(encoding="utf-8")
+            calls = [node for node in ast.walk(ast.parse(text)) if isinstance(node, ast.Call)]
+            for call in calls:
+                if getattr(call.func, "attr", "") == "git":
+                    self.assertIn(call.args[1].value, reads, name)
+            for one in ast.walk(ast.parse(text)):
+                if isinstance(one, ast.List) and one.elts and getattr(one.elts[0], "value", "") == "git":
+                    self.assertTrue({getattr(part, "value", "") for part in one.elts} & reads, name)
             loaded = {alias.name.split(".")[0] for node in ast.walk(ast.parse(text)) if isinstance(node, ast.Import) for alias in node.names} | {(node.module or "").split(".")[0] for node in ast.walk(ast.parse(text)) if isinstance(node, ast.ImportFrom)}
+            # check_reading.py plays the AI service for itself, in a container without network.
+            loaded -= {"http"} if name == "check_reading.py" else set()
             self.assertFalse(loaded & {"urllib", "http", "requests", "socket", "slack_sdk", "approvals"}, name)
             for command in ("push", "gh"):
                 self.assertNotRegex(text, rf"""["']{command}["']""", name)

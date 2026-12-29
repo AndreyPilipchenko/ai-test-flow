@@ -108,6 +108,9 @@ class CasesConfig(Config):
     minutes: float
     # With the reviews.
     usd_per_draft: float
+    # For one change that the owner asks for, with its review.
+    minutes_per_change: float
+    usd_per_change: float
     # How many passages the model gets.
     passages: int
 

@@ -47,6 +47,11 @@ def reply(*cases, proofs=None, questions=(ASKED,), used=(1,)):
     return {"cases": list(cases), "proofs": [proof(id=one["id"]) for one in cases] if proofs is None else proofs, "questions": list(questions), "used": list(used)}
 
 
+def changed(case, specFirst="", proofs=None, used=(1,)):
+    """The answer to a wish."""
+    return {"specFirst": specFirst, "case": case, "proofs": [proof(id=case["id"])] if case and proofs is None else proofs or [], "used": list(used)}
+
+
 def objection(fault="Agent C could still read it"):
     return {"criterion": "AC-1", "case": "TC-002", "fault": fault, "why": "Only Agent B tries"}
 

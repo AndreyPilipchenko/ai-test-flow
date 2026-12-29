@@ -1,11 +1,12 @@
-"""Writes the test cases of a Chatwoot spec as a draft, and shows which step proves each criterion.
+"""Writes the test cases of a Chatwoot spec as a draft, changes single cases, and writes the file after the owner's yes.
 
 Usage: uv run --locked --project approvals python agents/test_cases/write.py <path of spec.md> [--new]
-Rules: docs/features/008-test-cases/spec.md. It changes no file in the test repository,
+Rules: docs/features/008-test-cases/spec.md. It changes only test-cases.md, only after the owner's yes,
 and never reaches GitHub, Slack or Azure DevOps. It only fetches the main branch of the tests.
 """
 
 import argparse
+import difflib
 import io
 import json
 import re
@@ -129,29 +130,142 @@ def begin(file: Path, spec: str, measure: bool) -> Path | None:
         print(f"No draft: {found['reason']}. Record: {folder / 'output'}")
         return None
     path = folder / "draft.json"
-    (folder / "draft.md").write_text(found["text"], encoding="utf-8", newline="\n")
     kept = {name: found[name] for name in ("cases", "proofs", "questions", "used", "text", "reviewed", "objections", "stopped")}
-    write_whole(path, {"file": str(file), "started": started, "built": built, "commit": checkout.commit, "measured": measure, "spec": spec, "before": cases, **kept, "costUsd": found["ai"]["costUsd"]})
+    save(path, {
+        "file": str(file), "started": started, "built": built, "commit": checkout.commit, "measured": measure, "spec": spec, "before": cases, **kept,
+        "unreviewed": [], "changes": [], "accepted": "", "passages": request["passages"], "costUsd": found["ai"]["costUsd"],
+    })  # fmt: skip
     return path
 
 
-def show(path: Path, spec: str, cases: str) -> None:
+def save(path: Path, draft: dict) -> None:
+    write_whole(path, draft)
+    path.with_name("draft.md").write_text(draft["text"], encoding="utf-8", newline="\n")
+
+
+def difference(before: str, after: str) -> str:
+    lines = list(difflib.unified_diff(before.splitlines(), after.splitlines(), lineterm="", n=0))[2:]
+    return "\n".join(f"  {line[0]} {line[1:]}" for line in lines if not line.startswith("@@"))
+
+
+def current(file: Path, draft: dict) -> Checkout:
+    """The main branch as it is now. Refused if somebody else took a number of this draft."""
+    checkout = Checkout(file, draft["spec"], draft["before"], False)
+    if checkout.first != draft["cases"][0]["id"]:
+        raise Refused(f"{draft['cases'][0]['id']} is taken on main now. The next free number is {checkout.first}. Nothing was changed. Use --new for a new draft; this draws additional cost")
+    return checkout
+
+
+def change(path: Path, file: Path, id: str) -> None:
+    """One change in the owner's words. Costs money, after a yes."""
+    draft = json.loads(path.read_text(encoding="utf-8"))
+    wish = input(f"What should change in {id}? Any language, or Enter to go back: ").strip()
+    if not wish:
+        return
+    if review.hold_secret(wish):
+        print("This holds a real secret. It was not stored or sent")
+        return
+    config = start.load_config(agent=AGENT)
+    if not review.agrees(f"This draws additional cost, at most ${config.usd_per_change:.2f}, and takes up to {config.minutes_per_change} minutes. Change {id}?"):
+        return
+    checkout = current(file, draft)
+    known = addresses.load(start.ROOT / "agent-runs")
+    done = covered(draft["before"])
+    request = {
+        "spec": f"{checkout.own}/spec.md", "criteria": [name for name in criteria(draft["spec"]) if name not in done], "commit": checkout.commit, "passages": draft["passages"],
+        "draft": {name: draft[name] for name in ("cases", "proofs", "questions")}, "case": id, "wish": wish, "objections": draft["objections"],
+    }  # fmt: skip
+    folder, found = review.run(request, "test_cases.change", AGENT, DRAFTS, lambda evidence: checkout.put(evidence / "checkout", known))
+    cost = found.get("ai", {}).get("costUsd") or 0
+    draft["costUsd"] += cost
+    draft["changes"].append({"case": id, "wish": wish, "result": found["result"], "record": folder.name, "costUsd": cost})
+    if found["result"] != "changed":
+        save(path, draft)
+        print(f"\n{id} stays as it is. " + (f"The spec has to change first: {found['reason']}" if found["result"] == "spec first" else f"{found['reason']}. Record: {folder / 'output'}"))
+        return
+
+    # The new review replaces what was said about this case alone.
+    others = [one for one in draft["objections"] if set(re.findall(r"TC-\d+", one["case"])) != {id}]
+    changed = {
+        **draft, **{name: found[name] for name in ("cases", "proofs", "questions", "text")}, "used": draft["used"] + [source for source in found["used"] if source not in draft["used"]],
+        "objections": others + found["objections"], "unreviewed": [one for one in draft["unreviewed"] if one != id] + ([] if found["reviewed"] else [id]),
+    }  # fmt: skip
+    # Saved before the question, so that a stop here loses nothing that was paid for.
+    save(path, changed)
+    print(f"\n{id}, - is the old line, + the new one:\n{difference(draft['text'], changed['text']) or '  No text changed'}\n")
+    show_objections(found["objections"], [] if found["reviewed"] else [id], found["stopped"])
+    if review.agrees(f"Keep this change? Cost: ${cost:.2f}."):
+        print("Kept in the draft")
+    else:
+        save(path, {**draft, "changes": [*draft["changes"][:-1], {**draft["changes"][-1], "result": "taken back"}]})
+        print(f"{id} is as it was before")
+
+
+def accept(path: Path, file: Path) -> bool:
+    """Writes the cases after the owner's yes to the difference."""
+    draft = json.loads(path.read_text(encoding="utf-8"))
+    target = file.with_name(CASES)
+    current(file, draft)
+    if not draft["text"].startswith(draft["before"].rstrip("\n")):
+        raise Refused(f"The draft would change existing text of {CASES}. Nothing was written")
+    ending = review.line_ending(target if target.is_file() else file)
+    print(f"\nThis is added to {target}. Nothing else changes\n\n{difference(draft['before'], draft['text'])}\n")
+    for name in criteria(draft["spec"]):
+        if name not in covered(draft["text"]):
+            print(f"{name} has no case, only a question. The checks refuse a pull request until the spec is clearer and {name} has a case, or {name} is gone")
+    if not review.agrees("Write this?"):
+        print("Nothing was written. The draft is kept")
+        return False
+    if review.read_text(file) != draft["spec"] or read_cases(file) != draft["before"]:
+        raise Refused(f"The spec or {CASES} changed in the meantime. Nothing was written. Use --new for a new draft; this draws additional cost")
+    target.write_bytes(draft["text"].replace("\n", ending).encode())
+    save(path, {**draft, "accepted": datetime.now().date().isoformat()})
+    print(f"Written to {target}. Nothing was committed. Read it once more, then approve it as usual")
+    return True
+
+
+def decide(path: Path, file: Path) -> None:
+    ids = [case["id"] for case in json.loads(path.read_text(encoding="utf-8"))["cases"]]
+    try:
+        while typed := input(f"\nNumber of a case to change it, y to write the cases to {CASES}, or Enter to decide later: ").strip():
+            if typed.upper() in ids:
+                change(path, file, typed.upper())
+            elif typed.lower() != "y":
+                print(f"Type one of {', '.join(ids)}, or y")
+            elif accept(path, file):
+                return
+    except (KeyboardInterrupt, EOFError):
+        print()
+    print("The draft is kept. Looking at it again is free")
+
+
+def show_objections(objections: list[dict], unreviewed: list[str], stopped: str) -> None:
+    for one in objections:
+        print(f"Open objection of the reviewer, {one['case']}, {one['criterion']}: {one['fault']}\n   {one['why']}\n")
+    for id in unreviewed:
+        print(f"{id} was not reviewed again after its last change. An objection to it may be solved already\n")
+    if stopped:
+        print(f"The run ended early: {stopped}\n")
+
+
+def show(path: Path, spec: str, cases: str) -> bool:
+    """True if the owner can go on with this draft."""
     draft = json.loads(path.read_text(encoding="utf-8"))
     print(f"\n{Path(draft['file']).parent.name}, written on {draft['started'][:10]}: {settings.counted(len(draft['cases']), 'new case')}\n")
     if draft["measured"]:
         print("This draft is only for measuring. The approved cases of this spec were hidden from the AI\n")
+    accepted = draft.get("accepted")
+    if accepted:
+        print(f"You accepted this draft on {accepted}. --new writes cases for criteria that have none; this draws additional cost\n")
     if spec != draft["spec"]:
         print("This draft is outdated. The spec changed since it was written. Start again with --new; this draws additional cost\n")
-    if cases != draft["before"]:
+    if cases != draft["text" if accepted else "before"]:
         print(f"This draft is outdated. {CASES} changed since it was written. Start again with --new; this draws additional cost\n")
     for question in draft["questions"]:
         print(f"Question about {question['criterion']}: {question['question']}\n")
-    for one in draft["objections"]:
-        print(f"Open objection of the reviewer, {one['case']}, {one['criterion']}: {one['fault']}\n   {one['why']}\n")
     if not draft["reviewed"]:
-        print("The last version of this draft was not reviewed by the AI reviewer\n")
-    if draft["stopped"]:
-        print(f"The run ended early: {draft['stopped']}\n")
+        print("The last version of the whole draft was not reviewed by the AI reviewer\n")
+    show_objections(draft["objections"], draft.get("unreviewed", []), draft["stopped"])
 
     steps = {case["id"]: case["steps"] for case in draft["cases"]}
     before = {} if draft["measured"] else covered(draft["before"])
@@ -169,11 +283,14 @@ def show(path: Path, spec: str, cases: str) -> None:
     for source in draft["used"]:
         print(place(source))
     print(f"\nKnowledge base of {draft['built']}. Cost: ${draft['costUsd']:.2f}")
-    print(f"All cases as a table: {path.with_name('draft.md')}\nNothing was written to the test repository")
+    print(f"All cases as a table: {path.with_name('draft.md')}")
+    if not accepted:
+        print("Nothing was written to the test repository")
+    return bool(draft["cases"]) and not (draft["measured"] or accepted or spec != draft["spec"] or cases != draft["before"])
 
 
 def main(arguments: list[str]) -> int:
-    parser = argparse.ArgumentParser(description="Writes test cases for the criteria of a spec that have none. The first start and --new draw additional cost; looking at a draft again is free.")
+    parser = argparse.ArgumentParser(description="Writes test cases for the criteria of a spec that have none. The first start, --new and each change draw additional cost; looking at a draft again and accepting it are free.")
     parser.add_argument("spec", type=Path, help="the spec.md, for example ai-test-flow-tests/specs/SPEC-003-name/spec.md")
     parser.add_argument("--new", action="store_true", help="write a new draft")
     parser.add_argument("--measure", action="store_true", help="hide the approved cases of this spec from the AI, to compare both")
@@ -185,7 +302,8 @@ def main(arguments: list[str]) -> int:
         path = begin(file, spec, options.measure) if options.new or not earlier else earlier[-1]
         if not path:
             return 1
-        show(path, spec, read_cases(file))
+        if show(path, spec, read_cases(file)):
+            decide(path, file)
     except (Refused, NoEvidence, settings.Wrong) as reason:
         print(f"Refused: {reason}")
         return 2

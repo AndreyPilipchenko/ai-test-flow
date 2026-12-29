@@ -58,6 +58,7 @@ class SettingsTest(unittest.TestCase):
     def test_the_test_case_agent_runs_only_with_claude_code(self):
         config = load("test-cases", SAMPLE)
         self.assertEqual((config.rounds, config.minutes, config.usd_per_draft, config.passages), (3, 15, 4.0, 40))
+        self.assertEqual((config.minutes_per_change, config.usd_per_change), (5, 1.5))
         head, section = SAMPLE.read_text(encoding="utf-8").split("[test-cases]")
         other = section.replace('"claude-code"', '"openai"', 1).replace('"claude-opus-5-6"', '"gpt-6.2-sol"', 1)
         self.refused(f"{head}[test-cases]{other}", "[test-cases]", "claude-code")

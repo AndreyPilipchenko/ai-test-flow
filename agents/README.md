@@ -161,7 +161,7 @@ uv run --locked --project approvals python agents/requirement_review/review.py a
 
 ## Test cases
 
-Writes the test cases of a Chatwoot spec as a draft, and shows for each criterion which step proves it. You read and approve them as before. [Spec and plan](../docs/features/008-test-cases/spec.md)
+Writes the test cases of a Chatwoot spec as a draft, and shows for each criterion which step proves it. You ask for changes in your own words, and after your yes it writes `test-cases.md`. The approval stays your merge or the message in Slack, as before. [Spec and plan](../docs/features/008-test-cases/spec.md)
 
 **Needs:** Git, Docker, the Claude sign-in, `.env`, a clone in `ai-test-flow-tests`, and the [knowledge base](#knowledge-base) after `update`.
 
@@ -174,14 +174,19 @@ uv run --locked --project approvals python agents/test_cases/write.py ai-test-fl
 |---|---|
 | The first one | **Draws additional cost**, at most `usd_per_draft` in the section `[test-cases]` of [config.toml](config.toml). Writes cases for all criteria that have none |
 | Again | Free. Shows the same draft, and says if the spec or `test-cases.md` changed since then |
-| With `--new` | **Draws additional cost.** Writes a new draft |
+| Then the number of a case, for example `TC-003` | **Draws additional cost**, at most `usd_per_change`, and asks you first. Changes this one case as you say in any language, shows the difference, and lets you keep it or take it back |
+| Then `y` | Free. Shows what is added, asks once more, and writes `test-cases.md` next to the spec. Nothing is committed |
+| With `--new` | **Draws additional cost.** Writes a new draft for all criteria that have no case yet |
 | With `--measure` | **Draws additional cost.** Hides the approved cases of this spec from the AI, to compare both |
 
 - **What you see:** questions and open objections first, then the step that proves each criterion and one fault that it would notice. The whole table is in `draft.md`; its path is shown.
-- **To use the cases,** copy them from `draft.md` into `test-cases.md`. The command changes nothing in the test repository.
+- **Only the case you name can change.** Code puts it into the draft. A new AI session reviews it, and it goes back once at most. If a correction was not reviewed again, you are told.
+- **If your wish does not fit the spec,** the case stays, and you read what the spec has to say first.
+- **Nothing is overwritten.** Existing text stays as it is. If the spec, `test-cases.md` or a number on `main` changed in the meantime, nothing is written.
+- **A criterion with only a question** does not stop you from writing the other cases. But the checks refuse the pull request until it has a case. Make the spec clearer, then use `--new`.
 - **How it works:** one AI session writes the cases. Code checks form, numbers, references and API addresses. A new session tries to refute them. Problems go back at most twice.
 - **What the AI gets:** the `main` branch of the test repository with your spec, the rules of our harness, the API addresses of Chatwoot v4.20.3, and up to `passages` passages of the knowledge base. It can only read this copy.
-- **First results:** 8 of 10 faults would be noticed, for $1.33 and $2.56. One step did not match Chatwoot. [Results](../docs/features/008-test-cases/results.md)
+- **First results:** 8 of 10 faults would be noticed, for $1.33 and $2.56. One step did not match Chatwoot. One change cost $0.41. [Results](../docs/features/008-test-cases/results.md)
 - **Expected results come only from your spec.** Code cannot prove that. The reviewer looks for it, and you decide.
 - Each draft leaves a folder in `agent-runs/test-cases/`, with cases, requests, answers, time and cost. It stays on your computer.
 

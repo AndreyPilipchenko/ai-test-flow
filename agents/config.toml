@@ -45,6 +45,8 @@ thinking = "default"
 rounds = 3                      # a draft with problems or objections is sent back twice at most
 minutes = 15
 usd_per_draft = 4.0             # with its reviews
+minutes_per_change = 5
+usd_per_change = 1.5            # for one change of a case, with its review
 passages = 40                   # how many the model gets, approved specs included
 
 # An example, not used: nobody has tried it with the real service.

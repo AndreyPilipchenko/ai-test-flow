@@ -21,7 +21,7 @@ One run for each spec on 2026-12-29, with `--measure`. The [faults](../../../age
 | Cost | $2.56 | $1.33 | $4.00 at most, met |
 | Time | 6.3 minutes | 1.5 minutes | 15 minutes at most, met |
 
-Planted wrong references, missing criteria and made-up API addresses are caught in the tests (SC-004, without the change of a case, which does not exist yet). The AI could not read outside its checkout, write or run anything in the free check with a fake AI service (SC-006). That a run reaches no other site was shown for the same container in earlier features and not repeated.
+Planted wrong references, missing criteria and made-up API addresses are caught in the tests (SC-004), also a change to a case that the owner did not name. The AI could not read outside its checkout, write or run anything in the free check with a fake AI service (SC-006). That a run reaches no other site was shown for the same container in earlier features and not repeated.
 
 ## Each fault
 
@@ -59,7 +59,25 @@ Claude calls the agent's cases better, because another person can run them as th
 ## What went wrong
 
 - **A step that would fail on Chatwoot.** TC-009 expects status 404 from `bulk_actions` in account A for a conversation of account B. By the code of v4.20.3, read and not run, Chatwoot answers 200 and later changes only conversations of its own account. The agent followed the spec, which makes no exception, and asked the owner about exactly this. The step came only after an objection of the reviewer. So the agent found a gap in SPEC-003.
-- **The reviewer did not know the questions.** It objected three times that nobody asked about the phone criterion, although the writer had. This cost two rounds. It gets the questions now. This correction is tested with the fake model only.
+- **The reviewer did not know the questions.** It objected three times that nobody asked about the phone criterion, although the writer had. This cost two rounds. It gets the questions now. In the [one change](#one-change) after that, the objection did not come back.
+
+## One change
+
+The owner agreed to one paid change on 2026-12-30, on a copy of the SPEC-107 draft with a wish that Claude had suggested: "Check the sender of each reply separately in the HTML and in the text version of the email."
+
+| Measure | Result | Target |
+|---|---|---|
+| What changed | Only step 6: four expected results instead of two, for both replies in both versions | Only what was asked, met |
+| Proofs | Still point to the right steps | None |
+| Review | No objection, nothing sent back | None |
+| Cost | $0.41 | $1.50 at most, met |
+| Time of the AI | 22 seconds | 5 minutes at most, met |
+
+- **The limit fits.** One more round would have cost about $0.20. For a spec as large as SPEC-003, a call for a review cost up to $0.40, so three calls could come close to the limit. If it is reached, the changed case is kept and marked.
+- **The false objection is gone.** The reviewer got the question about the phone criterion and did not object again. This is one run.
+- **Accepting** was then tried on the same copy, without cost. The file was written, and the owner was told that AC-5 has no case.
+
+After these runs, one sentence was added to the writer's instructions: what a spec lists as an open question is not decided. No paid run has used it yet.
 
 ## Limits
 
