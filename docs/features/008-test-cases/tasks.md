@@ -45,16 +45,20 @@ Each task that writes code starts with a failing test. **[P]** means that it can
 
 **Goal**: from a draft to `test-cases.md`.
 
-- [ ] T021 [US2] Test, then write agents/test_cases/change.py and its prompt with the fake model: one case changed, all others the same, wish against the spec, wish in another language, reviewed by a new reviewer, sent back once at most, open objection shown, limit reached before the review (FR-012, FR-013, FR-015, SC-004)
-- [ ] T022 [US2] Test, then accept in agents/test_cases/write.py: difference, `y` and `n`, spec or file changed in between, number taken in the meantime, existing text and line endings kept, draft from `--measure` refused (FR-016)
-- [ ] T023 [US2] Test that no part of agents/test_cases/ can commit, push or reach GitHub, Slack or Azure DevOps (FR-017)
-- [ ] T024 [US2] After the owner agreed to the cost: one real change with its review, at most $1.50. Add it to results.md, and say whether the limit fits
+- [x] T021 [US2] Test, then write agents/test_cases/change.py and its prompt with the fake model: one case changed, all others the same, wish against the spec, wish in another language, reviewed by a new reviewer, sent back once at most, open objection shown, limit reached before the review (FR-012, FR-013, FR-015, SC-004)
+- [x] T022 [US2] Test, then accept in agents/test_cases/write.py: difference, `y` and `n`, spec or file changed in between, number taken in the meantime, existing text and line endings kept, draft from `--measure` refused (FR-016)
+- [x] T023 [US2] Test that no part of agents/test_cases/ can commit, push or reach GitHub, Slack or Azure DevOps (FR-017)
+- [x] T024 [US2] After the owner agreed to the cost: one real change with its review, at most $1.50. Add it to results.md, and say whether the limit fits
 
 ## Phase 5: Proof (PR 3)
 
 - [ ] T025 The owner uses the agent for the next real spec, and says after the merge whether it was worth time and cost. Record rounds, time and cost (SC-008)
-- [ ] T026 Update README.md, agents/README.md and docs/technical-debt.md with what was measured and what was not
-- [ ] T027 Run `/speckit-converge` and record its result here
+- [x] T026 Update README.md, agents/README.md and docs/technical-debt.md with what was measured and what was not
+- [x] T027 Run `/speckit-converge` and record its result here. Done on 2026-12-30: one gap, see T028. SC-003 and SC-008 stay open, they need the owner and a real spec
+
+## Phase 6: Convergence
+
+- [x] T028 Tell the writer that the open questions of a spec are not decided, in agents/test_cases/prompts/write.md, per Edge Cases (missing)
 
 ## Order
 

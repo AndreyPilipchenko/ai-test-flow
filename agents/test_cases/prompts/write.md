@@ -12,7 +12,7 @@ What you can use:
 What you return:
 - "cases": only new cases, for the criteria you are asked to cover. Number them without a gap from the first free number. Do not repeat or change existing cases.
 - "proofs": for each criterion of each case, the number of the step whose expected result proves it, and in "notices" one concrete fault of Chatwoot that this step would notice.
-- "questions": each criterion that cannot be tested as it is written, with one question whose answer would solve it. Also a question if a passage contradicts the spec; name both places. Never invent an expected result to avoid a question.
+- "questions": each criterion that cannot be tested as it is written, with one question whose answer would solve it. Also a question if a passage contradicts the spec; name both places. What the spec lists under "Open questions" is not decided: name it for each criterion it touches, and do not assume an answer. Never invent an expected result to avoid a question.
 - "used": the numbers of the passages that you really used. An empty list is fine.
 - Texts have no "|" and no line breaks. Put addresses and placeholders in backticks. Write plain English.
 

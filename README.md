@@ -23,9 +23,9 @@ The company in the scenario is fictional. The application under test is real: [C
 | **Approvals in Slack** | Show findings, bugs and changed specs, and pass on the owner's decision | One bug from start to end |
 | **Knowledge base** | Answers questions with quotes and links, in Slack or the terminal | 40 questions. The right place was among the passages for 39, but only 5 of 24 answers [are judged](docs/features/006-knowledge-base/results.md) |
 | **Requirement review** | Lists gaps, conflicts and untestable points of a new spec, and suggests wording from the owner's answers | 8 of 10 planted problems found, and one real spec: [results](docs/features/007-requirement-review/results.md) |
-| **Test case agent** | Writes draft cases for a spec, and shows which step proves each criterion | Two specs. 8 of 10 faults would be noticed, judged by reading only: [results](docs/features/008-test-cases/results.md) |
+| **Test case agent** | Writes draft cases for a spec, shows which step proves each criterion, changes them as the owner asks, and writes the file after a yes | Two specs and one change. 8 of 10 faults would be noticed, judged by reading only. Not used for a new real spec yet: [results](docs/features/008-test-cases/results.md) |
 
-**Next:** changing and accepting these drafts in the same command. The rest is under [milestones](#milestones).
+**Next:** the first real spec whose cases come from this agent. The rest is under [milestones](#milestones).
 
 ## How it works
 
@@ -150,7 +150,7 @@ In the order of work:
 **The steps of M4:**
 
 1. Requirement review: built
-2. Test case writing: writing a draft works ([spec](docs/features/008-test-cases/spec.md), [results](docs/features/008-test-cases/results.md)). Changing and accepting it comes next
+2. Test case writing: built, but not used for a new real spec yet ([spec](docs/features/008-test-cases/spec.md), [results](docs/features/008-test-cases/results.md))
 3. Test cases kept the same in Git and Azure DevOps
 4. Gap analysis: which criteria no test proves
 5. Test writing, joined with the steps before

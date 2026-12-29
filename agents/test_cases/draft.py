@@ -92,9 +92,10 @@ class State(TypedDict, total=False):
     stopped: str
 
 
-def make_model(evidence: Path) -> Model:
+def make_model(evidence: Path, change: bool = False) -> Model:
     config = settings.load(AGENT, evidence / settings.COPY)
-    return Model(config, config.usd_per_draft, config.minutes * 60, Claude(config, folder=evidence / CHECKOUT))
+    budget, minutes = (config.usd_per_change, config.minutes_per_change) if change else (config.usd_per_draft, config.minutes)
+    return Model(config, budget, minutes * 60, Claude(config, folder=evidence / CHECKOUT))
 
 
 def rules(checkout: Path) -> str:
@@ -130,7 +131,17 @@ def problems(reply: Reply, asked: dict, checkout: Path) -> list[str]:
     return found + [f"used: there is no passage {number}" for number in reply.used if not 1 <= number <= len(asked["passages"])]
 
 
-def write(asked: dict, checkout: Path, model: Model, record: RunRecord) -> dict:
+def questions(reply: Reply) -> str:
+    """For the reviewer, who would otherwise miss a case for each of them."""
+    return "QUESTIONS that the owner gets with these cases:\n" + ("\n".join(f"- {one.criterion}: {one.question}" for one in reply.questions) or "None.")
+
+
+def sent_back(objections: list[Objection]) -> list[str]:
+    return [f"{one.case}, {one.criterion}. A reviewer says: this fault would not be noticed: {one.fault} Why: {one.why}" for one in objections]
+
+
+def asker(asked: dict, checkout: Path, model: Model, record: RunRecord):
+    """Asks the model with spec, passages and the rules of the harness. Also used by change.py."""
     passages = [Passage(**passage) for passage in asked["passages"]]
     spec = (checkout / asked["spec"]).read_text(encoding="utf-8")
     skill = rules(checkout)
@@ -140,6 +151,12 @@ def write(asked: dict, checkout: Path, model: Model, record: RunRecord) -> dict:
         mark = secrets.token_hex(8)
         text = request(f"SPEC {mark}, {asked['spec']}\n{spec}\n\n{shown(passages, mark)}", *parts, mark=mark)
         return ask_model(model, record, [prompt], round, text, answer, skill)
+
+    return ask
+
+
+def write(asked: dict, checkout: Path, model: Model, record: RunRecord) -> dict:
+    ask = asker(asked, checkout, model, record)
 
     def propose(state: State) -> State:
         round = state["round"] + 1
@@ -173,13 +190,11 @@ def write(asked: dict, checkout: Path, model: Model, record: RunRecord) -> dict:
         if state["done"] or state["problems"]:
             return {}
         try:
-            questions = "\n".join(f"- {one.criterion}: {one.question}" for one in state["good"]["reply"].questions) or "None."
-            found = ask("review", state["round"], Review, f"THE CASES. Review only the new ones, from {asked['first']} on:\n{state['good']['text']}", f"QUESTIONS that the owner gets with these cases:\n{questions}").objections
+            found = ask("review", state["round"], Review, f"THE CASES. Review only the new ones, from {asked['first']} on:\n{state['good']['text']}", questions(state["good"]["reply"])).objections
         except (Cancelled, WrongAnswer) as error:
             return {"done": True, "stopped": str(error)}
         good = {**state["good"], "reviewed": True, "objections": [one.model_dump() for one in found]}
-        back = [f"{one.case}, {one.criterion}. A reviewer says: this fault would not be noticed: {one.fault} Why: {one.why}" for one in found]
-        return {"good": good, "problems": back, "done": not found}
+        return {"good": good, "problems": sent_back(found), "done": not found}
 
     graph = StateGraph(State)
     for node in (propose, check, review):
@@ -194,19 +209,24 @@ def write(asked: dict, checkout: Path, model: Model, record: RunRecord) -> dict:
     if not good:
         raise Cancelled("No draft had the right form. The last problems: " + "; ".join(state["problems"])[:1000])
     reply = good["reply"].model_dump()
-    used = [about(passages[number - 1]) for number in dict.fromkeys(reply.pop("used"))]
+    used = [about(Passage(**asked["passages"][number - 1])) for number in dict.fromkeys(reply.pop("used"))]
     return {"result": "written", **reply, "used": used, "text": good["text"], "reviewed": good["reviewed"], "objections": good["objections"], "stopped": state["stopped"], "rounds": state["round"]}
 
 
-def main(arguments: list[str], model: Model | None = None) -> int:
+def run(arguments: list[str], model: Model | None, make, work, rounds: int | None = None) -> int:
+    """Reads the request, does the work and leaves its record. Also used by change.py."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--evidence", type=Path, default=Path("/evidence"))
     parser.add_argument("--output", type=Path, default=Path("/output"))
     options = parser.parse_args(arguments)
-    model = model or make_model(options.evidence)
+    model = model or make(options.evidence)
     asked = json.loads((options.evidence / "request.json").read_text(encoding="utf-8"))
-    outcome = recorded(options.output, model, lambda record: write(asked, options.evidence / CHECKOUT, model, record), model.config.rounds, PROMPTS)
+    outcome = recorded(options.output, model, lambda record: work(asked, options.evidence / CHECKOUT, model, record), rounds or model.config.rounds, PROMPTS)
     return 1 if outcome["result"] == "cancelled" else 0
+
+
+def main(arguments: list[str], model: Model | None = None) -> int:
+    return run(arguments, model, make_model, write)
 
 
 if __name__ == "__main__":
