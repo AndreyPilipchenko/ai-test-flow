@@ -7,7 +7,7 @@ Only `agents/connections.py` knows how a provider is called. This replaces the f
 - **Gets:** instructions, request, the form of the answer as a schema, the seconds and US dollars that are left.
 - **Returns:** a Reply, see [data-model.md](../data-model.md).
 - **Raises** `Cancelled` with a reason that contains no key and no text of the provider's error.
-- Offers no tools, tries nothing twice, and stops when its time is up.
+- Offers no tools (since spec 008, `claude-code` can offer reading in one folder), tries nothing twice, and stops when its time is up.
 - Accepts only the configured model, or a dated version of it, for example `<model>-2026-04-23`.
 
 `Model.ask` does the rest for all of them: limits, record, and the check of the answer.

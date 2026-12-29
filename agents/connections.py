@@ -1,4 +1,4 @@
-"""The only file that knows how a provider is called: text in, data out, no tools.
+"""The only file that knows how a provider is called: text in, data out, no tools. Only the test case agent may read in one folder.
 
 Contract: docs/features/005-model-configuration/contracts/connection.md
 """
@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 import threading
 from dataclasses import dataclass
+from pathlib import Path
 
 from settings import DEFAULT, Config
 
@@ -40,14 +41,20 @@ def is_model(name: object, wanted: str) -> bool:
 class Claude:
     """Claude Code, with the sign-in of the owner."""
 
-    def __init__(self, config: Config, command: list[str] | None = None):
+    ANSWER = "StructuredOutput"
+    READING = ("Read", "Glob", "Grep")
+
+    def __init__(self, config: Config, command: list[str] | None = None, folder: Path | None = None):
         self.config = config
         self.command = command or ["claude"]
+        # The only place where the model may read. Without it, the model has no tools.
+        self.folder = folder
 
     def arguments(self, instructions: str, schema: dict, budget: float) -> list[str]:
         return [
             *self.command, "-p", "--model", self.config.model, *([] if self.config.thinking == DEFAULT else ["--effort", self.config.thinking]),
-            "--tools", "", "--strict-mcp-config", "--safe-mode", "--disable-slash-commands", "--no-session-persistence",
+            # Never add --allowedTools: it would allow reading everywhere, also of the sign-in. See test_cases/check_reading.py.
+            "--tools", ",".join(self.READING if self.folder else ()), "--permission-mode", "dontAsk", "--strict-mcp-config", "--safe-mode", "--disable-slash-commands", "--no-session-persistence",
             "--system-prompt", instructions, "--json-schema", json.dumps(schema),
             "--max-budget-usd", f"{budget:.4f}", "--output-format", "stream-json", "--verbose",
         ]  # fmt: skip
@@ -66,7 +73,7 @@ class Claude:
             stdin.write(request.encode())
             stdin.seek(0)
             try:
-                process = subprocess.Popen(arguments, stdin=stdin, stdout=subprocess.PIPE, stderr=stderr)
+                process = subprocess.Popen(arguments, stdin=stdin, stdout=subprocess.PIPE, stderr=stderr, cwd=self.folder)
             except OSError as error:
                 raise Cancelled(f"The model command could not start: {error}") from error
             timed_out = threading.Event()
@@ -94,9 +101,10 @@ class Claude:
             except ValueError:
                 continue
             if event.get("type") == "system" and event.get("subtype") == "init":
-                offered = (event.get("tools"), event.get("mcp_servers"))
-                if offered != (["StructuredOutput"], []) or not is_model(event.get("model"), self.config.model):
-                    raise Cancelled(f"Expected {self.config.model} with only the answer format, but got {(*offered, event.get('model'))}")
+                offered = (sorted(event.get("tools") or []), event.get("mcp_servers"))
+                expected = sorted([self.ANSWER, *(self.READING if self.folder else ())])
+                if offered != (expected, []) or not is_model(event.get("model"), self.config.model):
+                    raise Cancelled(f"Expected {self.config.model} with only {', '.join(expected)}, but got {(*offered, event.get('model'))}")
                 model = event["model"]
             elif event.get("type") in ("assistant", "result") and not model:
                 raise Cancelled("The model started without saying which tools it has")

@@ -100,8 +100,20 @@ class ReviewConfig(Config):
     passages: int
 
 
+@dataclass(frozen=True)
+class CasesConfig(Config):
+    """Of the agent that writes test cases."""
+
+    rounds: int
+    minutes: float
+    # With the reviews.
+    usd_per_draft: float
+    # How many passages the model gets.
+    passages: int
+
+
 # Each agent has its own section in the file, with every field of its form.
-AGENTS = {"root-cause": LimitedConfig, "test-writing": Config, "knowledge": KnowledgeConfig, "requirement-review": ReviewConfig}
+AGENTS = {"root-cause": LimitedConfig, "test-writing": Config, "knowledge": KnowledgeConfig, "requirement-review": ReviewConfig, "test-cases": CasesConfig}
 
 
 def problem(value: object, kind: type) -> str | None:
@@ -178,6 +190,8 @@ def finish(place: str, form: type, values: dict, prices: dict[str, Price], provi
         if thinking != DEFAULT and not CLAUDE_WITH_LEVELS.match(model):
             raise Wrong(f'{place} thinking must be "{DEFAULT}", because {model} is not known to have every level')
         return form(**values, price=None, connection=None)
+    if form is CasesConfig:
+        raise Wrong(f"{place} provider must be {CLAUDE_CODE}, because this agent reads files")
     if name not in providers:
         raise Wrong(f"{place} provider must be one of: {', '.join((CLAUDE_CODE, *providers))}")
     if model not in prices:

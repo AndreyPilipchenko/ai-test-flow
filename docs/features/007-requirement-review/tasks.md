@@ -44,9 +44,9 @@ Each task that writes code starts with a failing test. **[P]** means that it can
 ## Phase 5: Proof (PR 2)
 
 - [x] T016 [US3] After the owner agreed to the cost: wording for the five examples with prepared answers, at most $5. Add the result to results.md (SC-006)
-- [ ] T017 The owner reviews the first real draft, from the review to the approved spec, and says whether it was worth time and cost. Record in results.md (SC-003, SC-007)
-- [ ] T018 Update README.md, agents/README.md and docs/technical-debt.md with what was measured and what was not
-- [ ] T019 Run `/speckit-converge` and record its result here
+- [x] T017 The owner reviews the first real draft, from the review to the approved spec, and says whether it was worth time and cost. Record in results.md (SC-003, SC-007)
+- [x] T018 Update README.md, agents/README.md and docs/technical-debt.md with what was measured and what was not
+- [x] T019 Run `/speckit-converge` and record its result here. Done on 2026-12-29: no gap found
 
 ## Order
 

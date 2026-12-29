@@ -32,7 +32,7 @@ Existing code, the standard library and installed dependencies come before new c
 ## Technical and safety limits
 
 - Python 3.12 for agents, in `agents/`, and for new checks. TypeScript on Node 24 for Playwright tests and what Playwright loads. `src/core` MUST NOT import from `src/chatwoot`.
-- In `agents/`, the model MUST NOT get tools. Code reads, searches and writes; the model receives text and returns data.
+- In `agents/`, the model MUST NOT get tools. Code reads, searches and writes; the model receives text and returns data. One exception: the test case agent (spec 008) MAY read, but not change, its own checkout of the test repository.
 - Images, tools and dependencies MUST be pinned. Only Chatwoot `-ce` images are used.
 - Everything in the repositories, Slack and Azure DevOps is written in English.
 - Only synthetic data is used. Load and chaos tests run only against local Docker.
@@ -52,4 +52,4 @@ Specs about Chatwoot behavior are not framework parts. They live in the test rep
 
 Changes to this file are risk tier T3 and need a pull request merged by the owner. Versions follow semantic versioning: major for removing or redefining a rule, minor for a new rule, patch for wording. Every plan MUST check its design against these principles and explain any exception.
 
-**Version**: 2.1.0 | **Ratified**: 2026-12-24 | **Last Amended**: 2026-12-26
+**Version**: 2.2.0 | **Ratified**: 2026-12-24 | **Last Amended**: 2026-12-29

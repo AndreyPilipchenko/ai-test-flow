@@ -61,21 +61,21 @@ def hold_secret(*texts: str) -> bool:
     return sources.mask(list(texts)) != list(texts)
 
 
-def requirements(knowledge: Path, number: str) -> list[Passage]:
-    """All approved ones, without the approved version of the same spec, because the draft replaces it."""
-    return [passage for passage in search.all_passages(knowledge) if passage.kind == "requirement" and not is_own(passage, number)]
-
-
 def is_own(passage: Passage, number: str) -> bool:
     return passage.path.startswith(f"{sources.TESTS}/specs/{number}-")
 
 
-def choose(knowledge: Path, number: str, draft: str, most: int) -> list[Passage]:
-    """Every approved requirement, then what word search finds for each criterion and for the requirement text."""
-    chosen = requirements(knowledge, number)
+def requirements(knowledge: Path, number: str, left_out=is_own) -> list[Passage]:
+    """All approved ones, without the approved version of the same spec, because the draft replaces it."""
+    return [passage for passage in search.all_passages(knowledge) if passage.kind == "requirement" and not left_out(passage, number)]
+
+
+def choose(knowledge: Path, number: str, draft: str, most: int, kinds: tuple = KINDS, left_out=is_own) -> list[Passage]:
+    """Every approved requirement, then what word search finds for each criterion and for the requirement text. Also used by test_cases."""
+    chosen = requirements(knowledge, number, left_out)
     section = re.search(r"^## Requirement\n(.*?)(?=^## |\Z)", draft, re.MULTILINE | re.DOTALL)
     questions = [*([section[1]] if section else []), *re.findall(r"^- \*\*AC-\d+:\*\* .+", draft, re.MULTILINE)]
-    found = [[passage for passage in search.search(knowledge, question, 10 * most) if passage.kind in KINDS and not is_own(passage, number)] for question in questions]
+    found = [[passage for passage in search.search(knowledge, question, 10 * most) if passage.kind in kinds and not left_out(passage, number)] for question in questions]
     # The best of each criterion first, so that one criterion cannot take all places.
     for rank in range(max(map(len, found), default=0)):
         for passages in found:
@@ -84,10 +84,10 @@ def choose(knowledge: Path, number: str, draft: str, most: int) -> list[Passage]
     return chosen
 
 
-def reviews(file: Path) -> list[Path]:
+def reviews(file: Path, pattern: str = f"{REVIEWS}/*/review.json") -> list[Path]:
     """The reviews of this draft, the oldest first."""
     found = []
-    for path in (start.ROOT / "agent-runs" / REVIEWS).glob("*/review.json"):
+    for path in (start.ROOT / "agent-runs").glob(pattern):
         saved = json.loads(path.read_text(encoding="utf-8"))
         if saved["file"] == str(file):
             found.append((datetime.fromisoformat(saved["started"]), path))
@@ -111,19 +111,20 @@ def spec_number(file: Path) -> str:
 
 def check_knowledge() -> None:
     if not KNOWLEDGE.is_file():
-        raise Refused("There is no knowledge base yet, so conflicts would be missed. Run update first: agents/knowledge/ask.py")
+        raise Refused("There is no knowledge base yet. Run update first: agents/knowledge/ask.py")
 
 
-def run(request: dict, module: str) -> tuple[Path, dict]:
-    """One paid step in the container. Its folder keeps the record."""
-    folder = start.new_folder(REVIEWS)
+def run(request: dict, module: str, agent: str = AGENT, inside: str = REVIEWS, add=lambda evidence: None) -> tuple[Path, dict]:
+    """One paid step in the container. Its folder keeps the record. Also used by test_cases."""
+    folder = start.new_folder(inside)
     evidence, output = folder / "evidence", folder / "output"
     evidence.mkdir()
     output.mkdir()
     try:
         write_whole(evidence / "request.json", request)
-        start.take_config(evidence, AGENT)
-        reason = run_agent(evidence, output, [], module=f"requirement_review.{module}", agent=AGENT)
+        start.take_config(evidence, agent)
+        add(evidence)
+        reason = run_agent(evidence, output, [], module=module, agent=agent)
     except KeyboardInterrupt:
         reason = "Stopped by the owner"
     finally:
@@ -151,7 +152,7 @@ def begin(file: Path, draft: str) -> Path | None:
     print(f"Reviewing {file.parent.name} with {settings.counted(len(passages), 'passage')}. This draws additional cost, at most ${config.usd_per_step:.2f}")
 
     started = datetime.now().astimezone().isoformat()
-    folder, found = run({"draft": draft, "passages": [asdict(passage) for passage in passages], "notProblems": not_problems(file)}, "points")
+    folder, found = run({"draft": draft, "passages": [asdict(passage) for passage in passages], "notProblems": not_problems(file)}, "requirement_review.points")
     if found["result"] == "cancelled":
         print(f"No review: {found['reason']}. Record: {folder / 'output'}")
         return None
@@ -277,7 +278,7 @@ def suggest(path: Path, file: Path, review: dict, request: dict) -> str:
     if not agrees(f"\nGet new wording from your answers? This draws additional cost, at most ${config.usd_per_step:.2f}."):
         return "declined"
     passages = [asdict(passage) for passage in requirements(KNOWLEDGE, spec_number(file))]
-    folder, found = run({"draft": review["draft"], "passages": passages, **request}, "wording")
+    folder, found = run({"draft": review["draft"], "passages": passages, **request}, "requirement_review.wording")
     if found["result"] == "cancelled":
         print(f"No new wording: {found['reason']}. Your answers are kept. Record: {folder / 'output'}")
         return "cancelled"

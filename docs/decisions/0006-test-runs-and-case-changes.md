@@ -41,4 +41,4 @@
 - `ai-test-flow` still runs Chatwoot in its own pull requests, to try changes to the judging code. These runs are never proof.
 - Whether bug approval can read evidence from the other repository without another key is not tested yet.
 - A test can be weakened without a change to its case. Only the owner's review stops it.
-- Whether the harness or an agent of our own writes new cases is open. Both will be tried on the same requirement.
+- **Decided 2026-12-29:** both were tried on the same requirement, and new cases come from [an agent of our own that uses the harness](../features/008-test-cases/spec.md). The rules and the check live in the harness, and code runs the steps.

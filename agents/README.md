@@ -1,16 +1,17 @@
 # Agents
 
-One folder per agent, in Python with LangGraph. The AI model gets text and returns data. It has no tools: code reads, searches, checks and writes.
+One folder per agent, in Python with LangGraph. The AI model gets text and returns data. It has no tools: code reads, searches, checks and writes. One exception: the [test case agent](#test-cases) may read its own checkout of the test repository.
 
 ## Configuration
 
-[config.toml](config.toml) holds provider, model, thinking level and limits of all agents. Each agent has its own complete section, `[root-cause]`, `[test-writing]`, `[knowledge]` and `[requirement-review]`, and a change in one changes no other. [Spec and plan](../docs/features/005-model-configuration/spec.md)
+[config.toml](config.toml) holds provider, model, thinking level and limits of all agents. Each agent has its own complete section, `[root-cause]`, `[test-writing]`, `[knowledge]`, `[requirement-review]` and `[test-cases]`, and a change in one changes no other. [Spec and plan](../docs/features/005-model-configuration/spec.md)
 
 - Every start checks the whole file. A mistake stops the start before any cost, and the message names the field.
 - The watcher reads the file again before each analysis. If it is wrong then, the watcher asks in Slack, and you press **Investigate** after the correction.
 - The Slack bot reads `new_versions` only when it starts, so restart it after a change of this value.
 - `thinking = "default"` leaves the level to the model.
 - The test writing agent has no limits, because a person works with it. It runs only with `claude-code`.
+- The test case agent also runs only with `claude-code`, because it reads files.
 
 ### Providers
 
@@ -156,4 +157,37 @@ uv run --locked --project approvals python agents/requirement_review/review.py a
 - **Code checks that every quote exists.** It cannot check that the point is right. No points does not mean that the draft is complete.
 - A draft that is not in the format of the test repository, or holds a real secret, is refused before any cost.
 - Each review leaves a folder in `agent-runs/requirements/`, with draft, points, answers, wording, time and cost. It stays on your computer.
-- The drafts in [examples](requirement_review/examples/) have planted problems, to measure the agent: it found 8 of 10. Whether its other points are useful is not judged yet. [Results](../docs/features/007-requirement-review/results.md)
+- The drafts in [examples](requirement_review/examples/) have planted problems, to measure the agent: it found 8 of 10. The owner called its 7 other points useful. [Results](../docs/features/007-requirement-review/results.md)
+
+## Test cases
+
+Writes the test cases of a Chatwoot spec as a draft, and shows for each criterion which step proves it. You read and approve them as before. [Spec and plan](../docs/features/008-test-cases/spec.md)
+
+**Needs:** Git, Docker, the Claude sign-in, `.env`, a clone in `ai-test-flow-tests`, and the [knowledge base](#knowledge-base) after `update`.
+
+```text
+uv run --locked --project approvals python agents/test_cases/write.py ai-test-flow-tests/specs/SPEC-003-name/spec.md
+uv run --locked --project approvals python agents/test_cases/write.py ai-test-flow-tests/specs/SPEC-003-name/spec.md --new
+```
+
+| Start | What it does |
+|---|---|
+| The first one | **Draws additional cost**, at most `usd_per_draft` in the section `[test-cases]` of [config.toml](config.toml). Writes cases for all criteria that have none |
+| Again | Free. Shows the same draft, and says if the spec or `test-cases.md` changed since then |
+| With `--new` | **Draws additional cost.** Writes a new draft |
+| With `--measure` | **Draws additional cost.** Hides the approved cases of this spec from the AI, to compare both |
+
+- **What you see:** questions and open objections first, then the step that proves each criterion and one fault that it would notice. The whole table is in `draft.md`; its path is shown.
+- **To use the cases,** copy them from `draft.md` into `test-cases.md`. The command changes nothing in the test repository.
+- **How it works:** one AI session writes the cases. Code checks form, numbers, references and API addresses. A new session tries to refute them. Problems go back at most twice.
+- **What the AI gets:** the `main` branch of the test repository with your spec, the rules of our harness, the API addresses of Chatwoot v4.20.3, and up to `passages` passages of the knowledge base. It can only read this copy.
+- **First results:** 8 of 10 faults would be noticed, for $1.33 and $2.56. One step did not match Chatwoot. [Results](../docs/features/008-test-cases/results.md)
+- **Expected results come only from your spec.** Code cannot prove that. The reviewer looks for it, and you decide.
+- Each draft leaves a folder in `agent-runs/test-cases/`, with cases, requests, answers, time and cost. It stays on your computer.
+
+**Before each update of Claude Code,** build the image and repeat the free check that the AI cannot read its own sign-in. Every line must start with `ok`:
+
+```text
+docker build -t ai-test-flow-root-cause agents
+docker run --rm --network none --cap-drop ALL ai-test-flow-root-cause python -m test_cases.check_reading
+```

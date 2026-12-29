@@ -4,6 +4,7 @@
 !root_cause
 !knowledge
 !requirement_review
+!test_cases
 !settings.py
 !model.py
 !connections.py
@@ -13,3 +14,4 @@
 knowledge/questions.json
 # The planted problems.
 requirement_review/examples
+test_cases/examples

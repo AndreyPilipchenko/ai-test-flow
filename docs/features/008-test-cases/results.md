@@ -1,0 +1,69 @@
+# Results: test case writing
+
+**In short:** the cases would notice 8 of 10 faults, exactly the target, for $3.89 together. For SPEC-003, Claude finds them better than the approved ones, but the owner has not compared them, so this target is open. One expected result does not match Chatwoot.
+
+One run for each spec on 2026-12-29, with `--measure`. The [faults](../../../agents/test_cases/examples/faults.md) were written down and accepted by the owner before. Everything about faults was judged by Claude by reading. No case was run against Chatwoot.
+
+| | |
+|---|---|
+| **Model** | claude-opus-5-6 through Claude Code, thinking `default`, instructions `0e1e4433b614` |
+| **Tests and harness** | Commit `d8546cf` of the test repository |
+| **Knowledge base** | Of 2026-12-29. 40 passages for each spec |
+
+| Measure | SPEC-003 | SPEC-107, made up | Target |
+|---|---|---|---|
+| Faults noticed | 4 of 6 | 4 of 4 | 8 of 10, met (SC-001) |
+| Criteria covered or named as a question | 7 of 7 | 5 of 5. The criterion that cannot be tested came back as a question | All, met (SC-002) |
+| A finding about the same part is used, and a step would notice it | Not planned | Yes, F-002, in step 6 | One spec, met (SC-005) |
+| Compared with the approved cases by the owner | Not done, see below | No approved ones | **Open** (SC-003) |
+| Open objections of the reviewer | None | 1, and it was wrong | None |
+| Passages used | 2 of 40 | 5 of 40 | None |
+| Cost | $2.56 | $1.33 | $4.00 at most, met |
+| Time | 6.3 minutes | 1.5 minutes | 15 minutes at most, met |
+
+Planted wrong references, missing criteria and made-up API addresses are caught in the tests (SC-004, without the change of a case, which does not exist yet). The AI could not read outside its checkout, write or run anything in the free check with a fake AI service (SC-006). That a run reaches no other site was shown for the same container in earlier features and not repeated.
+
+## Each fault
+
+The case numbers are those of the draft.
+
+| | Fault | Noticed by |
+|---|---|---|
+| 1 | A refused merge is carried out, the contact of account A is gone | **Missed.** TC-005 reads only the contacts of account B again |
+| 2 | The separate conversation search finds account B | TC-008, step 2 |
+| 3 | The empty contact page shows a phone number | TC-003, step 4 |
+| 4 | The refusal names the assigned agent | **Missed.** TC-004, step 5 names contact data and messages, not the agent |
+| 5 | A refused message is there | TC-006, step 7 |
+| 6 | Everything is refused | TC-004, step 6 |
+| 7 | The agent's name above each reply | SPEC-107, step 6 |
+| 8 | Only the first agent is hidden | SPEC-107, step 6 |
+| 9 | The private note is in the transcript | SPEC-107, step 7 |
+| 10 | The replies are in the wrong order | SPEC-107, step 6 |
+
+Both misses are gaps that reviewers had found in the trials. This time the reviewer did not see them.
+
+## Compared with the approved cases of SPEC-003
+
+The owner got both sets without names and left the decision to Claude. Claude had read the agent's cases before, and had helped to write the approved ones. So this is **not** the independent comparison that SC-003 asks for.
+
+| | Approved | Agent |
+|---|---|---|
+| Faults noticed, of 6 | 3: numbers 1, 5 and 6 | 4: numbers 2, 3, 5 and 6 |
+| Requests | "through the API", without addresses | Method and address of every request, checked by code |
+| Search | "the same searches" | All six search addresses, with both accounts |
+| Changes that come later | Not considered | Waits 5 seconds before it reads again |
+| Weak point | Whoever runs it must know the API | One expected result that does not match Chatwoot |
+
+Claude calls the agent's cases better, because another person can run them as they are. Together they are better than each alone: the approved ones read account A's contact again.
+
+## What went wrong
+
+- **A step that would fail on Chatwoot.** TC-009 expects status 404 from `bulk_actions` in account A for a conversation of account B. By the code of v4.20.3, read and not run, Chatwoot answers 200 and later changes only conversations of its own account. The agent followed the spec, which makes no exception, and asked the owner about exactly this. The step came only after an objection of the reviewer. So the agent found a gap in SPEC-003.
+- **The reviewer did not know the questions.** It objected three times that nobody asked about the phone criterion, although the writer had. This cost two rounds. It gets the questions now. This correction is tested with the fake model only.
+
+## Limits
+
+- One run each. How much the results vary is not known.
+- Claude wrote the faults, helped with SPEC-003 and judged the result.
+- Whether the knowledge base makes the cases better was not measured. Only the made-up spec clearly used it.
+- Whether the cases work in practice shows only when tests exist.

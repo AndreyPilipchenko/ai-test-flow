@@ -27,6 +27,7 @@ For the root cause agent alone, LangGraph would be more than needed. Whether it 
 ## Rules for agents
 
 1. **The model gets no tools.** Code reads, searches and writes. The model receives text and returns data in a fixed format.
+   **Changed 2026-12-29:** the [test case agent](../features/008-test-cases/spec.md) may read its own checkout of the test repository, and nothing else. It cannot write files or run commands. In trials, this used our harness and existing cases as well as an AI with all tools, for less money and with every step still in code.
 2. **Approval stays in GitHub.** LangGraph can pause for a person, but it does not prove who answered.
 3. **Agents hand over through files** that a person approves in a pull request.
 4. **No tracing service.** LangSmith is switched off explicitly.
