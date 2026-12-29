@@ -55,6 +55,13 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual((config.rounds, config.minutes, config.usd_per_step, config.passages), (3, 5, 1.0, 40))
         self.refused(self.changed("usd_per_step = 1.0", "usd_per_step = 0"), "[requirement-review]", "usd_per_step")
 
+    def test_the_test_case_agent_runs_only_with_claude_code(self):
+        config = load("test-cases", SAMPLE)
+        self.assertEqual((config.rounds, config.minutes, config.usd_per_draft, config.passages), (3, 15, 4.0, 40))
+        head, section = SAMPLE.read_text(encoding="utf-8").split("[test-cases]")
+        other = section.replace('"claude-code"', '"openai"', 1).replace('"claude-opus-5-6"', '"gpt-6.2-sol"', 1)
+        self.refused(f"{head}[test-cases]{other}", "[test-cases]", "claude-code")
+
     def test_reads_the_values_of_the_knowledge_base(self):
         config = load("knowledge", SAMPLE)
         self.assertEqual((config.rounds, config.minutes, config.usd_per_question, config.usd_per_day, config.passages), (2, 2, 0.5, 3.0, 30))

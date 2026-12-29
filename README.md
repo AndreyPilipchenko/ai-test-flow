@@ -2,7 +2,7 @@
 
 A portfolio project showing how a B2B SaaS team could use AI in quality work while people keep the decisions that matter.
 
-> **Status: early work.** The M0 trials are done; see the [results](docs/decisions/0001-m0-trials.md). M1a, one bug through the full loop, is almost done: two bugs went from a failed test to a closed bug, the second with every decision made in Slack. A few last checks are still open. The knowledge base of M3 is built and answers in Slack; whether its answers are right is [only partly judged](docs/features/006-knowledge-base/results.md).
+> **Status: early work.** Two known Chatwoot bugs went from a failed test to a closed bug, the second with every decision made in Slack. The knowledge base and the review of new specs work too. An agent that writes test cases is next.
 
 ## Goal
 
@@ -14,11 +14,24 @@ Every step should be traceable, and a person decides three things: the spec, the
 
 The company in the scenario is fictional. The application under test is real: [Chatwoot](https://github.com/chatwoot/chatwoot) Community Edition.
 
+## What works today
+
+| Part | What it does | Tried on |
+|---|---|---|
+| **Test writing** | An AI in a container writes a Playwright test for one approved case, with a person | Two tests |
+| **Root cause agent and watcher** | Explain a failed run with quotes from its evidence | Five example cases, two real bugs: [results](docs/features/002-root-cause-agent/results.md) |
+| **Approvals in Slack** | Show findings, bugs and changed specs, and pass on the owner's decision | One bug from start to end |
+| **Knowledge base** | Answers questions with quotes and links, in Slack or the terminal | 40 questions. The right place was among the passages for 39, but only 5 of 24 answers [are judged](docs/features/006-knowledge-base/results.md) |
+| **Requirement review** | Lists gaps, conflicts and untestable points of a new spec, and suggests wording from the owner's answers | 8 of 10 planted problems found, and one real spec: [results](docs/features/007-requirement-review/results.md) |
+| **Test case agent** | Writes draft cases for a spec, and shows which step proves each criterion | Two specs. 8 of 10 faults would be noticed, judged by reading only: [results](docs/features/008-test-cases/results.md) |
+
+**Next:** changing and accepting these drafts in the same command. The rest is under [milestones](#milestones).
+
 ## How it works
 
 | Step | What happens | Who decides |
 |---|---|---|
-| **1. Spec and cases** | A spec lists what must be true, as numbered criteria (`AC-1`). Test cases (`TC-001`) say how to check them. Both change only in their own pull request, apart from tests | A person approves the exact change in Slack, or merges it |
+| **1. Spec and cases** | A spec lists what must be true, as numbered criteria (`AC-1`). An AI agent can review its draft first. Test cases (`TC-001`) say how to check them. Both change only in their own pull request, apart from tests | A person approves the exact change in Slack, or merges it |
 | **2. Test** | An AI writes a Playwright test for one approved case. The test records a fingerprint of the case. If the case changes later, the test is shown as outdated | A person reviews and merges |
 | **3. Run** | The owner starts the tests against a fresh Chatwoot with made-up data. The run keeps its results, logs and a report, with known secrets masked | Playwright decides pass or fail, never AI |
 | **4. Root cause** | A watcher on the owner's computer notices the failed run. If the failure is new, an AI agent proposes causes, with exact quotes from the evidence. Code checks that each quote exists. A second AI request tries to disprove the leading cause | A person publishes the draft, keeps it private or asks for a new version |
@@ -75,7 +88,7 @@ They are separate so that a change to a test cannot loosen the rules that judge 
 
 ### What keeps the AI in its place
 
-- The root cause agent has no tools. It gets text and returns an answer; code does the rest.
+- The agents in `agents/` have no tools. They get text and return an answer; code does the rest. The test case agent is the one exception: it may read a copy of the test repository, but not write or run anything.
 - Agents run in containers without the owner's passwords, and can reach only a few allowed sites.
 - No workflow writes to Azure DevOps before the owner approves the exact text. If the text changes after the preview, the write is refused.
 - Checks for a pull request come from the main branch, so a change cannot switch off its own checks. The workflow files that start them are the exception, and get the closest review.
@@ -101,33 +114,47 @@ GitHub deletes the evidence files of a run after 90 days. The finding keeps its 
 
 - The root cause agent was tried on five example cases, once each. It found the expected cause every time, but so did one plain request to the same model, at about half the cost: [results](docs/features/002-root-cause-agent/results.md).
 - Two tests and two bugs have gone through the whole process so far. Both bugs were already public and fixed.
+- [Account isolation](https://github.com/AndreyPilipchenko/ai-test-flow-tests/blob/main/specs/SPEC-003-account-isolation/spec.md) has an approved spec and five test cases, but no automated test yet.
 - The way from a failed test to the bug request in Slack was tried once with the real model, on a bug that was known already: [results](docs/features/002-root-cause-agent/results.md#from-a-failed-test-to-slack). The agent also sorted [five made-up failures](docs/features/002-root-cause-agent/results.md#five-failures-with-two-causes) under their two causes, in one run. A failure that nobody knew before has not come up yet.
 - Masking finds known secrets and typical secret fields. An unknown secret in an unusual place could be missed. This and other gaps are listed in [technical debt](docs/technical-debt.md).
 
-## Planned tools
+## Tools
 
-| Area | Tool |
-|---|---|
-| UI and API tests | Playwright, TypeScript |
-| CI/CD | GitHub Actions |
-| Bugs and run status | Azure DevOps |
-| Performance | k6, sitespeed.io |
-| Stability | Chaos Toolkit |
+| Area | Tool | State |
+|---|---|---|
+| UI and API tests | Playwright, TypeScript | Used |
+| Agents and checks | Python, LangGraph, Claude Code | Used |
+| CI/CD | GitHub Actions | Used |
+| Approvals | Slack, GitHub | Used |
+| Bugs | Azure DevOps | Used |
+| Performance | k6, sitespeed.io | Planned, M5 |
+| Stability | Chaos Toolkit | Planned, M6 |
 
 ## Milestones
 
-| Milestone | Result |
-|---|---|
-| **M0** | Trials of the risky parts |
-| **M1** | One bug through the full loop, then account isolation, then a service boundary and production checks |
-| **M2** | Measured root cause analysis and guarded test repair |
-| **M3** | Knowledge base and project context: agents look up specs, tests, findings and the Chatwoot help center, and always name the source |
-| **M4** | Workflow that writes automated tests: from a requirement to test cases to a reviewed Playwright test |
-| **M5** | Performance checks |
-| **M6** | Stability checks |
-| **M7** | Optional: tests with models of other AI providers, support for Amazon Bedrock and Azure, and further checks |
+In the order of work:
 
-**Order:** M3 is built. Next is M4, then account isolation from M1, then the rest of M1, M2, M5, M6 and M7.
+| Milestone | Result | State |
+|---|---|---|
+| **M0** | Trials of the risky parts | [Done](docs/decisions/0001-m0-trials.md) |
+| **M1a** | One bug through the full loop | Almost done, a few last checks are open |
+| **M3** | Knowledge base: agents look up specs, tests, findings and the Chatwoot help center, and always name the source | Built, answers only partly judged |
+| **M4** | From a requirement to test cases to a reviewed Playwright test | **In progress**, see below |
+| **M1b** | Tests for account isolation, and a nightly run | Spec and cases approved |
+| **M1c** | A service boundary and production checks. Bot and watcher run in the cloud | Planned |
+| **M2** | Measured root cause analysis and guarded test repair | Planned |
+| **M5** | Performance checks | Planned |
+| **M6** | Stability checks | Planned |
+| **M7** | Optional: tests with models of other AI providers, support for Amazon Bedrock and Azure, and further checks | Planned |
+
+**The steps of M4:**
+
+1. Requirement review: built
+2. Test case writing: writing a draft works ([spec](docs/features/008-test-cases/spec.md), [results](docs/features/008-test-cases/results.md)). Changing and accepting it comes next
+3. Test cases kept the same in Git and Azure DevOps
+4. Gap analysis: which criteria no test proves
+5. Test writing, joined with the steps before
+6. An orchestrator that runs the steps and stops at each approval
 
 ## Structure
 

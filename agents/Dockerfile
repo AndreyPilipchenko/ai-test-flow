@@ -14,6 +14,7 @@ COPY settings.py model.py connections.py ./
 COPY root_cause root_cause
 COPY knowledge knowledge
 COPY requirement_review requirement_review
+COPY test_cases test_cases
 RUN mkdir -p /home/node/.claude /output && chown node:node /home/node/.claude /output
 USER node
 ENV PATH=/agents/.venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1

@@ -1,8 +1,10 @@
 import dataclasses
 import json
 import sys
+import tempfile
 import time
 import unittest
+from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
@@ -138,6 +140,30 @@ class ModelTest(unittest.TestCase):
         self.assertEqual((command[command.index("--model") + 1], command[command.index("--effort") + 1]), ("claude-sonnet-5-6", "high"))
         with self.assertRaises(Cancelled):
             self.ask(model(INIT, result(), config=config))
+
+    def test_reads_only_in_the_given_folder(self):
+        command = Claude(CONFIG, folder=Path.cwd()).arguments("instructions", {}, 1)
+        self.assertEqual(command[command.index("--tools") + 1], "Read,Glob,Grep")
+        self.assertEqual(command[command.index("--permission-mode") + 1], "dontAsk")
+        # It would allow reading everywhere, also of the sign-in.
+        self.assertFalse([part for part in command if part.lower().startswith("--allowed")])
+        self.assertIn("--safe-mode", command)
+
+    def test_a_reader_gets_exactly_the_tools_for_reading_and_starts_in_its_folder(self):
+        reading = ["Glob", "Grep", "Read", "StructuredOutput"]
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "here.txt").touch()
+            script = "import os; assert os.path.exists('here.txt')\n" + FAKE
+            for tools, accepted in ((reading, True), ([*reading, "Bash"], False), (["StructuredOutput"], False)):
+                events = json.dumps([{**INIT, "tools": tools}, result()])
+                fake = Model(CONFIG, 2, 20, Claude(CONFIG, [sys.executable, "-c", script, events], Path(folder)))
+                if accepted:
+                    self.assertEqual(self.ask(fake).route, "flaky")
+                else:
+                    with self.assertRaises(Cancelled):
+                        self.ask(fake)
+        with self.assertRaises(Cancelled):
+            self.ask(model({**INIT, "tools": reading}, result()))
 
     def test_accepts_only_a_dated_version_of_the_same_model(self):
         for name in (f"{MODEL}-20261201", f"{MODEL}-2026-12-01"):

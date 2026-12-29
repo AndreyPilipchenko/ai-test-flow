@@ -52,9 +52,9 @@ def read_hint(folder: Path) -> str:
     return "\n".join([f"The owner's note, a hint and not evidence:\n{hint['note']}", *(["The earlier causes:", *(f"- {text}" for text in hint["earlier"])] if hint["earlier"] else [])])
 
 
-def ask_model(model: Model, record: RunRecord, prompts: list[str], round: int, text: str, answer):
-    """One recorded model call. The first prompt gives the step its name."""
-    instructions = "\n".join((record.prompts / f"{name}.md").read_text(encoding="utf-8") for name in prompts)
+def ask_model(model: Model, record: RunRecord, prompts: list[str], round: int, text: str, answer, *more: str):
+    """One recorded model call. The first prompt gives the step its name. More instructions can follow the prompts."""
+    instructions = "\n".join([*((record.prompts / f"{name}.md").read_text(encoding="utf-8") for name in prompts), *more])
     with record.step(prompts[0], round, model, text) as entry:
         result = model.ask(instructions, text, answer)
         entry["answer"] = result.model_dump()
