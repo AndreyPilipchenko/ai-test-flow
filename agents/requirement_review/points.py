@@ -154,7 +154,8 @@ def review(draft: str, passages: list[Passage], not_problems: list[dict], model:
     return {"result": "reviewed", "points": found, "leftOut": state["wrong"], "refused": state["feedback"], "stopped": state["stopped"], "rounds": state["round"]}
 
 
-def main(arguments: list[str], model: Model | None = None) -> int:
+def run(arguments: list[str], model: Model | None, work) -> int:
+    """Reads the request, does the work and leaves its record. Also used by wording.py."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--evidence", type=Path, default=Path("/evidence"))
     parser.add_argument("--output", type=Path, default=Path("/output"))
@@ -162,8 +163,12 @@ def main(arguments: list[str], model: Model | None = None) -> int:
     model = model or make_model(options.evidence)
     asked = json.loads((options.evidence / "request.json").read_text(encoding="utf-8"))
     passages = [Passage(**passage) for passage in asked["passages"]]
-    outcome = recorded(options.output, model, lambda record: review(asked["draft"], passages, asked["notProblems"], model, record), model.config.rounds, PROMPTS)
+    outcome = recorded(options.output, model, lambda record: work(asked, passages, model, record), model.config.rounds, PROMPTS)
     return 1 if outcome["result"] == "cancelled" else 0
+
+
+def main(arguments: list[str], model: Model | None = None) -> int:
+    return run(arguments, model, lambda asked, passages, model, record: review(asked["draft"], passages, asked["notProblems"], model, record))
 
 
 if __name__ == "__main__":

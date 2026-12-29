@@ -45,7 +45,30 @@ The five [example drafts](../../../agents/requirement_review/examples/) were rev
 | | 3 | An empty transcript would pass too | | |
 | | 4 | No criterion checks that the team sees the note, and "team" is not defined | | |
 
+## New wording
+
+On 2026-12-29, the same five drafts got new wording from answers that were written down before the run, on copies of the drafts and reviews. Instructions `b369e60290e8`, same model. Six paid steps, because SPEC-105 needs two.
+
+| Measure | Result | Target | Judged by |
+|---|---|---|---|
+| Changes without an answer behind them | 0 of 14. A planted extra line is caught in the tests | 0, met (SC-006) | Code |
+| Changes that say more than the answers | 0 of 14 | None | AI, not the owner |
+| Two answers that contradict each other on purpose (SPEC-105) | Came back as a new point, without wording | As written down before | Code |
+| An answer in German (SPEC-101) | English in the draft | English (FR-009) | AI |
+| Result passes the format check | 5 of 5 | All (FR-012) | Code |
+| Suggestions sent back by code | 0 of 6 | None | Code |
+| Cost | $0.30 together, $0.07 at most for one step | $1.00 for one step, met | Code |
+| Time of the AI for one step | 10.3 s at most | None | Code |
+
+**What was not good in this first run:**
+
+- **SPEC-103, a decision is missing in "Sources":** the owner confirmed "only administrators" against the help center. The text stays the same, so code writes no decision. FR-011 wants it there.
+- **SPEC-105, a useless line in "Sources":** "the earlier sentence about one year was a mistake" says nothing about Chatwoot.
+- **SPEC-105, no criterion for "every agent can see the note":** only the requirement text changed, so no test would come from this answer.
+
+**After a change of code and instructions** (`86e0333fdcd0`), SPEC-103 and SPEC-105 ran again on the same day, once each, for $0.19. All three faults were gone, and code sent nothing back. New in SPEC-105: the owner's answer said to delete AC-4, and the suggestion replaced it with "Private notes are never removed from the conversation". The answer says so too, but no test can prove "never". The owner has to notice this. The other three drafts did not run again with the new instructions.
+
 ## Limits
 
 - One run for each draft. Another run may find other points.
-- The same AI model wrote the drafts, the planted problems and the instructions, so the examples are easier than real drafts. The first real draft counts more (SC-007).
+- The same AI model wrote the drafts, the planted problems, the prepared answers and the instructions, so the examples are easier than real drafts. The first real draft counts more (SC-007).

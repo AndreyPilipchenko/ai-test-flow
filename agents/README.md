@@ -133,7 +133,7 @@ uv run --locked --project agents python agents/knowledge/validate.py
 
 ## Requirement review
 
-Reads the draft of a Chatwoot spec before you approve it, and lists what is unclear, contradicts another source or cannot be tested. You answer, and it keeps your answers. It never changes the draft. [Spec and plan](../docs/features/007-requirement-review/spec.md)
+Reads the draft of a Chatwoot spec before you approve it, and lists what is unclear, contradicts another source or cannot be tested. You answer, and it suggests new wording from your answers. It changes the draft only after your yes, and never commits anything. [Spec and plan](../docs/features/007-requirement-review/spec.md)
 
 **Needs:** Git, Docker, the sign-in or key of the [provider](#providers), `.env`, and the [knowledge base](#knowledge-base) after `update`, better also after `sync`.
 
@@ -146,10 +146,14 @@ uv run --locked --project approvals python agents/requirement_review/review.py a
 |---|---|
 | The first one | **Draws additional cost**, at most `usd_per_step` in the section `[requirement-review]` of [config.toml](config.toml). Shows up to 10 points, each with its quote and a question |
 | Again | Free. Shows the same points with your answers, and asks for those that are open |
+| When no point is open | Offers new wording. **Draws additional cost**, at most `usd_per_step`, and asks you first. It is free if you left all points open |
 | With `--new` | **Draws additional cost.** Reviews the present text. What you called "not a problem" stays away |
 
 - **For each point** type an answer in any language, `/open` to leave it open, `/fine` if it is not a problem, or Enter to decide later. Each answer is saved at once, so you can stop with Ctrl+C.
+- **New wording** shows each changed line next to the answer it comes from. `y` writes it to the draft, `n` keeps the draft. Your decisions go into "Sources" with their date, and points you left open into "Open questions".
+- If two answers, or an answer and an approved requirement, contradict each other, you get a new point first. If you leave it open, these answers are not used.
+- **Code drops every line without an answer.** It cannot see whether a line says more than your answer, so read each one. On five examples every changed line came from an answer, but one new criterion could not be tested. [Results](../docs/features/007-requirement-review/results.md#new-wording)
 - **Code checks that every quote exists.** It cannot check that the point is right. No points does not mean that the draft is complete.
 - A draft that is not in the format of the test repository, or holds a real secret, is refused before any cost.
-- Each review leaves a folder in `agent-runs/requirements/`, with draft, points, answers, time and cost. It stays on your computer.
+- Each review leaves a folder in `agent-runs/requirements/`, with draft, points, answers, wording, time and cost. It stays on your computer.
 - The drafts in [examples](requirement_review/examples/) have planted problems, to measure the agent: it found 8 of 10. Whether its other points are useful is not judged yet. [Results](../docs/features/007-requirement-review/results.md)

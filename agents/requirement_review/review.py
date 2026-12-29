@@ -1,7 +1,8 @@
-"""Reviews the draft of a Chatwoot spec before the owner approves it, and keeps the owner's answers.
+"""Reviews the draft of a Chatwoot spec before the owner approves it, keeps the owner's answers, and turns them into lines.
 
 Usage: uv run --locked --project approvals python agents/requirement_review/review.py <path of spec.md> [--new]
-Rules: docs/features/007-requirement-review/spec.md. It never changes the draft, and never reaches GitHub, Slack or Azure DevOps.
+Rules: docs/features/007-requirement-review/spec.md. It changes the draft only after the owner's yes,
+and never reaches GitHub, Slack or Azure DevOps.
 """
 
 import argparse
@@ -20,6 +21,7 @@ from knowledge import search, sources  # noqa: E402
 from knowledge.ask import FILE as KNOWLEDGE  # noqa: E402
 from knowledge.ask import place  # noqa: E402
 from knowledge.sources import Passage, Refused  # noqa: E402
+from requirement_review import lines  # noqa: E402
 from root_cause import start  # noqa: E402
 from root_cause.evidence import Refused as NoEvidence  # noqa: E402
 from root_cause.watch import run_agent, write_whole  # noqa: E402
@@ -44,9 +46,9 @@ def read_text(file: Path) -> str:
         raise Refused(f"{file} cannot be read as text") from error
 
 
-def check_draft(file: Path, text: str) -> None:
+def check_draft(file: Path, text: str, what: str = "This is not a draft in the format of the test repository") -> None:
     if problems := check_format(f"{file.parent.name}/{file.name}", text)[0]:
-        raise Refused("This is not a draft in the format of the test repository:\n" + "\n".join(f"- {problem}" for problem in problems))
+        raise Refused(f"{what}:\n" + "\n".join(f"- {problem}" for problem in problems))
 
 
 def read_draft(file: Path) -> str:
@@ -59,17 +61,21 @@ def hold_secret(*texts: str) -> bool:
     return sources.mask(list(texts)) != list(texts)
 
 
+def requirements(knowledge: Path, number: str) -> list[Passage]:
+    """All approved ones, without the approved version of the same spec, because the draft replaces it."""
+    return [passage for passage in search.all_passages(knowledge) if passage.kind == "requirement" and not is_own(passage, number)]
+
+
+def is_own(passage: Passage, number: str) -> bool:
+    return passage.path.startswith(f"{sources.TESTS}/specs/{number}-")
+
+
 def choose(knowledge: Path, number: str, draft: str, most: int) -> list[Passage]:
     """Every approved requirement, then what word search finds for each criterion and for the requirement text."""
-
-    def fits(passage: Passage) -> bool:
-        # The approved version of the same spec is what the draft replaces.
-        return passage.kind in KINDS and not passage.path.startswith(f"{sources.TESTS}/specs/{number}-")
-
-    chosen = [passage for passage in search.all_passages(knowledge) if passage.kind == "requirement" and fits(passage)]
+    chosen = requirements(knowledge, number)
     section = re.search(r"^## Requirement\n(.*?)(?=^## |\Z)", draft, re.MULTILINE | re.DOTALL)
     questions = [*([section[1]] if section else []), *re.findall(r"^- \*\*AC-\d+:\*\* .+", draft, re.MULTILINE)]
-    found = [[passage for passage in search.search(knowledge, question, 10 * most) if fits(passage)] for question in questions]
+    found = [[passage for passage in search.search(knowledge, question, 10 * most) if passage.kind in KINDS and not is_own(passage, number)] for question in questions]
     # The best of each criterion first, so that one criterion cannot take all places.
     for rank in range(max(map(len, found), default=0)):
         for passages in found:
@@ -92,36 +98,32 @@ def not_problems(file: Path) -> list[dict]:
     found = []
     for path in reviews(file):
         for point in json.loads(path.read_text(encoding="utf-8"))["points"]:
-            if point["state"] == "not a problem":
+            # A contradiction between answers belongs to its own review.
+            if point["state"] == "not a problem" and "settles" not in point:
                 others = sorted({quote["path"] for quote in point["quotes"] if quote["path"] != "draft"})
                 found += [{"kind": point["kind"], "quote": quote["quote"], "others": others} for quote in point["quotes"] if quote["path"] == "draft"]
     return found
 
 
-def begin(file: Path, draft: str) -> Path | None:
-    """Finds the points. Costs money. Everything that can be refused is refused before."""
-    check_draft(file, draft)
+def spec_number(file: Path) -> str:
+    return re.match(r"SPEC-\d+", file.parent.name)[0]
+
+
+def check_knowledge() -> None:
     if not KNOWLEDGE.is_file():
         raise Refused("There is no knowledge base yet, so conflicts would be missed. Run update first: agents/knowledge/ask.py")
-    if hold_secret(draft):
-        raise Refused("The draft holds a real secret. It was not stored or sent")
-    config = start.load_config(agent=AGENT)
-    number = re.match(r"SPEC-\d+", file.parent.name)[0]
-    passages = choose(KNOWLEDGE, number, draft, config.passages)
-    if sum(passage.kind == "requirement" for passage in passages) > config.passages / 2:
-        print("Approved requirements fill more than half of the passages. It is time to search them too, see docs/features/007-requirement-review/plan.md")
-    built = datetime.fromtimestamp(KNOWLEDGE.stat().st_mtime).date().isoformat()
-    print(f"Reviewing {file.parent.name} with {settings.counted(len(passages), 'passage')}. This draws additional cost, at most ${config.usd_per_step:.2f}")
 
+
+def run(request: dict, module: str) -> tuple[Path, dict]:
+    """One paid step in the container. Its folder keeps the record."""
     folder = start.new_folder(REVIEWS)
     evidence, output = folder / "evidence", folder / "output"
     evidence.mkdir()
     output.mkdir()
-    started = datetime.now().astimezone().isoformat()
     try:
-        write_whole(evidence / "request.json", {"draft": draft, "passages": [asdict(passage) for passage in passages], "notProblems": not_problems(file)})
+        write_whole(evidence / "request.json", request)
         start.take_config(evidence, AGENT)
-        reason = run_agent(evidence, output, [], module="requirement_review.points", agent=AGENT)
+        reason = run_agent(evidence, output, [], module=f"requirement_review.{module}", agent=AGENT)
     except KeyboardInterrupt:
         reason = "Stopped by the owner"
     finally:
@@ -132,9 +134,26 @@ def begin(file: Path, draft: str) -> Path | None:
     if hold_secret(text):
         shutil.rmtree(folder)
         raise Refused("The result holds a real secret, so it is not shown, and its record was deleted")
-    found = json.loads(text)
+    return folder, json.loads(text)
+
+
+def begin(file: Path, draft: str) -> Path | None:
+    """Finds the points. Costs money. Everything that can be refused is refused before."""
+    check_draft(file, draft)
+    check_knowledge()
+    if hold_secret(draft):
+        raise Refused("The draft holds a real secret. It was not stored or sent")
+    config = start.load_config(agent=AGENT)
+    passages = choose(KNOWLEDGE, spec_number(file), draft, config.passages)
+    if sum(passage.kind == "requirement" for passage in passages) > config.passages / 2:
+        print("Approved requirements fill more than half of the passages. It is time to search them too, see docs/features/007-requirement-review/plan.md")
+    built = datetime.fromtimestamp(KNOWLEDGE.stat().st_mtime).date().isoformat()
+    print(f"Reviewing {file.parent.name} with {settings.counted(len(passages), 'passage')}. This draws additional cost, at most ${config.usd_per_step:.2f}")
+
+    started = datetime.now().astimezone().isoformat()
+    folder, found = run({"draft": draft, "passages": [asdict(passage) for passage in passages], "notProblems": not_problems(file)}, "points")
     if found["result"] == "cancelled":
-        print(f"No review: {found['reason']}. Record: {output}")
+        print(f"No review: {found['reason']}. Record: {folder / 'output'}")
         return None
     review = folder / "review.json"
     write_whole(review, {
@@ -144,13 +163,17 @@ def begin(file: Path, draft: str) -> Path | None:
     return review
 
 
-def outdated(point: dict, draft: str) -> bool:
-    lines = draft.splitlines()
-    return any(quote["path"] == "draft" and not any(quote["quote"] in line for line in lines) for quote in point["quotes"])
+def outdated(point: dict, points: list[dict], draft: str) -> str:
+    """Why this point no longer counts, or nothing."""
+    if any(points[int(number) - 1].get("answer") != answer for number, answer in point.get("behind", {}).items()):
+        return "an answer behind it changed"
+    own = draft.splitlines()
+    gone = any(quote["path"] == "draft" and not any(quote["quote"] in line for line in own) for quote in point["quotes"])
+    return "its text is no longer in the draft" if gone else ""
 
 
-def show(number: int, point: dict, gone: bool) -> None:
-    note = " (outdated, its text is no longer in the draft)" if gone else ""
+def show(number: int, point: dict, gone: str) -> None:
+    note = f" (outdated, {gone})" if gone else ""
     print(f"{number}. {NAMES[point['kind']]}{note}: {point['problem']}\n   {point['question']}")
     for quote in point["quotes"]:
         if quote["path"] == "draft":
@@ -169,6 +192,7 @@ def ask(point: dict) -> bool:
     while typed := input("   > ").strip():
         if typed.lower() in CHOICES:
             point.pop("answer", None)
+            point.pop("answered", None)
             point["state"] = CHOICES[typed.lower()]
             return True
         if typed.startswith("/"):
@@ -176,21 +200,24 @@ def ask(point: dict) -> bool:
         elif hold_secret(typed):
             print("   This holds a real secret. It was not stored")
         else:
-            point.update(state="answered", answer=typed)
+            point.update(state="answered", answer=typed, answered=datetime.now().date().isoformat())
             return True
     return False
 
 
-def answers(path: Path, draft: str) -> None:
-    """Shows the points and takes answers. Each one is saved at once."""
+def answers(path: Path, draft: str) -> bool:
+    """Shows the points and takes answers. Each one is saved at once. True if the owner finished and may get new wording."""
     review = json.loads(path.read_text(encoding="utf-8"))
     points = review["points"]
-    gone = [outdated(point, draft) for point in points]
+    accepted = review.get("accepted")
+    if accepted:
+        # The draft holds the new wording now, so compare with the text that was reviewed.
+        draft = review["draft"]
     print(f"\n{Path(review['file']).parent.name}, reviewed on {review['started'][:10]}\n")
     if draft != review["draft"]:
         print("The draft changed since this review. Start again with --new to review the present text; this draws additional cost\n")
     for number, point in enumerate(points, 1):
-        show(number, point, gone[number - 1])
+        show(number, point, outdated(point, points, draft))
     if not points:
         print("No points found. This does not prove that the draft is complete\n")
     if review["further"]:
@@ -200,13 +227,16 @@ def answers(path: Path, draft: str) -> None:
     if review["stopped"]:
         print(f"The review ended early, so points may be missing: {review['stopped']}")
     print(f"Knowledge base of {review['built']}. Cost: ${review['costUsd']:.2f}\n")
-    if not points:
-        return
+    if accepted:
+        print(f"You accepted the new wording on {accepted}. Use --new to review the present text; this draws additional cost")
+    if accepted or not points:
+        return False
 
+    finished = False
     print(HELP)
     try:
         for number, point in enumerate(points, 1):
-            if point["state"] == "open" and not gone[number - 1]:
+            if point["state"] == "open" and not outdated(point, points, draft):
                 print(f"\n{number}. {point['question']}")
                 if ask(point):
                     write_whole(path, review)
@@ -218,14 +248,114 @@ def answers(path: Path, draft: str) -> None:
             print(f"{typed}. {point['question']}")
             if ask(point):
                 write_whole(path, review)
+        finished = True
     except (KeyboardInterrupt, EOFError):
         print()
-    left = sum(point["state"] == "open" and not old for point, old in zip(points, gone, strict=True))
+    left = sum(point["state"] == "open" and not outdated(point, points, draft) for point in points)
     print(f"Saved. {settings.counted(left, 'point')} {'is' if left == 1 else 'are'} open. The draft was not changed")
+    return finished and not left and draft == review["draft"]
+
+
+def agrees(question: str) -> bool:
+    while (typed := input(f"{question} y or n: ").strip().lower()) not in ("y", "n"):
+        print("Type y or n")
+    return typed == "y"
+
+
+def line_ending(file: Path) -> str:
+    content = file.read_bytes()
+    windows = content.count(b"\r\n")
+    if content.count(b"\r") != windows or windows not in (0, content.count(b"\n")):
+        raise Refused(f"{file} has mixed line endings. Save it with one kind, then start again")
+    return "\r\n" if windows else "\n"
+
+
+def suggest(path: Path, file: Path, review: dict, request: dict) -> str:
+    """New wording from the model. Costs money. Returns what came: lines, points, declined or cancelled."""
+    check_knowledge()
+    config = start.load_config(agent=AGENT)
+    if not agrees(f"\nGet new wording from your answers? This draws additional cost, at most ${config.usd_per_step:.2f}."):
+        return "declined"
+    passages = [asdict(passage) for passage in requirements(KNOWLEDGE, spec_number(file))]
+    folder, found = run({"draft": review["draft"], "passages": passages, **request}, "wording")
+    if found["result"] == "cancelled":
+        print(f"No new wording: {found['reason']}. Your answers are kept. Record: {folder / 'output'}")
+        return "cancelled"
+    review["suggestion"] = {"for": request, "state": "open", "costUsd": found["ai"]["costUsd"], **{name: found[name] for name in ("changes", "decisions", "leftOut", "unused", "stopped")}}
+    for point in found["contradictions"]:
+        behind = {str(number): review["points"][number - 1]["answer"] for number in point["settles"]["answers"]}
+        review["points"].append({**point, "state": "open", "behind": behind})
+    write_whole(path, review)
+    return "points" if found["contradictions"] else "lines"
+
+
+def show_suggestion(review: dict, suggestion: dict, rows: list[str], questions: list[str]) -> None:
+    own = review["draft"].splitlines()
+    print("\nSuggested wording. - is the old line, + the new one\n")
+    for change in sorted(suggestion["changes"], key=lambda one: one["first"]):
+        first, last, added = change["first"], change["last"], change["action"] == "add"
+        for index, number in enumerate(change["answers"]):
+            where = f"{'After line' if added else 'Line'} {first}{f' to {last}' if last > first and not added else ''}, from" if not index else "  and"
+            print(f"{where} your answer {number}: {review['points'][number - 1]['answer']}")
+        print(*([] if added else [f"  - {line}" for line in own[first - 1 : last]]), *(f"  + {line}" for line in change["text"].strip("\n").splitlines()), "", sep="\n")
+    for name, new in ((lines.SOURCES, rows), (lines.QUESTIONS, [f"- {question}" for question in questions])):
+        if new:
+            print(f"Added to {name}:", *(f"  + {line}" for line in new), "", sep="\n")
+    for number in suggestion["unused"]:
+        decided = any(decision["answer"] == number for decision in suggestion["decisions"])
+        print(f"Your answer {number} changes no line{', but goes into Sources' if decided else ''}")
+    if left := suggestion["leftOut"]:
+        print(f"{settings.counted(left, 'part')} of the suggestion {'was' if left == 1 else 'were'} left out, because {'it' if left == 1 else 'they'} did not pass the check")
+    if suggestion["stopped"]:
+        print(f"The wording ended early, so lines may be missing: {suggestion['stopped']}")
+    print(f"Cost: ${suggestion['costUsd']:.2f}\n")
+
+
+def word(path: Path, file: Path) -> int | None:
+    """Offers new wording and writes it after the owner's yes. Returns the exit code, or None if new points came instead."""
+    review = json.loads(path.read_text(encoding="utf-8"))
+    points = review["points"]
+    now = [(number, point) for number, point in enumerate(points, 1) if not outdated(point, points, review["draft"])]
+    questions = [point["question"] for _, point in now if point["state"] == "left open"]
+    # An open contradiction leaves its answers undecided.
+    undecided = {number for _, point in now if point["state"] == "left open" and "settles" in point for number in point["settles"]["answers"]}
+    given = [{"number": number, **{name: point[name] for name in ("question", "answer", "quotes")}} for number, point in now if point["state"] == "answered" and number not in undecided]
+    if not given and not questions:
+        return 0
+    ending = line_ending(file)
+    request = {"answers": given, "settled": [point["settles"] for _, point in now if "settles" in point and point["state"] != "left open"]}
+    suggestion = {"changes": [], "decisions": [], "unused": [], "leftOut": 0, "stopped": "", "costUsd": 0}
+    if given:
+        # The same answers get the wording that was paid for already.
+        if review.get("suggestion", {}).get("for") != request and (came := suggest(path, file, review, request)) != "lines":
+            return {"points": None, "declined": 0, "cancelled": 1}[came]
+        suggestion = review["suggestion"]
+    for number in sorted(undecided):
+        print(f"Your answer {number} is not used, because the contradiction it is part of is left open")
+
+    dates = {number: point.get("answered", review["started"][:10]) for number, point in now}
+    rows = list(dict.fromkeys(lines.row(dates[decision["answer"]], decision) for decision in suggestion["decisions"]))
+    text = lines.add_questions(lines.add_sources(lines.apply(review["draft"], suggestion["changes"]), rows), questions)
+    show_suggestion(review, suggestion, rows, questions)
+    check_draft(file, text, "This wording would break the format of the draft, so it is not offered")
+    if text == review["draft"]:
+        print("There is nothing to write. The draft was not changed")
+        return 0
+    agreed = agrees("Write this to the draft?")
+    if agreed:
+        if read_text(file) != review["draft"]:
+            raise Refused("The draft changed in the meantime. Nothing was written. Use --new to review the present text")
+        file.write_bytes(text.replace("\n", ending).encode())
+        review["accepted"] = datetime.now().date().isoformat()
+    if given:
+        review["suggestion"]["state"] = "accepted" if agreed else "refused"
+    write_whole(path, review)
+    print(f"Written to {file}. Nothing was committed. Read it once more, then approve it as usual" if agreed else "The draft was not changed. Answers and wording are kept")
+    return 0
 
 
 def main(arguments: list[str]) -> int:
-    parser = argparse.ArgumentParser(description="Lists gaps, conflicts and untestable points of a draft. The first start and --new draw additional cost; continuing is free.")
+    parser = argparse.ArgumentParser(description="Lists gaps, conflicts and untestable points of a draft, and suggests new wording from your answers. The first start, --new and new wording draw additional cost; continuing is free.")
     parser.add_argument("draft", type=Path, help="the spec.md, for example ai-test-flow-tests/specs/SPEC-003-name/spec.md")
     parser.add_argument("--new", action="store_true", help="review the present text again")
     options = parser.parse_args(arguments)
@@ -236,7 +366,13 @@ def main(arguments: list[str]) -> int:
         path = begin(file, draft) if options.new or not earlier else earlier[-1]
         if not path:
             return 1
-        answers(path, draft)
+        while answers(path, draft):
+            try:
+                if (code := word(path, file)) is not None:
+                    return code
+            except (KeyboardInterrupt, EOFError):
+                print("\nThe draft was not changed. Answers and wording are kept")
+                return 0
     except (Refused, NoEvidence, settings.Wrong) as reason:
         print(f"Refused: {reason}")
         return 2

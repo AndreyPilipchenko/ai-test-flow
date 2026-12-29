@@ -1,3 +1,4 @@
+import ast
 import io
 import json
 import os
@@ -12,8 +13,10 @@ import settings
 from connections import Cancelled
 from knowledge import sources
 from knowledge.sources import Passage
-from requirement_review import points, review
+from requirement_review import points, review, wording
+from requirement_review.tests import test_wording
 from requirement_review.tests.test_points import DRAFT, Fake, point, reply
+from requirement_review.tests.test_wording import change, clash, decision
 from root_cause import start
 from root_cause.tests.samples import CONFIG_FILE
 
@@ -31,6 +34,24 @@ OLD = passage("requirement", "ai-test-flow-tests/specs/SPEC-101-old-name/spec.md
 ARTICLE = passage("help center", "help-center/17-letters", "A letter shows who wrote it.")
 FINDING = passage("finding", "findings/F-001/finding.md", "The letter showed the sign-in address.")
 OTHERS = [passage(kind, f"x/{kind}.md", "A letter with a sign-in address that looks nice.") for kind in ("test", "result", "decision", "documentation")]
+TODAY = time.strftime("%Y-%m-%d")
+# Answers 1 and 2 change the lines 3 and 4. Point 3 is left open.
+WORDING = test_wording.reply([change(3, "- **AC-1:** The letter hides the sign-in address.", 1), change(4, "- **AC-2:** Nobody can change or burn a letter.", 2)],
+                             [decision(1, "The address is always hidden.", "AC-1"), decision(2, "Burning counts as a change.", "AC-2")])  # fmt: skip
+ACCEPTED = DRAFT.replace("shows the sign-in", "hides the sign-in").replace("change a letter", "change or burn a letter") + f"""
+## Sources
+
+| Source | Used for |
+|---|---|
+| Decision of the owner, {TODAY} | The address is always hidden (AC-1) |
+| Decision of the owner, {TODAY} | Burning counts as a change (AC-2) |
+
+## Open questions
+
+- What must be visible?
+"""
+OFFER = "Get new wording from your answers?"
+DECIDED = ("hidden", "ja, auch verbrennen", "/open", "")
 
 
 class ReviewTest(unittest.TestCase):
@@ -43,6 +64,7 @@ class ReviewTest(unittest.TestCase):
         self.draft.parent.mkdir(parents=True)
         self.draft.write_text(DRAFT, encoding="utf-8")
         self.replies, self.requests = [reply(CONFLICT, UNCLEAR, NICE)], []
+        self.wordings = [WORDING]
         for patch in (mock.patch.object(review, "KNOWLEDGE", self.knowledge), mock.patch.object(start, "ROOT", self.root), mock.patch.object(settings, "FILE", CONFIG_FILE),
                       mock.patch.object(start, "run_container", self.container), mock.patch.object(sources, "mask", side_effect=lambda texts: [text.replace("s3cret", "[REDACTED]") for text in texts])):  # fmt: skip
             patch.start()
@@ -50,15 +72,20 @@ class ReviewTest(unittest.TestCase):
         sources.build(self.knowledge, [RULE, OLD, ARTICLE, FINDING, *OTHERS])
 
     def container(self, evidence, output, arguments, module, agent):
-        self.assertEqual((module, agent, sorted(path.name for path in evidence.iterdir())), ("requirement_review.points", "requirement-review", ["config.toml", "request.json"]))
+        self.assertEqual((agent, sorted(path.name for path in evidence.iterdir())), ("requirement-review", ["config.toml", "request.json"]))
         self.requests.append(json.loads((evidence / "request.json").read_text(encoding="utf-8")))
+        if module == "requirement_review.wording":
+            wording.main([*arguments, "--evidence", str(evidence), "--output", str(output)], Fake(*self.wordings))
+            return
+        self.assertEqual(module, "requirement_review.points")
         points.main([*arguments, "--evidence", str(evidence), "--output", str(output)], Fake(*self.replies))
 
     def go(self, *typed, new=False):
         """Types these lines. When there are no more, the owner presses Ctrl+C."""
-        with redirect_stdout(io.StringIO()) as output, mock.patch("builtins.input", side_effect=[*typed, KeyboardInterrupt]):
+        with redirect_stdout(io.StringIO()) as output, mock.patch("builtins.input", side_effect=[*typed, KeyboardInterrupt]) as asked:
             code = review.main([str(self.draft), *(["--new"] if new else [])])
-        return code, output.getvalue()
+        # What the owner was asked stands after what was printed.
+        return code, "\n".join([output.getvalue(), *(call.args[0] for call in asked.call_args_list if call.args)])
 
     def saved(self):
         return [json.loads(file.read_text(encoding="utf-8")) for file in sorted((self.root / "agent-runs" / "requirements").glob("*/review.json"))]
@@ -252,6 +279,199 @@ class ReviewTest(unittest.TestCase):
         before = os.stat(self.draft).st_mtime_ns
         self.go("hidden", "/open", "/fine", "")
         self.assertEqual((self.draft.read_text(encoding="utf-8"), os.stat(self.draft).st_mtime_ns), (DRAFT, before))
+
+    # New wording
+
+    def text(self):
+        return self.draft.read_text(encoding="utf-8")
+
+    def test_answers_become_lines_after_two_times_yes(self):
+        code, text = self.go(*DECIDED, "y", "y")
+        self.assertEqual((code, self.text(), len(self.requests)), (0, ACCEPTED, 2), text)
+        for wanted in (f"{OFFER} This draws additional cost, at most $1.00.", "Line 3, from your answer 1: hidden", "  - - **AC-1:** The letter shows the sign-in address.", "  + - **AC-1:** The letter hides the sign-in address.",
+                       "Line 4, from your answer 2: ja, auch verbrennen", "Burning counts as a change (AC-2)", "- What must be visible?", "Nothing was committed"):  # fmt: skip
+            self.assertIn(wanted, text)
+
+    def test_the_request_holds_answers_and_requirements_only(self):
+        self.go(*DECIDED, "y", "n")
+        asked = self.requests[1]
+        self.assertEqual([(entry["number"], entry["question"], entry["answer"]) for entry in asked["answers"]], [(1, "Which one is right?", "hidden"), (2, "Does it include burning?", "ja, auch verbrennen")])
+        self.assertEqual(([entry["path"] for entry in asked["passages"]], asked["settled"], asked["draft"]), ([RULE.path], [], DRAFT))
+
+    def test_no_wording_without_a_yes_to_the_cost(self):
+        for typed in ("n", "", "maybe"):
+            with self.subTest(typed):
+                self.go(*DECIDED, typed)
+                self.assertEqual((len(self.requests), self.text()), (1, DRAFT))
+                self.go("1", "/open", "2", "/fine", "3", "/fine", "")
+                for path in (self.root / "agent-runs" / "requirements").glob("*/review.json"):
+                    path.unlink()
+                self.requests.clear()
+
+    def test_no_offer_while_a_point_is_open_or_after_a_change_of_the_draft(self):
+        self.assertNotIn(OFFER, self.go("hidden", "", "/open", "")[1])
+        self.assertIn(OFFER, self.go("yes", "")[1])
+        self.draft.write_text(DRAFT + "\nMore.\n", encoding="utf-8")
+        self.assertNotIn(OFFER, self.go("")[1])
+        self.assertEqual(len(self.requests), 1)
+
+    def test_refused_wording_changes_nothing_and_is_shown_again_for_free(self):
+        self.go(*DECIDED, "y", "n")
+        self.assertEqual((self.text(), self.saved()[0]["suggestion"]["state"]), (DRAFT, "refused"))
+        code, text = self.go("", "y")
+        self.assertEqual((code, self.text(), len(self.requests)), (0, ACCEPTED, 2), text)
+
+    def test_ctrl_c_at_the_wording_keeps_it(self):
+        self.go(*DECIDED, "y")
+        self.assertEqual(self.text(), DRAFT)
+        self.go("", "y")
+        self.assertEqual((self.text(), len(self.requests)), (ACCEPTED, 2))
+
+    def test_a_changed_answer_needs_new_wording(self):
+        self.go(*DECIDED, "y", "n")
+        self.go("2", "no", "", "y", "n")
+        self.assertEqual((len(self.requests), self.requests[2]["answers"][1]["answer"]), (3, "no"))
+
+    def test_only_open_points_need_no_model(self):
+        code, text = self.go("/open", "/fine", "/open", "", "y")
+        self.assertEqual((code, len(self.requests), self.text()), (0, 1, DRAFT + "\n## Open questions\n\n- Which one is right?\n- What must be visible?\n"))
+        self.assertNotIn(OFFER, text)
+
+    def test_nothing_to_write_when_nothing_is_a_problem(self):
+        self.go("/fine", "/fine", "/fine", "", "y")
+        self.assertEqual((len(self.requests), self.text()), (1, DRAFT))
+
+    def test_a_draft_that_changed_before_the_yes_is_not_overwritten(self):
+        def typed(prompt):
+            answer = next(lines)
+            if "Write this" in prompt:
+                self.draft.write_text(DRAFT + "Mine.\n", encoding="utf-8")
+            return answer
+
+        lines = iter([*DECIDED, "y", "y"])
+        with redirect_stdout(io.StringIO()) as output, mock.patch("builtins.input", side_effect=typed):
+            self.assertEqual(review.main([str(self.draft)]), 2)
+        self.assertEqual(self.draft.read_text(encoding="utf-8"), DRAFT + "Mine.\n")
+        self.assertIn("changed in the meantime", output.getvalue())
+
+    def test_line_endings_stay(self):
+        for ending in ("\n", "\r\n"):
+            with self.subTest(repr(ending)):
+                self.draft.write_bytes(DRAFT.replace("\n", ending).encode())
+                self.go(*DECIDED, "y", "y", new=True)
+                self.assertEqual(self.draft.read_bytes().decode(), ACCEPTED.replace("\n", ending))
+
+    def test_mixed_line_endings_are_refused_before_the_cost(self):
+        self.draft.write_bytes(DRAFT.replace("\n", "\r\n", 2).encode())
+        code, text = self.go(*DECIDED, "y", "y")
+        self.assertEqual((code, len(self.requests)), (2, 1))
+        self.assertIn("mixed line endings", text)
+
+    def test_wording_in_the_wrong_format_is_not_offered(self):
+        gone = [change(line, "", 1) for line in range(3, 7)]
+        self.wordings = [test_wording.reply(gone, [decision(1, "Nothing.")])]
+        code, text = self.go(*DECIDED, "y", "y")
+        self.assertEqual((code, self.text()), (2, DRAFT))
+        self.assertIn("no acceptance criteria", text)
+
+    def test_after_the_yes_no_more_answers_are_taken(self):
+        self.go(*DECIDED, "y", "y")
+        code, text = self.go("1", "other")
+        self.assertEqual((code, len(self.requests), self.saved()[0]["points"][0]["answer"]), (0, 2, "hidden"))
+        self.assertIn("You accepted the new wording", text)
+        self.assertNotIn("outdated", text)
+        self.assertNotIn("changed since", text)
+
+    def test_contradicting_answers_are_asked_before_there_is_wording(self):
+        self.wordings = [test_wording.reply(contradictions=[clash(1, 2)])]
+        code, text = self.go(*DECIDED, "y", "the first one", "")
+        self.assertEqual((code, self.text(), self.states()), (0, DRAFT, ["answered", "answered", "left open", "answered"]))
+        self.assertIn("4. Conflict: Both cannot be true.", text)
+        self.wordings = [WORDING]
+        self.go("", "y", "y")
+        self.assertEqual(self.requests[2]["settled"], [{"answers": [1, 2], "path": ""}])
+        self.assertEqual(([entry["number"] for entry in self.requests[2]["answers"]], self.text()), ([1, 2, 4], ACCEPTED))
+
+    def test_an_undecided_contradiction_keeps_its_answers_out(self):
+        self.wordings = [test_wording.reply(contradictions=[clash(1, 2)])]
+        self.go(*DECIDED, "y", "/open", "", "y")
+        self.assertEqual((len(self.requests), self.text()), (2, DRAFT + "\n## Open questions\n\n- What must be visible?\n- Which one counts?\n"))
+
+    def test_other_answers_are_used_while_a_contradiction_is_open(self):
+        self.wordings = [test_wording.reply(contradictions=[clash(1, 2)])]
+        self.go("hidden", "yes", "a blue frame", "", "y", "/open", "")
+        self.wordings = [test_wording.reply([change(5, "- **AC-3:** The letter has a blue frame.", 3)], [decision(3, "A blue frame.", "AC-3")])]
+        text = self.go("", "y", "y")[1]
+        self.assertEqual([entry["number"] for entry in self.requests[2]["answers"]], [3])
+        self.assertIn("Your answer 1 is not used", text)
+        self.assertIn("The letter has a blue frame.", self.text())
+
+    def test_a_contradiction_ends_when_one_of_its_answers_changes(self):
+        self.wordings = [test_wording.reply(contradictions=[clash(1, 2)])]
+        self.go(*DECIDED, "y")
+        self.wordings = [WORDING]
+        text = self.go("", "2", "yes", "", "y", "y")[1]
+        self.assertEqual((self.text(), self.requests[2]["settled"], [entry["number"] for entry in self.requests[2]["answers"]]), (ACCEPTED, [], [1, 2]), text)
+        self.assertIn("4. Conflict (outdated, an answer behind it changed)", self.go()[1])
+
+    def test_a_decided_contradiction_is_no_point_that_is_not_a_problem(self):
+        self.wordings = [test_wording.reply(contradictions=[clash(1, 2)])]
+        self.go(*DECIDED, "y", "/fine", "")
+        self.go(new=True)
+        self.assertEqual(self.requests[2]["notProblems"], [])
+
+    def test_cancelled_wording_keeps_the_answers(self):
+        self.wordings = [Cancelled("The cost limit is reached")]
+        code, text = self.go(*DECIDED, "y")
+        self.assertEqual((code, self.text(), self.states()), (1, DRAFT, ["answered", "answered", "left open"]))
+        self.assertIn("The cost limit is reached", text)
+
+    def test_names_answers_that_changed_nothing(self):
+        self.wordings = [test_wording.reply(WORDING["changes"][:1], WORDING["decisions"][:1])]
+        self.assertIn("Your answer 2 changes no line", self.go(*DECIDED, "y", "n")[1])
+
+    def test_a_confirming_answer_goes_into_sources_only(self):
+        self.wordings = [test_wording.reply([], [decision(1, "The address is always shown.", "AC-1")])]
+        text = self.go("yes, shown", "/fine", "/fine", "", "y", "y")[1]
+        self.assertIn("Your answer 1 changes no line, but goes into Sources", text)
+        self.assertEqual(self.text(), DRAFT + f"\n## Sources\n\n| Source | Used for |\n|---|---|\n| Decision of the owner, {TODAY} | The address is always shown (AC-1) |\n")
+
+    def test_a_secret_in_the_wording_is_not_shown(self):
+        self.wordings = [test_wording.reply([change(3, "- **AC-1:** It is s3cret.", 1)], [decision(1, "Hidden.", "AC-1")])]
+        code, text = self.go(*DECIDED, "y", "y")
+        self.assertEqual((code, self.text(), len(self.saved())), (2, DRAFT, 1))
+        self.assertNotIn("s3cret", text)
+
+    def test_old_reviews_use_their_start_as_the_date_of_an_answer(self):
+        self.go(*DECIDED)
+        path, = (self.root / "agent-runs" / "requirements").glob("*/review.json")
+        old = json.loads(path.read_text(encoding="utf-8"))
+        old["started"] = "2026-11-30T10:00:00+02:00"
+        for entry in old["points"]:
+            entry.pop("answered", None)
+        path.write_text(json.dumps(old), encoding="utf-8")
+        self.go("", "y", "y")
+        self.assertIn("| Decision of the owner, 2026-11-30 | Burning", self.text())
+
+    # What the command can reach (FR-014)
+
+    def test_works_without_starting_programs_or_a_network(self):
+        blocked = AssertionError("The command tried to leave the computer")
+        with mock.patch("subprocess.Popen", side_effect=blocked), mock.patch("socket.socket.connect", side_effect=blocked), mock.patch("socket.create_connection", side_effect=blocked):
+            code, text = self.go(*DECIDED, "y", "y")
+        self.assertEqual((code, self.text()), (0, ACCEPTED), text)
+
+    def test_imports_nothing_that_reaches_other_systems(self):
+        allowed = {"argparse", "json", "re", "secrets", "shutil", "sys", "dataclasses", "datetime", "pathlib", "typing", "langgraph.graph", "settings", "connections", "model", "traceability",
+                   "knowledge", "knowledge.answer", "knowledge.ask", "knowledge.sources", "requirement_review", "requirement_review.points",
+                   "root_cause", "root_cause.draft", "root_cause.evidence", "root_cause.graph", "root_cause.rules", "root_cause.watch"}  # fmt: skip
+        for file in Path(review.__file__).parent.glob("*.py"):
+            for node in ast.walk(ast.parse(file.read_text(encoding="utf-8"))):
+                names = [node.module] if isinstance(node, ast.ImportFrom) else [name.name for name in node.names] if isinstance(node, ast.Import) else []
+                self.assertLessEqual(set(names), allowed, file.name)
+                # The watcher can reach GitHub and Slack. Only these two parts of it are used.
+                if isinstance(node, ast.ImportFrom) and node.module == "root_cause.watch":
+                    self.assertEqual({name.name for name in node.names}, {"run_agent", "write_whole"})
 
 
 if __name__ == "__main__":

@@ -44,11 +44,11 @@ Tried on 2026-12-28 without AI, on SPEC-001, SPEC-002 and a made-up draft about 
 
 **Points.** The model returns kind, problem, question and quotes, each with the draft or the number of a passage. Code checks the quotes as in the knowledge base, and that a conflict has two places. Wrong points go back at most twice, then they are left out and counted. A point that the owner called "not a problem" is dropped if it has the same kind and quote again.
 
-**Wording.** The model gets the draft with line numbers and the answers. It returns changes: which lines, the new text, and which answers they come from. Code drops a change without an existing answer. Code cannot see whether a sentence says more than the answer, so the owner sees each change next to its answer. An answer that contradicts another one or a passage comes back as a new point.
+**Wording.** The model gets the draft with line numbers and the answers. It returns changes: which lines, the new text, and which answers they come from. Code drops a change without an existing answer. An answer that only confirms the draft changes no line, but goes into "Sources". Code cannot see whether a sentence says more than the answer, so the owner sees each change next to its answer. An answer that contradicts another one or a passage comes back as a new point. Only the approved requirements are given as passages here. If the owner leaves such a point open, the answers it is about are not used.
 
-Code, not the model, adds the lines to "Open questions" and "Sources". For "Sources", the model translates the decision into one English sentence, and code adds the date and the criterion.
+Code, not the model, adds the lines to "Open questions" and "Sources". For "Sources", the model translates the decision into one English sentence, and code adds the date and the criterion. If every point was left open or is no problem, this step needs no model and is free.
 
-**Accepting.** The result must pass the format check. The draft is written only after `y`, and only if it is still the text that was reviewed. Otherwise the command names the change and offers `--new`.
+**Accepting.** The result must pass the format check. The draft is written only after `y`, and only if it is still the text that was reviewed. Otherwise the command names the change and offers `--new`. After that the review is closed. A refused suggestion is shown again for free as long as the answers are the same.
 
 **Saving.** One `review.json` holds the draft, the points with their state and quotes, the answers, the suggestion and what was accepted. It is written after each answer, first to a second file and then renamed, so that a crash cannot destroy it.
 
@@ -68,6 +68,7 @@ agents/
     ├── review.py                          the owner's command, saving, passages, accepting
     ├── points.py                          finds and checks points, runs in the container
     ├── wording.py                         suggests and checks lines, runs in the container
+    ├── lines.py                           changes the text, without a model; used by both
     ├── prompts/
     ├── examples/                          six drafts and expected.json
     └── tests/
