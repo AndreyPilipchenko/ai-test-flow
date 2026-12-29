@@ -36,14 +36,14 @@ Each task that writes code starts with a failing test. **[P]** means that it can
 
 **Goal**: answers become lines of the spec.
 
-- [ ] T012 [US3] Test, then write agents/requirement_review/wording.py and prompts/wording.md with the fake model: changed and added lines, change without an answer dropped, planted extra line, overlapping changes, contradicting answers become a new point, cancelled (FR-010, SC-006)
-- [ ] T013 [US3] Test, then add the lines for "Open questions" and "Sources" by code, with date and criterion, also when a section is missing or says "None." (FR-011)
-- [ ] T014 [US3] Test, then show and accept the difference in agents/requirement_review/review.py: each change next to its answer, format check, `y` and `n`, draft changed in between, line endings kept (FR-010, FR-012, FR-013)
-- [ ] T015 [US3] Test that no part of agents/requirement_review/ can commit, push or reach GitHub, Slack or Azure DevOps (FR-014)
+- [x] T012 [US3] Test, then write agents/requirement_review/wording.py and prompts/wording.md with the fake model: changed and added lines, change without an answer dropped, planted extra line, overlapping changes, contradicting answers become a new point, cancelled (FR-010, SC-006)
+- [x] T013 [US3] Test, then add the lines for "Open questions" and "Sources" by code, with date and criterion, also when a section is missing or says "None." (FR-011)
+- [x] T014 [US3] Test, then show and accept the difference in agents/requirement_review/review.py: each change next to its answer, format check, `y` and `n`, draft changed in between, line endings kept (FR-010, FR-012, FR-013)
+- [x] T015 [US3] Test that no part of agents/requirement_review/ can commit, push or reach GitHub, Slack or Azure DevOps (FR-014)
 
 ## Phase 5: Proof (PR 2)
 
-- [ ] T016 [US3] After the owner agreed to the cost: wording for the five examples with prepared answers, at most $5. Add the result to results.md (SC-006)
+- [x] T016 [US3] After the owner agreed to the cost: wording for the five examples with prepared answers, at most $5. Add the result to results.md (SC-006)
 - [ ] T017 The owner reviews the first real draft, from the review to the approved spec, and says whether it was worth time and cost. Record in results.md (SC-003, SC-007)
 - [ ] T018 Update README.md, agents/README.md and docs/technical-debt.md with what was measured and what was not
 - [ ] T019 Run `/speckit-converge` and record its result here
