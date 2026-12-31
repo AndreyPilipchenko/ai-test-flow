@@ -8,6 +8,7 @@ const images: Record<string, string> = {
   'v4.19.0': 'v4.19.0-ce@sha256:6f296843097eee1eb8b6968027908fb4bb3de0b72236aa6a8f21386603266c91',
   'v4.20.0': 'v4.20.0-ce@sha256:03cc2004299fec8142481a411906947928678fa0e126beb5248962183593f8be',
   'v4.20.3': 'v4.20.3-ce@sha256:eda5a2836db540b421d9f6ab16b89d6d7efe60e8ebf9e8c7331cc13190a29013',
+  'v4.21.0': 'v4.21.0-ce@sha256:e27f75dd02652da0da511d5f19cf025272ef883937be5e6da145b4e136232a95',
 };
 
 const version = process.argv[2] ?? '';

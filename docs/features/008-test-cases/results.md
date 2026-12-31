@@ -91,7 +91,7 @@ On 2026-12-30 SPEC-003 got a new criterion, AC-8, for bulk actions and macros. T
 | Time of the AI | About 3 minutes | 15 and 5 minutes at most, met |
 
 - **This is a small case for SC-008:** one criterion in a spec that already had cases. The proof with a completely new spec is open.
-- **One expected result was wrong.** TC-008 assigned a conversation of account B to a user of account B through the address of account A, and expected status 200. Chatwoot answers 422. The reviewer did not notice it. Only running the steps against Chatwoot did. After the change, all steps matched v4.21.0 and v4.20.3. They were run by a script of Claude, not by a Playwright test.
+- **One expected result was wrong.** TC-008 assigned a conversation of account B to a user of account B through the address of account A, and expected status 200. Chatwoot answers 422. The reviewer did not notice it. Only running the steps against Chatwoot did. After the change, all steps matched v4.21.0 and v4.20.3. They were run by a script of Claude. Since 2026-12-31 the three cases have Playwright tests, which pass on both versions.
 - **A paid round was lost, about $0.22.** The writer also named AC-6, which its control steps prove, and code refused every criterion that already had a case. This is allowed now. The saved answer of that round passes the new check; no new paid run was made.
 
 ## Limits
@@ -99,4 +99,4 @@ On 2026-12-30 SPEC-003 got a new criterion, AC-8, for bulk actions and macros. T
 - One run each. How much the results vary is not known.
 - Claude wrote the faults, helped with SPEC-003 and judged the result.
 - Whether the knowledge base makes the cases better was not measured. Only the made-up spec clearly used it.
-- Only the steps of TC-008 to TC-010 were tried on Chatwoot. Whether the others work shows only when tests exist.
+- Of the agent's cases, only TC-008 to TC-010 were tried on Chatwoot, by hand and by tests. The drafts of the two measured runs were not.

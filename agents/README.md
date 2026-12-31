@@ -185,7 +185,7 @@ uv run --locked --project approvals python agents/test_cases/write.py ai-test-fl
 - **Nothing is overwritten.** Existing text stays as it is. If the spec, `test-cases.md` or a number on `main` changed in the meantime, nothing is written.
 - **A criterion with only a question** does not stop you from writing the other cases. But the checks refuse the pull request until it has a case. Make the spec clearer, then use `--new`.
 - **How it works:** one AI session writes the cases. Code checks form, numbers, references and API addresses. A new session tries to refute them. Problems go back at most twice.
-- **What the AI gets:** the `main` branch of the test repository with your spec, the rules of our harness, the API addresses of Chatwoot v4.20.3, and up to `passages` passages of the knowledge base. It can only read this copy.
+- **What the AI gets:** the `main` branch of the test repository with your spec, the rules of our harness, the API addresses of Chatwoot v4.21.0, and up to `passages` passages of the knowledge base. It can only read this copy.
 - **First results:** 8 of 10 faults would be noticed, for $1.33 and $2.56. One step did not match Chatwoot. One change cost $0.41. [Results](../docs/features/008-test-cases/results.md)
 - **Expected results come only from your spec.** Code cannot prove that. The reviewer looks for it, and you decide.
 - Each draft leaves a folder in `agent-runs/test-cases/`, with cases, requests, answers, time and cost. It stays on your computer.
