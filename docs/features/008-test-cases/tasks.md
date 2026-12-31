@@ -52,13 +52,14 @@ Each task that writes code starts with a failing test. **[P]** means that it can
 
 ## Phase 5: Proof (PR 3)
 
-- [ ] T025 The owner uses the agent for the next real spec, and says after the merge whether it was worth time and cost. Record rounds, time and cost (SC-008)
+- [ ] T025 The owner uses the agent for the next real spec, and says after the merge whether it was worth time and cost. Record rounds, time and cost (SC-008). Partly done on 2026-12-30 for one new criterion of SPEC-003, see results.md. Open for a completely new spec
 - [x] T026 Update README.md, agents/README.md and docs/technical-debt.md with what was measured and what was not
 - [x] T027 Run `/speckit-converge` and record its result here. Done on 2026-12-30: one gap, see T028. SC-003 and SC-008 stay open, they need the owner and a real spec
 
 ## Phase 6: Convergence
 
 - [x] T028 Tell the writer that the open questions of a spec are not decided, in agents/test_cases/prompts/write.md, per Edge Cases (missing)
+- [x] T029 Test, then let a new case also name criteria that have a case already, in agents/test_cases/draft.py and prompts/write.md. The first real use lost a paid round to the old rule (FR-005)
 
 ## Order
 

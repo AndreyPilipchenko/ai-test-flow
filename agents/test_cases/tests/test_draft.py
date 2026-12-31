@@ -82,8 +82,17 @@ class DraftTest(unittest.TestCase):
 
     def test_only_uncovered_criteria_get_cases(self):
         result = self.go(reply(), reply(case(criteria=["AC-2"]), proofs=[proof("AC-2")], questions=[{"criterion": "AC-1", "question": "Who is everybody else?"}]), FINE, criteria=["AC-2"])
-        self.assertIn("AC-1 is not one of the criteria to cover", self.model.requests[1])
+        self.assertIn("TC-002: it names none of the criteria to cover: AC-2", self.model.requests[1])
         self.assertEqual(result["cases"][0]["criteria"], ["AC-2"])
+
+    def test_a_new_case_may_also_name_a_covered_criterion(self):
+        both = case(criteria=["AC-2", "AC-1"])
+        result = self.go(reply(both, proofs=[proof("AC-2"), proof("AC-1", step=1)], questions=[]), FINE, criteria=["AC-2"])
+        self.assertEqual((result["cases"][0]["criteria"], result["rounds"]), (["AC-2", "AC-1"], 1))
+        self.assertIn("may also name", self.model.instructions[0])
+        # Its proof is checked like any other, and a criterion that does not exist is still wrong.
+        self.go(reply(both, proofs=[proof("AC-2")], questions=[]), reply(both, proofs=[proof("AC-2"), proof("AC-1", step=1)], questions=[]), FINE, criteria=["AC-2"])
+        self.assertIn("names AC-1, but no proof shows the step", self.model.requests[1])
 
     def test_objections_go_back_and_a_new_reviewer_looks_again(self):
         result = self.go(reply(), objections(objection()), reply(case(expected=["The status is 404"])), FINE)

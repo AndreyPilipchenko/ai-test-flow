@@ -126,7 +126,9 @@ def problems(reply: Reply, asked: dict, checkout: Path) -> list[str]:
     found = [] if good else output.splitlines()
     known = (checkout / ADDRESSES).read_text(encoding="utf-8")
     for case in reply.cases:
-        found += [f"{case.id}: {name} is not one of the criteria to cover" for name in case.criteria if name not in asked["criteria"]]
+        # Others may be named too, for example the one that a control step proves.
+        if not set(case.criteria) & set(asked["criteria"]):
+            found.append(f"{case.id}: it names none of the criteria to cover: {', '.join(asked['criteria'])}")
         found += [f"{case.id}: {why}" for why in addresses.unknown(texts(case), known)]
     return found + [f"used: there is no passage {number}" for number in reply.used if not 1 <= number <= len(asked["passages"])]
 
