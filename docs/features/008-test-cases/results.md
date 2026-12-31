@@ -1,8 +1,8 @@
 # Results: test case writing
 
-**In short:** the cases would notice 8 of 10 faults, exactly the target, for $3.89 together. For SPEC-003, Claude finds them better than the approved ones, but the owner has not compared them, so this target is open. One expected result does not match Chatwoot.
+**In short:** the cases would notice 8 of 10 faults, exactly the target, for $3.89 together. In the [first real use](#the-first-real-use), three cases were merged after one correction, and the owner calls the agent worth its $1.72. For SPEC-003, Claude finds them better than the approved ones, but the owner has not compared them, so this target is open. One expected result does not match Chatwoot.
 
-One run for each spec on 2026-12-29, with `--measure`. The [faults](../../../agents/test_cases/examples/faults.md) were written down and accepted by the owner before. Everything about faults was judged by Claude by reading. No case was run against Chatwoot.
+One run for each spec on 2026-12-29, with `--measure`. The [faults](../../../agents/test_cases/examples/faults.md) were written down and accepted by the owner before. Everything about faults was judged by Claude by reading. None of the cases in this part was run against Chatwoot.
 
 | | |
 |---|---|
@@ -77,11 +77,26 @@ The owner agreed to one paid change on 2026-12-30, on a copy of the SPEC-107 dra
 - **The false objection is gone.** The reviewer got the question about the phone criterion and did not object again. This is one run.
 - **Accepting** was then tried on the same copy, without cost. The file was written, and the owner was told that AC-5 has no case.
 
-After these runs, one sentence was added to the writer's instructions: what a spec lists as an open question is not decided. No paid run has used it yet.
+After these runs, one sentence was added to the writer's instructions: what a spec lists as an open question is not decided.
+
+## The first real use
+
+On 2026-12-30 SPEC-003 got a new criterion, AC-8, for bulk actions and macros. The agent wrote TC-008 to TC-010 for it, and they were [merged](https://github.com/AndreyPilipchenko/ai-test-flow-tests/pull/25) on the same day.
+
+| Measure | Result | Target |
+|---|---|---|
+| Rounds of changes | 1 | 2 at most, met (SC-008) |
+| The owner's verdict | "Worth it" | Asked for (SC-008) |
+| Cost | $1.72: $1.32 for the draft and $0.39 for the change | $4.00 and $1.50 at most, met |
+| Time of the AI | About 3 minutes | 15 and 5 minutes at most, met |
+
+- **This is a small case for SC-008:** one criterion in a spec that already had cases. The proof with a completely new spec is open.
+- **One expected result was wrong.** TC-008 assigned a conversation of account B to a user of account B through the address of account A, and expected status 200. Chatwoot answers 422. The reviewer did not notice it. Only running the steps against Chatwoot did. After the change, all steps matched v4.21.0 and v4.20.3. They were run by a script of Claude, not by a Playwright test.
+- **A paid round was lost, about $0.22.** The writer also named AC-6, which its control steps prove, and code refused every criterion that already had a case. This is allowed now. The saved answer of that round passes the new check; no new paid run was made.
 
 ## Limits
 
 - One run each. How much the results vary is not known.
 - Claude wrote the faults, helped with SPEC-003 and judged the result.
 - Whether the knowledge base makes the cases better was not measured. Only the made-up spec clearly used it.
-- Whether the cases work in practice shows only when tests exist.
+- Only the steps of TC-008 to TC-010 were tried on Chatwoot. Whether the others work shows only when tests exist.

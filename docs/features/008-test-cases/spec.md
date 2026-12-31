@@ -142,7 +142,7 @@ Whoever works with the harness directly gets the same short rules, the same form
   - all roles and ways that a criterion names are in the steps
   - test data is synthetic, and unique where runs could disturb each other
 - **FR-004**: Expected results MUST come from the spec. Everything else MAY help with words, setup and steps, but MUST NOT define what is right. What goes beyond the spec MUST become a question.
-- **FR-005**: Existing cases MUST NOT be changed, removed or renumbered. New cases MUST get the next free number, counted over `main` and the file on the computer.
+- **FR-005**: Existing cases MUST NOT be changed, removed or renumbered. New cases MUST get the next free number, counted over `main` and the file on the computer. Each MUST cover a criterion that has no case yet, and MAY also name others that it proves (added on 2026-12-30).
 - **FR-006**: The AI MUST get the list of API addresses of the tested Chatwoot version, taken from its image by code. An address that is not in the list MUST be sent back.
 
 **Context from the knowledge base**
