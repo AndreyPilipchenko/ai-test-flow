@@ -2,7 +2,7 @@
 
 A portfolio project showing how a B2B SaaS team could use AI in quality work while people keep the decisions that matter.
 
-> **Status: early work.** Two known Chatwoot bugs went from a failed test to a closed bug, the second with every decision made in Slack. The knowledge base and the review of new specs work too. An agent that writes test cases is next.
+> **Status: early work.** Two known Chatwoot bugs went from a failed test to a closed bug, the second with every decision made in Slack. The knowledge base, the review of new specs and an agent that writes test cases work too.
 
 ## Goal
 
@@ -18,7 +18,7 @@ The company in the scenario is fictional. The application under test is real: [C
 
 | Part | What it does | Tried on |
 |---|---|---|
-| **Test writing** | An AI in a container writes a Playwright test for one approved case, with a person | Two tests |
+| **Test writing** | An AI in a container writes a Playwright test for one approved case, with a person | Two tests. Eight more were written with Claude Code outside the container |
 | **Root cause agent and watcher** | Explain a failed run with quotes from its evidence | Five example cases, two real bugs: [results](docs/features/002-root-cause-agent/results.md) |
 | **Approvals in Slack** | Show findings, bugs and changed specs, and pass on the owner's decision | One bug from start to end |
 | **Knowledge base** | Answers questions with quotes and links, in Slack or the terminal | 40 questions. The right place was among the passages for 39, but only 5 of 24 answers [are judged](docs/features/006-knowledge-base/results.md) |
@@ -114,7 +114,7 @@ GitHub deletes the evidence files of a run after 90 days. The finding keeps its 
 
 - The root cause agent was tried on five example cases, once each. It found the expected cause every time, but so did one plain request to the same model, at about half the cost: [results](docs/features/002-root-cause-agent/results.md).
 - Two tests and two bugs have gone through the whole process so far. Both bugs were already public and fixed.
-- [Account isolation](https://github.com/AndreyPilipchenko/ai-test-flow-tests/blob/main/specs/SPEC-003-account-isolation/spec.md) has an approved spec and five test cases, but no automated test yet.
+- [Account isolation](https://github.com/AndreyPilipchenko/ai-test-flow-tests/blob/main/specs/SPEC-003-account-isolation/spec.md) has an approved spec and eight test cases, each with an automated test. All pass on v4.20.3 and v4.21.0, so there is no finding about it.
 - The way from a failed test to the bug request in Slack was tried once with the real model, on a bug that was known already: [results](docs/features/002-root-cause-agent/results.md#from-a-failed-test-to-slack). The agent also sorted [five made-up failures](docs/features/002-root-cause-agent/results.md#five-failures-with-two-causes) under their two causes, in one run. A failure that nobody knew before has not come up yet.
 - Masking finds known secrets and typical secret fields. An unknown secret in an unusual place could be missed. This and other gaps are listed in [technical debt](docs/technical-debt.md).
 
@@ -140,7 +140,7 @@ In the order of work:
 | **M1a** | One bug through the full loop | Almost done, a few last checks are open |
 | **M3** | Knowledge base: agents look up specs, tests, findings and the Chatwoot help center, and always name the source | Built, answers only partly judged |
 | **M4** | From a requirement to test cases to a reviewed Playwright test | **In progress**, see below |
-| **M1b** | Tests for account isolation, and a nightly run | Spec and cases approved |
+| **M1b** | Tests for account isolation, and a nightly run | Tests done, nightly run open |
 | **M1c** | A service boundary and production checks. Bot and watcher run in the cloud | Planned |
 | **M2** | Measured root cause analysis and guarded test repair | Planned |
 | **M5** | Performance checks | Planned |

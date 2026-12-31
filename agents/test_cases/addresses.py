@@ -6,8 +6,8 @@ from pathlib import Path
 
 from knowledge.sources import Refused
 
-# The one that our tests run against.
-VERSION = "v4.20.3"
+# The latest one in aut/chatwoot/start.ts, because the owner counts its behavior as correct.
+VERSION = "v4.21.0"
 START = Path(__file__).resolve().parents[2] / "aut" / "chatwoot" / "start.ts"
 METHODS = "GET|POST|PUT|PATCH|DELETE"
 # A placeholder may have spaces: /api/v1/accounts/<account A>/contacts
